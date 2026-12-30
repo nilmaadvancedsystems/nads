@@ -4,7 +4,7 @@
 // vira "Atendida"; o anexo vai para Documentos › Do escritório.
 import { areaCliente as ac } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SITUACOES_DO_CHAMADO, type ChamadoNaEquipe } from '../../../dados/areaCliente';
 import { areaDoAnexo, estrelas, passosDaSolicitacao, textoDaResposta } from '../../../dados/solicitacoesDaArea';
 import { mensagemDoErro } from '../base/comum';
@@ -18,6 +18,8 @@ export function usePedidoAberto(fonte: FonteDoSetor, setor: Setor, doDp: boolean
   const [anexo, setAnexo] = useState<File | null>(null);
   const [areaEscolhida, setAreaEscolhida] = useState<ac.AreaDoEscritorio | null>(null);
   const [enviando, setEnviando] = useState(false);
+  /** o anexo que já subiu: se gravar a resposta falhar, a nova tentativa não manda o arquivo de novo */
+  const anexoEnviado = useRef<{ de: File; pedido: string; area: ac.AreaDoEscritorio; nomeFinal: string; comoGuia: string } | null>(null);
   const aberto: ChamadoNaEquipe | null = id ? fonte.chamados.find(c => c.id === id) ?? null : null;
   const tipo = aberto ? tipoDoPedido(aberto) : 'outro';
   // o anexo do pedido do RH vai para o DP; a guia recalculada, para o setor de quem recalcula; o resto, pelo tipo do pedido
@@ -32,7 +34,7 @@ export function usePedidoAberto(fonte: FonteDoSetor, setor: Setor, doDp: boolean
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [marcarVista]);
 
-  function limpar() { setResposta(''); setAnexo(null); setAreaEscolhida(null); fonte.limparEnvio(); }
+  function limpar() { setResposta(''); setAnexo(null); setAreaEscolhida(null); anexoEnviado.current = null; fonte.limparEnvio(); }
 
   /** Responder ou pôr "em andamento" faz o cliente ler "Vista pelo DP": quem não é do DP confirma antes (nunca dizer vista sem o DP ter visto). */
   async function podeDeixarVista(c: ChamadoNaEquipe): Promise<boolean> {
@@ -79,12 +81,21 @@ export function usePedidoAberto(fonte: FonteDoSetor, setor: Setor, doDp: boolean
       if (anexo && codigo == null) { toast('Este pedido não tem o código da empresa; não dá para anexar o arquivo.'); return; }
       setEnviando(true);
       try {
-        let nomeFinal: string | null = null;
-        if (anexo && codigo != null) nomeFinal = (await fonte.enviarArquivo(anexo, { codigo, nome: c.empresa }, area)).nomeFinal;
-        await fonte.responder(c.id, textoDaResposta(resposta, nomeFinal));
-        if (concluir) await fonte.mudarSituacao(c.id, 'concluido');
-        setResposta(''); setAnexo(null); setAreaEscolhida(null);
-        toast((concluir ? 'Respondido e concluído.' : 'Resposta enviada ao cliente.') + (nomeFinal ? ' O arquivo aparece para o cliente em até 30 min.' : ''));
+        let enviado = anexoEnviado.current;
+        if (!anexo || codigo == null) enviado = null;
+        else if (!enviado || enviado.de !== anexo || enviado.pedido !== c.id || enviado.area !== area) {
+          const r = await fonte.enviarArquivo(anexo, { codigo, nome: c.empresa }, area);
+          enviado = anexoEnviado.current = { de: anexo, pedido: c.id, area, nomeFinal: r.nomeFinal, comoGuia: r.comoGuia || '' };
+        }
+        await fonte.responder(c.id, textoDaResposta(resposta, enviado?.nomeFinal ?? null));
+        // já chegou ao cliente: o texto e o anexo saem da caixa mesmo que concluir falhe, para não irem em dobro
+        setResposta(''); setAnexo(null); setAreaEscolhida(null); anexoEnviado.current = null;
+        const doArquivo = !enviado ? '' : enviado.comoGuia ? ' O arquivo é uma guia: o cliente vê em Minhas guias.' : ' O arquivo aparece para o cliente em até 30 min.';
+        if (concluir) {
+          try { await fonte.mudarSituacao(c.id, 'concluido'); }
+          catch (e) { toast('A resposta foi enviada, mas não deu para concluir: ' + mensagemDoErro(e)); return; }
+        }
+        toast((concluir ? 'Respondido e concluído.' : 'Resposta enviada ao cliente.') + doArquivo);
         if (concluir) setId(null);
       }
       catch (e) { toast('Não deu para responder: ' + mensagemDoErro(e)); }

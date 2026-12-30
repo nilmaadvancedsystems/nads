@@ -834,6 +834,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     ponta: dados.ponta || '', avisoDaPonta: dados.ponta ? textoDaPonta(rotuloDoMes(competencia), dados.ponta) : '',
     /** o CNPJ da empresa aberta (só os números; '' = sem no Cadastro) */
     cnpjDaEmpresa, planoSci, avisoDaFaixa,
+    /** a razão social (a do Cadastro; sem ela, o nome): tira o bloco do pagador da regra sugerida (30/12/2026) */
+    razaoDaEmpresa,
     /**
      * o saldo entre os meses (18/12/2026): a dica ('' = nada), os dois arquivos (para o title), o mês de antes para o botão ('' =
      * o elo é dentro do mês), a linha do "Está certo" já marcado e o marcar/desfazer (uma gravação no mês)

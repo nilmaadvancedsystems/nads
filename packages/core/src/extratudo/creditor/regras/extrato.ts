@@ -22,10 +22,12 @@ export interface CreditoDeLiquidacao {
 /** O lançamento do extrato como o Extrator guarda: a data em AAAA-MM-DD e o valor em centavos (+ entrou). */
 export interface LancamentoDoExtrato { data: string; valor: number; historico: string }
 
-const CREDLIQ = /\bcred\s*\.?\s*liq/;
+// "CRÉD.LIQ.COBRANÇA" (Sicoob) ou "LIQUIDACAO DE COBRANCA" (Bradesco, 30/12/2026), este só no começo do histórico: a tarifa e o
+// estorno da liquidação não são crédito
+const CREDLIQ = /\bcred\s*\.?\s*liq|^\s*liquidacao\s+(de\s+)?cobranca\b/;
 const norm = (s: string) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-/** Os créditos de liquidação de cobrança do extrato (CRÉD.LIQ.COBRANÇA, CRÉD.LIQUIDAÇÃO COBRANÇA…), em ordem de data. */
+/** Os créditos de liquidação de cobrança do extrato (CRÉD.LIQ.COBRANÇA, LIQUIDACAO DE COBRANCA…), em ordem de data. */
 export function creditosDeLiquidacao(lancamentos: readonly LancamentoDoExtrato[]): CreditoDeLiquidacao[] {
   return lancamentos
     .filter(l => l.valor > 0 && CREDLIQ.test(norm(l.historico)))

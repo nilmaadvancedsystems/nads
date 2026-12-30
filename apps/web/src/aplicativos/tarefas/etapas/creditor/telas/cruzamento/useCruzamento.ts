@@ -27,13 +27,18 @@ export function useCruzamento() {
     const t = porId.get(c.tituloId) as cr.Titulo;
     const decisao = s.d.decisoes[c.tituloId];
     // o sem conta se resolve na etapa Contas (Vitor, 14/10/2026); aqui só os que divergem
-    const precisa = cr.precisaDecisao(c) && c.situacao !== 'nao-encontrada';
+    // e a filial que ficou sem conta aqui (o Desfazer do excluído), que trava o Próximo (30/12/2026)
+    const semFilial = !!c.opcoes?.length && !cr.decisaoValida(c, decisao);
+    const precisa = cr.precisaDecisao(c) && (c.situacao !== 'nao-encontrada' || semFilial);
     return {
       id: c.tituloId, nf: t.nf, liquidacao: t.liquidacao, sacado: t.sacado, nomeDaConta: c.linha?.cliente || '',
       valorBanco: c.valorBanco,
       contrapartida: decisao?.tipo === 'manual' ? decisao.contrapartida : c.linha?.contrapartida || '',
       situacao: c.situacao, rotulo: ROTULO_SITUACAO[c.situacao], nota: c.nota,
-      precisa, resolvida: precisa && cr.decisaoValida(c, decisao), decisao, aprendida: !!c.aprendida,
+      precisa,
+      /** mostra as contas para escolher: também nas filiais de nome igual, em que cada NF pode ser de uma (30/12/2026) */
+      escolhe: precisa || !!c.opcoes?.length,
+      resolvida: precisa && cr.decisaoValida(c, decisao), decisao, aprendida: !!c.aprendida,
       historicoPadrao: cr.historicoNfCliente(t),
       /** filiais de nome igual: as contas para escolher com um clique */
       opcoes: c.opcoes || [],

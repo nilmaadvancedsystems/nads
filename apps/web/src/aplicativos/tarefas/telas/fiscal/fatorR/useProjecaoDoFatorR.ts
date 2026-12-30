@@ -80,7 +80,10 @@ export function useProjecaoDoFatorR() {
     setGravando(n => n + 1);
     setErro('');
     try { await fr.salvar(docs); if (ok) toast(ok); }
-    catch (e) { setErro('Não deu para salvar: ' + ((e as Error)?.message || 'tente de novo')); }
+    catch (e) {
+      const semRede = (e as { code?: string })?.code === 'unavailable' || /offline/i.test((e as Error)?.message || '');
+      setErro('Não deu para salvar: ' + (semRede ? 'sem conexão com o banco agora' : (e as Error)?.message || 'tente de novo'));
+    }
     finally { setGravando(n => n - 1); }
   };
 

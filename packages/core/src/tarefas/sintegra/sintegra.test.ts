@@ -107,6 +107,47 @@ describe('conferirComSieg', () => {
   });
 });
 
+describe('a nota com mais de 6 dígitos (o registro 50 só traz o final do número)', () => {
+  const chave = (numero: number) => '31' + '2609' + FORNECEDOR + '55' + '001' + z(numero, 9) + '1' + z(12345678, 8) + '0';
+  const sieg = (numero: number, valor: number, o: Partial<NotaDoSieg> = {}): NotaDoSieg => ({
+    tipo: 'NF-e', numero: String(numero), serie: '1', data: '05/09/2026', emitente: { doc: FORNECEDOR, nome: 'X' }, destinatario: { doc: EMPRESA, nome: 'Y' }, valor, chave: chave(numero), ...o,
+  });
+  const linha = (numero: number, valor: number, cnpj = FORNECEDOR, cfop = '1102') => r50({ cnpj, data: '20260905', numero, cfop, emit: 'T', valor });
+  const alt = (numero: string, valor: number, doc?: string): Nota => ({ cfop: '1102', lanc: '', valor, numero, nome: '', data: '05/09/2026', desc: '', comp: '2026-09', ...(doc ? { doc } : {}) });
+  const doSieg = (linhas: string[], recebidas: NotaDoSieg[]) => conferirComSieg(lerSintegra(arquivo(linhas)), { recebidas, emitidas: [] });
+
+  it('casa com o SIEG pelo final, e confere o valor e o cancelamento com o número completo', () => {
+    expect(doSieg([linha(234567, 1000)], [sieg(1234567, 1000)])).toMatchObject({ casadas: 1, soNoSieg: [], soNoSintegra: [], valorDiferente: [] });
+    expect(doSieg([linha(234567, 900)], [sieg(1234567, 1000)]).valorDiferente).toEqual([expect.objectContaining({ numero: '1234567', noSintegra: 900, noSieg: 1000 })]);
+    expect(doSieg([linha(234567, 1000)], [sieg(1234567, 1000, { cancelada: true })]).situacaoDiferente).toEqual([expect.objectContaining({ numero: '1234567' })]);
+  });
+  it('o número inteiro vale mais que o final, e a outra nota segue faltando', () => {
+    const c = doSieg([linha(5, 100)], [sieg(1000005, 100), sieg(5, 100)]);
+    expect(c.casadas).toBe(1);
+    expect(c.soNoSieg.map(n => n.numero)).toEqual(['1000005']);
+  });
+  it('duas do SIEG com o mesmo final: fica a do mesmo valor', () => {
+    const c = doSieg([linha(234567, 300)], [sieg(1234567, 100), sieg(2234567, 300)]);
+    expect(c.soNoSieg.map(n => n.numero)).toEqual(['1234567']);
+    expect([c.casadas, c.valorDiferente.length, c.soNoSintegra.length]).toEqual([1, 0, 0]);
+  });
+  it('com o Alterdata também, com ou sem o documento, e nas duas linhas da nota de dois CFOP', () => {
+    const a = lerSintegra(arquivo([linha(234567, 1000), linha(234567, 500, FORNECEDOR, '1403')]));
+    for (const doc of [FORNECEDOR, undefined]) {
+      const c = conferirComAlterdata(a, [alt('1234567', 1000, doc), { ...alt('1234567', 500, doc), cfop: '1403' }], []);
+      expect([c.soNoAlterdata, c.soNoSintegra]).toEqual([[], []]);
+    }
+  });
+  it('no Alterdata, o final não casa outra nota: nem a de outro documento, nem a que já tem o número inteiro', () => {
+    const a = lerSintegra(arquivo([linha(5, 100)]));
+    expect(conferirComAlterdata(a, [alt('5', 100, FORNECEDOR), alt('1000005', 40, FORNECEDOR)], []).soNoAlterdata.map(n => n.numero)).toEqual(['1000005']);
+    const outro = conferirComAlterdata(a, [alt('1000005', 100, CLIENTE)], []);
+    expect([outro.soNoAlterdata.length, outro.soNoSintegra.length]).toEqual([1, 1]);
+    const duas = conferirComAlterdata(a, [alt('1000005', 40), alt('2000005', 100)], []);
+    expect([duas.soNoAlterdata.map(n => n.numero), duas.soNoSintegra.length]).toEqual([['1000005'], 0]);
+  });
+});
+
 describe('conferirComAlterdata', () => {
   const nota = (o: Partial<Nota>): Nota => ({ cfop: '1102', lanc: '', valor: 0, numero: '', nome: '', data: '05/09/2026', desc: '', comp: '2026-09', ...o });
 

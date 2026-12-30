@@ -1,7 +1,7 @@
 // 292-S2 (17/12/2026): no Pix pago do Sicoob o extrato junta o bloco do pagador (o nome e o CNPJ da própria empresa), e a
 // regra de favorecido com o nome da própria empresa (importada do Mister) casava e vencia a regra certa. Dados inventados.
 import { describe, expect, it } from 'vitest';
-import { regraDaLinha, semOPagador } from './regras/motor';
+import { regraDaLinha, regraSugerida, semOPagador } from './regras/motor';
 import { configVazia, criarRegra } from './regras/mudancas';
 import { montarRegistro } from './regras/registro';
 import type { ConfigDoLancatudo } from './tipos';
@@ -79,6 +79,22 @@ describe('292-S2: o bloco do pagador (a própria empresa) não entra no texto da
 
   it('o histórico do lançamento continua o do banco inteiro', () => {
     expect(registro(COMISSAO).historicoDoBanco).toBe(COMISSAO);
+  });
+});
+
+describe('a regra sugerida sem o CNPJ no Cadastro (30/12/2026)', () => {
+  const h = 'PIX PAGO FAV.: LOJA FICTICIA Transferência Pix EMPRESA EXEMPLO ALIMENTOS L 11.222.333/0001-81 aluguel';
+  it('o CNPJ do pagador (a própria empresa) não vira o favorecido, e a regra pega a própria linha', () => {
+    const s = regraSugerida({ historico: h, valor: -500000 }, '', RAZAO);
+    expect(s).toEqual({ tipo: 'historico', expressao: 'PIX PAGO FAV.: LOJA FICTICIA TRANSFERÊNCIA PIX ALUGUEL', sentido: 'saida' });
+    const l = montarRegistro({
+      dados: { extrato: [{ data: '2026-06-10', valor: -500000, historico: h }], razaoDoMes: [], modelos: [], razaoInvertido: false },
+      banco: 'sicoob', contaDoBanco: '10503', config: regra(configVazia(), 'historico', s.expressao, '80005'), decisoes: {}, plano: null, cnpjDaEmpresa: '', razaoDaEmpresa: RAZAO,
+    })[0];
+    expect([l.conta, l.situacao]).toEqual(['80005', 'conciliada']);
+  });
+  it('o favorecido de verdade continua achado', () => {
+    expect(regraSugerida({ historico: h.replace('LOJA FICTICIA', 'LOJA FICTICIA 44.555.666/0001-81'), valor: -1 }, '', RAZAO)).toMatchObject({ tipo: 'favorecido', expressao: '44555666000181' });
   });
 });
 

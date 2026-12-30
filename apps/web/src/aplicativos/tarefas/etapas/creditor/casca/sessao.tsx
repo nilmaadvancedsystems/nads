@@ -180,7 +180,11 @@ export function SessaoProvider({ empresa, rota, children }: { empresa: { nome: s
   const [estado, setEstado] = useGuardado<Estado>(chaveGuardada, INICIAL);
   const [ultimaEtapa, setUltimaEtapa] = useGuardado<IdEtapa | null>(chaveGuardada + '|etapa', null);
   const daEmpresa = useContasDaEmpresa(empresa.nome);
-  const { config, clientes, salvar, salvarClientes } = daEmpresa;
+  const { clientes, salvar, salvarClientes } = daEmpresa;
+  const { cadastro } = useCadastroDaEmpresa(empresa.nome, empresa.codigo);
+  // sem conta banco escolhida, a do banco do relatório (30/12/2026: o do Bradesco saía na conta do Sicoob)
+  const formato = estado.relatorio?.formato;
+  const config = useMemo(() => cr.configDoRelatorio(daEmpresa.config, cadastro?.bancos, formato), [daEmpresa.config, cadastro, formato]);
   // Acoplado no Entregas: o balancete subido lá (Clientes e ajustes → Balancetes) vale por cima do da
   // Conferência — é o que o escritório está usando por enquanto (2026-09-29).
   const { drive, acesso } = useDrive();
@@ -204,7 +208,6 @@ export function SessaoProvider({ empresa, rota, children }: { empresa: { nome: s
   const porNf = useMemo(() => cr.contasPorNf(saidas || []), [saidas]);
   // o extrato da conta banco (o banco do Cadastro ligado a ela, como na Exclusão), nos meses do período
   const emp = useEmpresa(empresa.nome);
-  const { cadastro } = useCadastroDaEmpresa(empresa.nome, empresa.codigo);
   // sem os extratos e o Cadastro, o arquivo sairia só pelo relatório, com o que o banco não creditou (28/12/2026)
   const extratoChegou = useRepoDoExtrator().carregada(empresa.nome) && !!cadastro;
   const contaBanco = resolvidas.contas.banco;

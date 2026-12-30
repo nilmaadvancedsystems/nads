@@ -33,6 +33,18 @@ describe('juntarNotas', () => {
   it('a venda e a compra de mesmo número e CNPJ são notas diferentes', () => {
     expect(juntarNotas([], [compra('5'), compra('5', { tipo: 'Venda' })])).toHaveLength(2);
   });
+  // 30/12/2026: a NFS-e vem do SIEG sem chave e tem numeração própria, que pode reiniciar no ano
+  const nfse = (emissao: string, total = 25000) => compra('500', { tipo: 'Serviço tomado', modelo: 'NFS-e', chave: '', emissao, total, parcelas: [{ n: 1, vencimento: emissao, valor: total, casa: null }] });
+  it('a NF-e 500 e a NFS-e 500 do mesmo fornecedor são duas, com ou sem a chave na NF-e', () => {
+    expect(juntarNotas([], [compra('500', { chave: CHAVE }), nfse('2026-12-10')])).toHaveLength(2);
+    expect(juntarNotas([compra('500')], [nfse('2026-12-10')])).toHaveLength(2);
+  });
+  it('a NFS-e 500 de dezembro e a de janeiro são duas; a repetida em dois meses é uma', () => {
+    const duas = juntarNotas([], [nfse('2027-01-10'), nfse('2026-12-10'), nfse('2026-12-10')]);
+    expect(duas.map(n => n.emissao)).toEqual(['2027-01-10', '2026-12-10']);
+    // e as duas aparecem nas sugestões da linha
+    expect(escolhasDaLinha(duas, { chave: 'l1', valor: -25000, data: '2027-01-15' }, { busca: '', folga: 5, outras: () => [] }).lista).toHaveLength(2);
+  });
 });
 
 describe('a escolha da nota na linha', () => {

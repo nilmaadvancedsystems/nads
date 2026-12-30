@@ -93,7 +93,7 @@ export function useCalculadoraDoSimples() {
   const sem = { valor: 0, fonte: null, detalhe: '' };
   const semXml = { ...sem, detalhe: doXml ? 'Os XMLs do mês não trouxeram os itens das notas.' : 'O nads não tem os XMLs deste mês (baixe na etapa Inicial da rotina do Fiscal).' };
   const deXml = (v: number | undefined, detalhe: string) => (doXml && v != null ? { valor: v, fonte: 'SIEG' as const, detalhe } : semXml);
-  const nfe = 'Soma dos itens de venda das NF-e e NFC-e emitidas no mês (XMLs do SIEG), ';
+  const nfe = 'Soma dos itens de venda, com o frete e sem o desconto, das NF-e e NFC-e emitidas no mês (XMLs do SIEG), ';
   const rbt12DaRotina = typeof daRotina.rbt12 === 'number' ? daRotina.rbt12 : null;
   const doNads: Record<CampoDoSimples, { valor: number; fonte: FonteDoNumero; detalhe: string }> = {
     rbt12: rbt12DaRotina != null ? { valor: rbt12DaRotina, fonte: 'Rotina do Fiscal', detalhe: 'O RBT12 que o Fiscal informou na rotina de ' + t.rotuloCompetencia(competencia) + ' (etapa do PGDAS).' }

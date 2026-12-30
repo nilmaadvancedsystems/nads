@@ -86,6 +86,15 @@ export function chaveDaNota(emissor: string, modelo: string, serie: string, nume
   return [limparDocumento(emissor).padStart(14, '0'), String(Number(modelo) || 0).padStart(2, '0'), semZeros(serie.trim() || '0'), semZeros(numero)].join('|');
 }
 
+/**
+ * O registro só tem 6 posições para o número: a nota 1.234.567 sai no arquivo como 234567 (30/12/2026). O número como o arquivo
+ * o traria, quando passa de 6 dígitos; '' = cabe inteiro. Só para as conferências: a chaveDaNota continua com o número todo.
+ */
+function finalDoNumero(numero: string): string {
+  const n = semZeros(numero);
+  return n.length > 6 ? semZeros(n.slice(-6)) : '';
+}
+
 const TIPOS_CONHECIDOS = new Set(['10', '11', '50', '51', '53', '54', '55', '56', '57', '60', '61', '70', '71', '74', '75', '76', '77', '85', '86', '88', '90']);
 
 /** Lê o arquivo do SINTEGRA (o texto inteiro). Nunca joga erro: o que estiver fora do layout vai para os problemas. */
@@ -248,7 +257,7 @@ export interface ConferenciaComSieg {
 /**
  * Nota a nota, pela chave (quem emitiu + modelo + série + número): as recebidas do SIEG com as entradas de terceiros, e as
  * emitidas com as notas próprias (emitente P, o CNPJ do registro 10). Só NF-e (55), NFC-e (65) e CT-e (57): a NFS-e não
- * vai para o SINTEGRA.
+ * vai para o SINTEGRA. O número com mais de 6 dígitos casa pelo final dele, quando o número inteiro não casou.
  */
 export function conferirComSieg(arq: ArquivoSintegra, sieg: { emitidas: readonly NotaDoSieg[]; recebidas: readonly NotaDoSieg[] }): ConferenciaComSieg {
   const cnpjDaEmpresa = arq.cabecalho?.cnpj || '';
@@ -258,27 +267,45 @@ export function conferirComSieg(arq: ArquivoSintegra, sieg: { emitidas: readonly
     if (!['55', '65', '57'].includes(String(Number(n.modelo)).padStart(2, '0'))) continue;
     doSintegra.set(chaveDaNota(n.emitente === 'P' ? cnpjDaEmpresa : n.cnpj, n.modelo, n.serie, n.numero), n);
   }
-  const vistas = new Set<string>();
+  const doSieg = new Map<string, { s: NotaDoSieg; entrada: boolean; curta: string }>();
   const res: ConferenciaComSieg = { soNoSieg: [], soNoSintegra: [], valorDiferente: [], situacaoDiferente: [], casadas: 0 };
   for (const [lista, entrada] of [[sieg.recebidas, true], [sieg.emitidas, false]] as const) {
     for (const s of lista) {
       const modelo = modeloDoTipo[s.tipo];
       if (!modelo) continue;
       // o emitente, o modelo, a série e o número de verdade estão na chave de acesso (7-20, 21-22, 23-25, 26-34)
-      const k = ehChave(s.chave)
-        ? chaveDaNota(s.chave.slice(6, 20), s.chave.slice(20, 22), s.chave.slice(22, 25), s.chave.slice(25, 34))
-        : chaveDaNota(s.emitente.doc, modelo, s.serie, s.numero);
-      if (vistas.has(k)) continue;
-      vistas.add(k);
-      const n = doSintegra.get(k);
-      const nome = (entrada ? s.emitente : s.destinatario).nome;
-      if (!n) { if (!s.cancelada) res.soNoSieg.push({ numero: s.numero, serie: s.serie, nome, data: s.data, valor: Number(s.valor) || 0, entrada, chave: s.chave }); continue; }
-      res.casadas++;
-      if (!!s.cancelada !== !valeNoValor(n)) res.situacaoDiferente.push({ numero: s.numero, noSintegra: n.situacao, noSieg: s.cancelada ? 'cancelada' : 'normal' });
-      else if (valeNoValor(n) && Math.abs(r2(n.valor) - r2(Number(s.valor) || 0)) > 0.01) res.valorDiferente.push({ numero: s.numero, nome, noSintegra: r2(n.valor), noSieg: r2(Number(s.valor) || 0) });
+      const [emissor, mod, serie, numero] = ehChave(s.chave)
+        ? [s.chave.slice(6, 20), s.chave.slice(20, 22), s.chave.slice(22, 25), s.chave.slice(25, 34)]
+        : [s.emitente.doc, modelo, s.serie, s.numero];
+      const k = chaveDaNota(emissor, mod, serie, numero);
+      const final = finalDoNumero(numero);
+      if (!doSieg.has(k)) doSieg.set(k, { s, entrada, curta: final && chaveDaNota(emissor, mod, serie, final) });
     }
   }
-  for (const [k, n] of doSintegra) if (!vistas.has(k) && valeNoValor(n)) res.soNoSintegra.push(n);
+  // a chave do SIEG de cada nota do SINTEGRA: primeiro o número inteiro; depois, o final de 6 dígitos (duas do SIEG com o mesmo
+  // final: fica a do mesmo valor, ou da mesma data, e a outra segue como faltando)
+  const par = new Map<string, NotaSintegra>();
+  const casadas = new Set<string>();
+  for (const k of doSieg.keys()) { const n = doSintegra.get(k); if (n) { par.set(k, n); casadas.add(k); } }
+  const peloFinal = new Map<string, { k: string; pontos: number }>();
+  for (const [k, { s, curta }] of doSieg) {
+    const n = curta && !par.has(k) && !casadas.has(curta) ? doSintegra.get(curta) : undefined;
+    if (!n) continue;
+    const pontos = (Math.abs(n.valor - (Number(s.valor) || 0)) <= 0.01 ? 4 : 0) + (s.data.split('/').reverse().join('-') === n.data ? 2 : 0) + (!s.cancelada === valeNoValor(n) ? 1 : 0);
+    const melhor = peloFinal.get(curta);
+    if (!melhor || pontos > melhor.pontos) peloFinal.set(curta, { k, pontos });
+  }
+  for (const [curta, { k }] of peloFinal) { par.set(k, doSintegra.get(curta) as NotaSintegra); casadas.add(curta); }
+
+  for (const [k, { s, entrada }] of doSieg) {
+    const n = par.get(k);
+    const nome = (entrada ? s.emitente : s.destinatario).nome;
+    if (!n) { if (!s.cancelada) res.soNoSieg.push({ numero: s.numero, serie: s.serie, nome, data: s.data, valor: Number(s.valor) || 0, entrada, chave: s.chave }); continue; }
+    res.casadas++;
+    if (!!s.cancelada !== !valeNoValor(n)) res.situacaoDiferente.push({ numero: s.numero, noSintegra: n.situacao, noSieg: s.cancelada ? 'cancelada' : 'normal' });
+    else if (valeNoValor(n) && Math.abs(r2(n.valor) - r2(Number(s.valor) || 0)) > 0.01) res.valorDiferente.push({ numero: s.numero, nome, noSintegra: r2(n.valor), noSieg: r2(Number(s.valor) || 0) });
+  }
+  for (const [k, n] of doSintegra) if (!casadas.has(k) && valeNoValor(n)) res.soNoSintegra.push(n);
   return res;
 }
 
@@ -294,7 +321,8 @@ export interface ConferenciaComAlterdata {
 
 /**
  * As Entradas e as Saídas importadas do Alterdata contra o SINTEGRA: por CFOP (quantas notas e o valor contábil) e nota a
- * nota (pelo número sem zeros e o CNPJ/CPF; sem documento num lado, só pelo número). O Alterdata não traz base nem ICMS.
+ * nota (pelo número sem zeros e o CNPJ/CPF; sem documento num lado, só pelo número; o número do Alterdata com mais de 6
+ * dígitos, que não cabe no SINTEGRA, casa pelo final dele). O Alterdata não traz base nem ICMS.
  */
 export function conferirComAlterdata(arq: ArquivoSintegra, entradas: readonly Nota[], saidas: readonly Nota[]): ConferenciaComAlterdata {
   const doc = (d?: string) => limparDocumento(d).replace(/^0+(?=\d{11}$)/, '').replace(/^0+$/, '');
@@ -307,11 +335,24 @@ export function conferirComAlterdata(arq: ArquivoSintegra, entradas: readonly No
 
   const numero = (s: string) => semZeros((s || '').replace(/\D/g, ''));
   // o lado com documento casa pelo número e o documento; sem documento, só pelo número
-  const casa = (nNum: string, nDoc: string, outros: { num: string; doc: string }[]) => outros.some(o => o.num === nNum && (!nDoc || !o.doc || o.doc === nDoc));
+  const mesmoDoc = (x: string, y: string) => !x || !y || x === y;
+  const casa = (nNum: string, nDoc: string, outros: { num: string; doc: string }[]) => outros.some(o => o.num === nNum && mesmoDoc(nDoc, o.doc));
   const sint = notas.map(n => ({ num: numero(n.numero), doc: doc(n.cnpj) }));
-  const alt = doAlterdata.filter(a => a.numero).map(a => ({ num: numero(a.numero), doc: doc(a.doc) }));
-  const soNoAlterdata = doAlterdata.filter(a => a.numero && !casa(numero(a.numero), doc(a.doc), sint));
-  const soNoSintegra = notas.filter(n => !casa(numero(n.numero), doc(n.cnpj), alt));
+  const alt = doAlterdata.filter(a => a.numero).map(nota => { const num = numero(nota.numero); return { nota, num, doc: doc(nota.doc), final: finalDoNumero(num) }; });
+  // a do SINTEGRA sem o mesmo número do outro lado: a de número comprido com o mesmo final (de duas, a do mesmo valor)
+  const peloFinal = new Set<Nota>();
+  const soNoSintegra = notas.filter((n, i) => {
+    const { num, doc: d } = sint[i];
+    if (casa(num, d, alt)) return false;
+    // as linhas de uma nota (uma por CFOP) ficam juntas pelo número inteiro
+    const porNumero = new Map<string, typeof alt>();
+    for (const a of alt) if (a.final === num && !peloFinal.has(a.nota) && mesmoDoc(d, a.doc)) porNumero.set(a.num, [...(porNumero.get(a.num) || []), a]);
+    const grupos = [...porNumero.values()];
+    const doValor = grupos.find(g => Math.abs(g.reduce((s, a) => s + (Number(a.nota.valor) || 0), 0) - n.valor) <= 0.01);
+    for (const a of doValor || grupos[0] || []) peloFinal.add(a.nota);
+    return !grupos.length;
+  });
+  const soNoAlterdata = alt.filter(a => !peloFinal.has(a.nota) && !casa(a.num, a.doc, sint)).map(a => a.nota);
   return { porCfop: [...porCfop.values()].sort((a, b) => a.cfop.localeCompare(b.cfop)), soNoAlterdata, soNoSintegra };
 }
 

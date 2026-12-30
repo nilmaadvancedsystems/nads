@@ -37,12 +37,14 @@ export function contaAprendida(aprendidos: ClientesAprendidos, sacado: string): 
 /**
  * As decisões que a conta aprendida resolve sozinha: NF não encontrada no sistema, sem decisão da
  * pessoa, com o cliente já aprendido. A decisão da pessoa sempre vence (é juntada por cima).
+ * O cliente com filiais de nome igual (opcoes) continua perguntando: a aprendida é só a sugestão da nota. Resolvida
+ * sozinha, a NF de uma filial era baixada na conta da filial do mês anterior (30/12/2026).
  */
 export function decisoesAprendidas(titulos: Titulo[], cruzamentos: Cruzamento[], aprendidos: ClientesAprendidos, daPessoa: Record<number, Decisao>): Record<number, Decisao> {
   const porId = new Map(titulos.map(t => [t.id, t]));
   const saida: Record<number, Decisao> = {};
   for (const c of cruzamentos) {
-    if (c.situacao !== 'nao-encontrada' || daPessoa[c.tituloId]) continue;
+    if (c.situacao !== 'nao-encontrada' || c.opcoes?.length || daPessoa[c.tituloId]) continue;
     const t = porId.get(c.tituloId);
     const a = t && contaAprendida(aprendidos, t.sacado);
     if (a) saida[c.tituloId] = { tipo: 'manual', contrapartida: a.conta, historico: '' };
