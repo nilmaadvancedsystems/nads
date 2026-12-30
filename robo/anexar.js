@@ -7,7 +7,8 @@ const path = require('path');
 let seguram = 0;
 const abertos = new Map();      // caminho -> { fd, ino, em (a última conferência) }
 
-function fechar(arquivo) { const a = abertos.get(arquivo); if (!a) return; abertos.delete(arquivo); try { fs.closeSync(a.fd); } catch (e) { /* já foi */ } }
+// fechar sem esperar (30/12/2026): a linha já está gravada, e o fechamento, que o Windows demora a devolver, era 27% do tempo do programa
+function fechar(arquivo) { const a = abertos.get(arquivo); if (!a) return; abertos.delete(arquivo); fs.close(a.fd, () => {}); }
 const inoDe = arquivo => { try { return fs.statSync(arquivo, { bigint: true }).ino; } catch (e) { return null; } };
 
 function anexar(arquivo, texto) {

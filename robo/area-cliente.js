@@ -618,23 +618,24 @@ function iniciarAreaDoCliente(db, log) {
   // A última certidão de cada órgão de <ano>\<cód> - nome\SOCIETÁRIO\CERTIDÕES\<ÓRGÃO> (a pasta do arquivador), com a
   // validade do nome do arquivo. O id é por empresa e órgão: a certidão nova substitui a velha no espelho.
   const certidoesNoEspelho = new Map();
-  function certidoesDaPasta(codigo) {
+  // sem parar o programa (30/12/2026): abrir estas pastas no G: era um terço do tempo do arquivador depois de religar
+  async function certidoesDaPasta(codigo) {
     const P = doCore();
     const raizAno = path.join(DRIVE, String(new Date().getFullYear()));
     let cliente;
-    try { cliente = fs.readdirSync(raizAno, { withFileTypes: true }).find(d => d.isDirectory() && d.name.startsWith(codigo + ' - ')); } catch (e) { return []; }
+    try { cliente = (await fs.promises.readdir(raizAno, { withFileTypes: true })).find(d => d.isDirectory() && d.name.startsWith(codigo + ' - ')); } catch (e) { return []; }
     if (!cliente) return [];
     const base = path.join(raizAno, cliente.name, 'SOCIETÁRIO', 'CERTIDÕES');
     const arquivos = [];
     let orgaos;
-    try { orgaos = fs.readdirSync(base, { withFileTypes: true }).filter(d => d.isDirectory()); } catch (e) { return []; }
+    try { orgaos = (await fs.promises.readdir(base, { withFileTypes: true })).filter(d => d.isDirectory()); } catch (e) { return []; }
     for (const o of orgaos) {
       let itens;
-      try { itens = fs.readdirSync(path.join(base, o.name), { withFileTypes: true }); } catch (e) { continue; }
+      try { itens = await fs.promises.readdir(path.join(base, o.name), { withFileTypes: true }); } catch (e) { continue; }
       for (const it of itens) {
         if (!it.isFile() || !/\.pdf$/i.test(it.name)) continue;
         let st;
-        try { st = fs.statSync(path.join(base, o.name, it.name)); } catch (e) { continue; }
+        try { st = await fs.promises.stat(path.join(base, o.name, it.name)); } catch (e) { continue; }
         arquivos.push({ orgao: P.orgaoDaCertidao(o.name), nome: it.name, modificadoEm: st.mtime.toISOString(), arquivo: path.join(base, o.name, it.name), tamanho: st.size });
       }
     }
@@ -645,7 +646,7 @@ function iniciarAreaDoCliente(db, log) {
     let gravados = 0;
     const vivos = new Set();
     for (const e of empresas) {
-      for (const c of certidoesDaPasta(e.codigo)) {
+      for (const c of await certidoesDaPasta(e.codigo)) {
         const doc = { tipo: 'certidao', id: c.id, nome: 'Certidão ' + c.orgao + '.pdf', orgao: c.orgao, validoAte: c.validoAte || '', tamanho: c.tamanho, partes: c.tamanho > MAIOR_ARQUIVO_DP ? 0 : pedacosDe(c.tamanho) };
         // a mesma certidão (o mesmo arquivo) não é lida de novo: o hash leva o nome do arquivo e a data dele
         const marca = Object.assign({}, doc, { de: c.nome + '|' + c.modificadoEm });
