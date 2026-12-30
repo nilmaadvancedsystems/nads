@@ -224,6 +224,15 @@ describe('o Fiscal e o contábil juntos', () => {
     expect(await soma({ celulas: cel(0.6, 0.3) })).toBeCloseTo(0.9, 10);
     expect(await soma({ celulas: { ...cel(0.6, 0.3997), [S + '!J36']: 'C' } })).toBeCloseTo(0.9997, 10);
   });
+  it('o percentual do sócio sai 50%, e não "50,%"; quebrado, com duas casas', async () => {
+    const formatos = async (dados: Partial<Parameters<typeof preencherPlanilhaDaDefis>[2]>) => {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load((await preencherPlanilhaDaDefis(await modeloDaDefis(2026), contabil, { empresa: 'X', ...dados })).buffer);
+      return ['D36', 'H36', 'L36'].map(c => wb.getWorksheet('Distribuição de Lucro')!.getCell(c).numFmt);
+    };
+    expect(await formatos({ socios: [['A', 50], ['B', 50]] })).toEqual(['0%', '0%', '0%']);
+    expect(await formatos({ socios: [['A', 33.33], ['B', 33.33], ['C', 33.34]] })).toEqual(['0.00%', '0.00%', '0.00%']);
+  });
   it('uma nota 1933 não esconde os serviços tomados', async () => {
     const a = comOsTomados(contabil, [['2026-03', 5100, 0]]);
     expect((await montar(a, fiscalDosTotais(2026, { ...semNada, entradas: [['2026-03', '1933', 0, 100]] })))('DRE', 'C5')).toBe(5100);
