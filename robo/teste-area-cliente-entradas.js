@@ -69,6 +69,16 @@ const esperado = 'resumo/entradas-900-' + COMP;
   assert.equal(rec(), undefined); assert.deepEqual(esp().destinos, {});
   const g = gravacoes; await e.espelhar(TOKEN, 900); assert.equal(gravacoes, g);
 
+  // o produto lido antes de a quantidade existir continua à vista e é lido de novo no próximo robô
+  const velho = banco(), pv = 'areasCliente/' + TOKEN + '/' + esperado;
+  velho.docs.set(pv, { codigo: 900, competencia: COMP, destinos: {}, notas: [{ chave: chave(1), itens: [{ nome: 'PARAFUSO', valor: 60 }] }] });
+  const e2 = criarEntradas({ db: velho, core: () => core, gravar: async (t, caminho, dados, tipo) => { R.conferirListaBranca(tipo, dados); velho.docs.set('areasCliente/' + t + '/' + caminho, structuredClone(dados)); return true; },
+    espelhoDe: t => velho.collection('areasCliente').doc(t), tokenValido: () => true, log() {}, agora: () => new Date('2026-12-15T12:00:00Z'), pausa: 0,
+    lerXmls: async () => [xml(1, [['PARAFUSO', '60.00']]).replace('<vProd>', '<uCom>UN</uCom><qCom>12.0000</qCom><vProd>')] });
+  e2.guardar(900, COMP, { competencia: COMP, recebidas: [nota(1, 60)] });
+  await e2.espelhar(TOKEN, 900); await e2.emDia();
+  assert.deepEqual(velho.docs.get(pv).notas[0].itens, [{ nome: 'PARAFUSO', valor: 60, quantidade: 12, unidade: 'UN' }]);
+
   const grande = queCabe([{ chave: 'a', itens: [{ nome: 'x'.repeat(500), valor: 1 }] }, { chave: 'b', itens: [{ nome: 'x'.repeat(500), valor: 1 }] }], 700);
   assert.deepEqual(grande.map(n => n.itens.length), [1, 0]);
   console.log('ok: as notas de entrada e a destinação na Área do Cliente');

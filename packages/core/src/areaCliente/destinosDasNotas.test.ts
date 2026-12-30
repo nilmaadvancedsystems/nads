@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NotaDoSieg } from '../tarefas/sieg';
 import { arquivoDaRelacao } from './chegada';
-import { comOsItens, destinosDoPedido, divideANota, ehDestinoDasNotas, entradasDoMes, erroDaDestinacao, faltaDestinar, itensDaEntrada, itensLivres, juntarDestinos, lerEntradasDoEspelho, linhasDeDestino, nomeDoDestinoDasNotas, notaDestinada, pedidosDeDestino, valorDosItens, type Destinacao, type NotaDeEntrada } from './destinosDasNotas';
+import { comOsItens, destinosDoPedido, divideANota, ehDestinoDasNotas, entradasDoMes, erroDaDestinacao, faltaDestinar, itensDaEntrada, itensLivres, juntarDestinos, lerEntradasDoEspelho, linhasDeDestino, nomeDoDestinoDasNotas, notaDestinada, quantidadeDoItem, quantidadeLivre, quantidadesParciais, pedidosDeDestino, valorDosItens, type Destinacao, type NotaDeEntrada } from './destinosDasNotas';
 
 const chave = (n: number) => '3126110000000000019155001' + String(n).padStart(9, '0') + '1000000010';
 const sieg = (n: number, mais: Partial<NotaDoSieg> = {}) => ({ tipo: 'NF-e', chave: chave(n), numero: String(n), serie: '1', data: '10/11/2026', emitente: { doc: '00000000000191', nome: 'FORNECEDOR ' + n }, destinatario: { doc: '', nome: '' }, valor: 100, ...mais }) as NotaDoSieg;
@@ -16,7 +16,7 @@ describe('as notas de entrada do mês', () => {
   });
   it('os produtos saem do XML com o que custaram de verdade', () => {
     const xml = '<NFe><infNFe Id="NFe' + chave(1) + '"><det nItem="1"><prod><xProd>ARROZ &amp; CIA</xProd><vProd>50.00</vProd><vDesc>5.00</vDesc></prod><imposto><IPI><IPITrib><vIPI>2.50</vIPI></IPITrib></IPI></imposto></det></infNFe></NFe>';
-    expect(itensDaEntrada(xml)).toEqual({ chave: chave(1), itens: [{ nome: 'ARROZ & CIA', valor: 47.5 }] });
+    expect(itensDaEntrada(xml)).toEqual({ chave: chave(1), itens: [{ nome: 'ARROZ & CIA', valor: 47.5, quantidade: 0 }] });
     expect(itensDaEntrada('<x/>')).toBeNull();
     expect(comOsItens([{ ...nota, itens: [] }], new Map([[nota.chave, nota.itens]]))).toEqual([nota]);
   });
@@ -55,6 +55,41 @@ describe('a destinação', () => {
     expect(valorDosItens(nota, partes, [1, 2])).toBe(50);
     expect(valorDosItens(nota, partes, [1])).toBe(30);
     expect(faltaDestinar(nota, partes)).toBe(50);
+  });
+});
+
+describe('a quantidade de cada item', () => {
+  const comQtd: NotaDeEntrada = { ...nota, itens: [{ nome: 'ARROZ', valor: 60, quantidade: 10, unidade: 'UN' }, { nome: 'QUEIJO', valor: 40, quantidade: 2.5, unidade: 'KG' }] };
+  const seis: Destinacao = { ...parte('revenda', 36, [0]), quantidades: { 0: 6 } };
+  it('sai do XML com a unidade', () => {
+    const xml = '<NFe><infNFe Id="NFe' + chave(1) + '"><det nItem="1"><prod><xProd>QUEIJO</xProd><uCom>KG</uCom><qCom>2.5000</qCom><vProd>40.00</vProd></prod></det></infNFe></NFe>';
+    expect(itensDaEntrada(xml)!.itens).toEqual([{ nome: 'QUEIJO', valor: 40, quantidade: 2.5, unidade: 'KG' }]);
+    expect([quantidadeDoItem(comQtd.itens[0]), quantidadeDoItem(comQtd.itens[1]), quantidadeDoItem(nota.itens[0])]).toEqual(['10 un', '2,5 kg', '']);
+  });
+  it('o item se divide pela quantidade, e o resto continua livre', () => {
+    expect(valorDosItens(comQtd, [], [0], { 0: 6 })).toBe(36);
+    expect(quantidadeLivre(comQtd, [seis], 0)).toBe(4);
+    expect(itensLivres(comQtd, [seis])).toEqual([0, 1]);
+    expect(valorDosItens(comQtd, [seis], [0], { 0: 4 })).toBe(24);
+    expect(valorDosItens(comQtd, [seis], [0, 1], { 0: 4, 1: 2.5 })).toBe(74); // o que falta, com o frete
+    expect(itensLivres(comQtd, [seis, { ...parte('consumo', 24, [0]), quantidades: { 0: 4 } }])).toEqual([1]);
+    expect(quantidadesParciais(comQtd, [0, 1], { 0: 6, 1: 2.5 })).toEqual({ 0: 6 });
+  });
+  it('não deixa passar do que resta nem ficar sem número; parte de cada item vale como separar', () => {
+    expect(erroDaDestinacao(comQtd, [seis], { destino: 'consumo', valor: 30, itens: [0], quantidades: { 0: 5 } })).toBe('De ARROZ só restam 4 un.');
+    expect(erroDaDestinacao(comQtd, [], { destino: 'consumo', valor: 30, itens: [0], quantidades: { 0: 0 } })).toBe('Informe a quantidade de ARROZ.');
+    expect(erroDaDestinacao(comQtd, [], { destino: 'consumo', valor: 50, itens: [0, 1], quantidades: { 0: 5, 1: 1.25 } })).toBe('');
+  });
+  it('vai no pedido, volta igual e a equipe lê', () => {
+    const mudou = { [chave(1)]: [seis, { ...parte('consumo', 74, [0, 1]), quantidades: { 0: 4 } }] };
+    const [p] = pedidosDeDestino(9999, '2026-11', mudou);
+    expect(p.texto).toContain('R:3600:0:0x6000;C:7400:0-1:0x4000');
+    expect(destinosDoPedido(p)!.mudou).toEqual(mudou);
+    const juntos = juntarDestinos([comQtd], {}, mudou);
+    expect(juntos).toEqual(mudou);
+    expect(linhasDeDestino({ notas: [comQtd], destinos: juntos }).map(l => l.itens)).toEqual(['ARROZ (6 de 10 un)', 'ARROZ (4 de 10 un), QUEIJO (2,5 kg)']);
+    expect(lerEntradasDoEspelho(JSON.parse(JSON.stringify({ notas: [comQtd], destinos: juntos })))).toEqual({ notas: [comQtd], destinos: juntos });
+    expect(juntarDestinos([comQtd], {}, { [chave(1)]: [seis, { ...parte('consumo', 30, [0]), quantidades: { 0: 5 } }] })).toEqual({});
   });
 });
 
