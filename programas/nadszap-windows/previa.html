@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Arquivo</title>
+<link rel="stylesheet" href="previa.css">
+</head>
+<body>
+<div id="topo"></div>
+<section id="caixa" role="dialog" aria-modal="true" aria-labelledby="nome" hidden>
+  <header>
+    <h1 id="nome"></h1>
+    <button type="button" id="baixar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.8M7 10.8l5 5l5-5M5 20.5h14"/></svg>Baixar</button>
+    <button type="button" id="fechar" title="Fechar (Esc)" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <div id="espera" role="status"><i></i><span>Buscando o arquivo…</span></div>
+</section>
+<script src="previa-tela.js"></script>
+</body>
+</html>

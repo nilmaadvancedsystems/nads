@@ -8,6 +8,9 @@ aplicativo. Só precisa de versão nova quando muda algo desta pasta, e desde a 
 relógio e pelo botão no cabeçalho do nads (`BotaoDosDownloads.tsx`, no site). Salva sempre na pasta escolhida ou pergunta a cada vez; o
 arquivo desce em `baixando/` no perfil e só vai para o lugar inteiro. A lista e as preferências ficam em `baixados.json`, no perfil.
 
+**Arquivo aberto** (`previa.js`, a moldura em `previa.html`, desde a 0.5.0): o que o site abre com `window.open` (o Drive, as guias, os
+boletos, o papel de imprimir) aparece por cima do nads, na mesma janela. O que o Chromium não mostra (Word, .zip) vira download.
+
 ## Sair uma versão nova
 
 1. Suba o `version` do `package.json` e rode `npm run testar`.

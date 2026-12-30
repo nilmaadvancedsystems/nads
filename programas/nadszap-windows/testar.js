@@ -52,6 +52,14 @@ const b2 = new Baixados(pd, pd); assert.equal(b2.perguntar, true); assert.deepEq
 fs.unlinkSync(x1.caminho); assert.ok(b2.paraATela()[0].sumiu);
 for (let n = 0; n < GUARDA + 9; n++) b2.novo('n' + n, 1, '').estado = 'pronto';
 assert.ok(b2.itens.length <= GUARDA + 1); fs.rmSync(pd, { recursive: true, force: true });
+// o arquivo aberto aqui dentro: o que cabe na prévia e onde ela fica
+const { cabeNaPrevia, nomeDoEndereco, lugares } = require('./previa');
+const SITE_T = 'https://nads.exemplo', GUARDADO = 'https://firebasestorage.googleapis.com/v0/b/x/o/drive%2Fabc%2FGuia%2011-2026.pdf?alt=media';
+for (const u of ['', 'about:blank', 'blob:' + SITE_T + '/1', GUARDADO]) assert.ok(cabeNaPrevia(u, '', SITE_T), u);
+for (const u of [SITE_T + '/cliente', 'https://wa.me/55', 'blob:https://outro/1', 'https://firebasestorage.googleapis.com.outro/x']) assert.ok(!cabeNaPrevia(u, '', SITE_T), u);
+assert.ok(!cabeNaPrevia('', 'width=720,height=520', SITE_T), 'a janelinha de imprimir continua janela');
+assert.equal(nomeDoEndereco(GUARDADO), 'Guia 11-2026.pdf');
+const lg = lugares({ width: 1280, height: 820 }, 48); assert.ok(lg.arquivo.y > lg.caixa.y && lg.arquivo.x + lg.arquivo.width < lg.caixa.x + lg.caixa.width && lg.caixa.y + lg.caixa.height < 820);
 // a atualização: só instala sozinha escondida há meia hora e sem cartão; o recado vale uma vez
 const { ligarAtualizacao, podeInstalar, voltarEscondido, ESCONDIDA_HA_MS } = require('./atualizar');
 const livre = { pronta: '1.0.0', visivel: false, cartoes: 0, escondidaHa: ESCONDIDA_HA_MS };

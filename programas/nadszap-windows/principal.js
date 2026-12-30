@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { ligarAtualizacao, voltarEscondido } = require('./atualizar');
 const { ligarDownloads } = require('./baixar');
+const { ligarPrevia } = require('./previa');
 const { claroOuEscuro, Fila, Calado, enderecoNosso, externoSeguro, lerAviso, textoDaFalha, LARGURA, lugarNaTela } = require('./fila');
 
 const TESTE = !app.isPackaged && process.env.NADSZAP_ENDERECO;
@@ -47,7 +48,7 @@ function guardarLugar() {
   clearTimeout(relogioDoLugar);
   relogioDoLugar = setTimeout(() => { if (!janela || janela.isDestroyed() || janela.isMinimized()) return; try { fs.writeFileSync(ONDE(), JSON.stringify({ ...janela.getNormalBounds(), maximizada: janela.isMaximized() })); } catch { /* na próxima */ } }, 500);
 }
-function arrumarNads() { const { width, height } = janela.getContentBounds(); const y = topo && !semInternet ? 0 : BARRA; nads.setBounds({ x: 0, y, width, height: Math.max(0, height - y) }); downloads?.arrumar(); }
+function arrumarNads() { const { width, height } = janela.getContentBounds(); const y = topo && !semInternet ? 0 : BARRA; nads.setBounds({ x: 0, y, width, height: Math.max(0, height - y) }); previa?.arrumar(); downloads?.arrumar(); }
 function mudarBarra() {
   const texto = claroOuEscuro(fundo) === 'claro' ? '#1b1b1d' : '#f3f3f4', h = nads.webContents.navigationHistory;
   if (topo && !semInternet) janela.setTitleBarOverlay({ color: '#00000000', symbolColor: topo.claro ? '#f3f3f4' : '#1b1b1d', height: topo.altura });
@@ -96,7 +97,9 @@ function criarJanela(aparecer) {
   const w = nads.webContents;
   // só o nads abre aqui dentro; o resto vai para o navegador da pessoa
   w.on('will-navigate', (e, url) => { if (!nosso(url)) { e.preventDefault(); if (externoSeguro(url)) void shell.openExternal(url); } });
-  w.setWindowOpenHandler(({ url }) => {
+  w.setWindowOpenHandler(({ url, features }) => {
+    // o arquivo abre aqui dentro (previa.js)
+    if (previa.cabe(url, features)) return { action: 'allow', createWindow: previa.criar };
     if (nosso(url) || url === 'about:blank' || url.startsWith('blob:' + SITE)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: ICONE, webPreferences: { preload: undefined, contextIsolation: true, sandbox: true, nodeIntegration: false } } };
     if (externoSeguro(url)) void shell.openExternal(url);
     return { action: 'deny' };
@@ -130,12 +133,12 @@ function criarJanela(aparecer) {
     clearTimeout(relogioDoTopo); relogioDoTopo = setTimeout(() => mudarTopo(null), 6000);
     arrumarNads(); mudarBarra();
   });
-  w.on('did-navigate-in-page', mudarBarra);
+  w.on('did-navigate-in-page', (_e, _u, principal) => { if (principal) previa.fechar(); mudarBarra(); });
   // o que pesa sai (o dono, 22/12/2026: "ta travando mto"): ver LEVE
   w.on('dom-ready', () => { void w.insertCSS(LEVE, { cssOrigin: 'user' }).catch(() => {}); avisarOSite(); });
   w.on('render-process-gone', () => setTimeout(() => w.reload(), 3000));
   // a página nova não conhece os avisos da anterior: ela manda os dela
-  w.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { fila.limpar(); contar(0); } });
+  w.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { fila.limpar(); contar(0); previa.fechar(); } });
   void w.loadURL(INICIO).catch(() => { /* did-fail-load tenta de novo */ });
 }
 /** quantas conversas esperam a pessoa: no ícone da barra de tarefas e no do lado do relógio */
@@ -177,7 +180,7 @@ const daBarra = e => janela && e.sender === janela.webContents;
 const dosCartoes = e => cartoes && e.sender === cartoes.webContents;
 ipcMain.on('mostrar', (e, bruto) => { const a = doSite(e) && lerAviso(bruto); if (!a) return; fila.mostrar(a); if (!janela.isFocused() && janela.isVisible() && !calado.ligado()) janela.flashFrame(true); });
 ipcMain.on('pendentes', (e, ids) => { if (doSite(e) && Array.isArray(ids)) { fila.soEstas(ids.map(String)); contar(ids.length); } });
-ipcMain.on('cor', (e, c) => { if (doSite(e) && claroOuEscuro(c)) { fundo = c; mudarBarra(); downloads?.desenhar(); } });
+ipcMain.on('cor', (e, c) => { if (doSite(e) && claroOuEscuro(c)) { fundo = c; mudarBarra(); downloads?.desenhar(); previa?.desenhar(); } });
 ipcMain.on('topo', (e, t) => {
   if (!doSite(e)) return;
   const tom = t && claroOuEscuro(String(t.texto));
@@ -224,7 +227,7 @@ ipcMain.handle('agir', async (e, p) => {
 });
 
 // ---------- o que se baixa (baixar.js) ----------
-let downloads = null;
+let downloads = null, previa = null;
 const mandarDownloads = r => { if (nads && !nads.webContents.isDestroyed()) nads.webContents.send('downloads', r); if (janela && !janela.isDestroyed()) janela.webContents.send('downloads', r); };
 
 // ---------- o ícone perto do relógio ----------
@@ -282,7 +285,8 @@ else {
     session.defaultSession.setPermissionCheckHandler((_w, p, origem) => PODE.has(p) && nosso(origem));
     try { session.defaultSession.setSpellCheckerLanguages(['pt-BR']); } catch { /* sem corretor */ }
     downloads = ligarDownloads({ electron, dados: app.getPath('userData'), icone: ICONE, janela: () => janela, nads: () => nads, alto, claro: () => claroOuEscuro(fundo) === 'claro', mudou: mandarDownloads });
-    session.defaultSession.on('will-download', downloads.baixar);
+    session.defaultSession.on('will-download', (e, item, w) => { downloads.baixar(e, item); previa.virouDownload(w); });
+    previa = ligarPrevia({ electron, site: SITE, teste: !app.isPackaged, janela: () => janela, nads: () => nads, alto, claro: () => claroOuEscuro(fundo) === 'claro', nosso, fora: url => { if (externoSeguro(url)) void shell.openExternal(url); } });
     criarCartoes();
     // depois de se atualizar escondido, volta escondido
     const escondido = voltarEscondido(app.getPath('userData')) || process.argv.includes('--escondido');
