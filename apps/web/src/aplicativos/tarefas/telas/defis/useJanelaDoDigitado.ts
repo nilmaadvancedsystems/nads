@@ -7,10 +7,26 @@ import { valorDigitado, valorNoCampo } from '../financeiro/formatosDaNota';
 
 export type Campos = Record<defis.ColunaDigitada, string[]>;
 
-const camposDe = (d: defis.DigitadoDaDefis): Campos => {
-  const coluna = (c: defis.ColunaDigitada) => Array.from({ length: 12 }, (_, i) => valorNoCampo(d[c][defis.mesDaDefis(i)] ?? 0));
+/** a célula da planilha onde a mesma coluna também se digita */
+const celulaDe = (c: defis.ColunaDigitada, i: number) => 'DRE!' + defis.COLUNAS_DA_DRE.find(x => x.id === c)!.letra + (3 + i);
+
+/** Os campos da janela: o que vale na planilha (a célula digitada direto nela vem antes). */
+export const camposDe = (d: defis.DigitadoDaDefis): Campos => {
+  const coluna = (c: defis.ColunaDigitada) => Array.from({ length: 12 }, (_, i) => valorNoCampo(Number(d.celulas[celulaDe(c, i)] ?? d[c][defis.mesDaDefis(i)] ?? 0)));
   return { aluguel: coluna('aluguel'), parcelamento: coluna('parcelamento') };
 };
+
+/** O digitado com o que mudou na janela: só o mês mexido, que passa a valer no lugar da célula digitada na planilha. */
+export function comAJanela(d: defis.DigitadoDaDefis, campos: Campos): defis.DigitadoDaDefis {
+  const antes = camposDe(d);
+  const celulas = { ...d.celulas };
+  const coluna = (c: defis.ColunaDigitada) => {
+    const novo = { ...d[c] };
+    campos[c].forEach((v, i) => { if (v !== antes[c][i]) { novo[defis.mesDaDefis(i)] = valorDigitado(v); delete celulas[celulaDe(c, i)]; } });
+    return novo;
+  };
+  return defis.lerDigitado({ aluguel: coluna('aluguel'), parcelamento: coluna('parcelamento'), celulas });
+}
 
 /** Cada mês vazio recebe o valor digitado antes dele; o mês que já vem do Alterdata não é mexido. */
 export function repetirParaBaixo(valores: readonly string[], doAlterdata: readonly number[]): string[] {
@@ -40,8 +56,7 @@ export function useJanelaDoDigitado(codigo: number, ano: number, doAlterdata: Re
       setSalvando(true);
       setErro('');
       try {
-        const coluna = (c: defis.ColunaDigitada) => Object.fromEntries(campos[c].map((v, i) => [defis.mesDaDefis(i), valorDigitado(v)]));
-        await alterdata.guardarDigitado(codigo, ano, defis.lerDigitado({ ...guardado.dados, aluguel: coluna('aluguel'), parcelamento: coluna('parcelamento') }));
+        await alterdata.guardarDigitado(codigo, ano, comAJanela(guardado.dados, campos));
         toast('Aluguel e parcelamento salvos');
         fechar();
       } catch (e) {

@@ -30,12 +30,14 @@ export function comODp(a: ApuracaoDaDefis, dp: TotaisDoDp): ApuracaoDaDefis {
   const tem = new Set<string>(doAno.filter(([, , v]) => v).map(([, tipo]) => tipo));
   // o GPS do DP não tem a parte da empresa (Anexo IV e fora do Simples): se o contábil do ano é maior, vale o contábil
   if (doAno.reduce((s, [, tipo, v]) => s + (tipo === 'gps' ? v : 0), 0) < a.meses.reduce((s, m) => s + m.gps, 0)) tem.delete('gps');
-  if (!tem.size) return a;
+  // …mas nos meses que ele ainda não lançou, o do DP é melhor que nada (30/12/2026)
+  const gpsQueFalta = (i: number) => !tem.has('gps') && !a.meses[i].gps && a.mesesSemLancamento.includes(a.ano + '-' + String(i + 1).padStart(2, '0'));
+  if (!tem.size && !doAno.some(([mes, tipo]) => tipo === 'gps' && gpsQueFalta(Number(mes.slice(5)) - 1))) return a;
   const meses = a.meses.map((m, i) => {
     const novo = { ...m };
     for (const tipo of TIPOS) {
       // a guia não fica negativa: o salário-família que passa do INSS vira crédito, não pagamento
-      if (tem.has(tipo)) novo[tipo] = Math.max(0, doAno.filter(([mes, t]) => t === tipo && Number(mes.slice(5)) === i + 1).reduce((s, [, , v]) => s + Math.round(v * 100), 0)) / 100;
+      if (tem.has(tipo) || (tipo === 'gps' && gpsQueFalta(i))) novo[tipo] = Math.max(0, doAno.filter(([mes, t]) => t === tipo && Number(mes.slice(5)) === i + 1).reduce((s, [, , v]) => s + Math.round(v * 100), 0)) / 100;
     }
     return novo;
   });

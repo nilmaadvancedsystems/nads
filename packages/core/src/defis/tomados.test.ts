@@ -3,7 +3,7 @@ import { apurarDefis } from './apurar';
 import { comOsTomados, type LinhaDoTomado } from './tomados';
 
 const vazia = apurarDefis(2026, []);
-const com = (...meses: Partial<(typeof vazia.meses)[number]>[]) => ({ ...vazia, meses: vazia.meses.map((m, i) => ({ ...m, ...meses[i] })) });
+const com = (...meses: Partial<(typeof vazia.meses)[number]>[]) => ({ ...vazia, mesesSemLancamento: [] as string[], meses: vazia.meses.map((m, i) => ({ ...m, ...meses[i] })) });
 const notas: LinhaDoTomado[] = [['2025-12', 999, 1], ['2026-02', 300, 1], ['2026-04', 310, 1], ['2026-04', 130.5, 0]];
 
 describe('os serviços tomados do Fiscal na DEFIS', () => {

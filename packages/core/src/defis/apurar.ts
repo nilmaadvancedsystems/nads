@@ -172,14 +172,15 @@ const NAO_E_VENDA = /DEVOLUC|DEDUC|^\(-\)|^\( - \)|IMOBILIZADO|FINANCEIR|RENDIME
 const REGRAS: readonly [ColunaDaDre, RegExp][] = [
   ['parcelamento', /PARCELAMENTO/],
   ['fgts', /\bFGTS\b|\bGRRF\b/],
+  // a multa da rescisão fica em juros e multas: a rescisão do DP não a traz, e na coluna dela o valor sumiria. O INSS e o IRRF sobre férias, 13º e pró-labore são as guias (30/12/2026)
   ['juros', /\bJUROS\b|\bMULTAS?\b|\bMORA\b/],
-  ['decimo13', /\b13 ?O? ?(SALARIO|SAL\b)|DECIMO TERCEIRO/],
+  ['irrf', /\bIRRF\b|IMPOSTO DE RENDA (RETIDO|NA FONTE)|\bIR (RETIDO|NA FONTE)/],
+  ['gps', /\bGPS\b|\bINSS\b|PREVIDENCIA SOCIAL/],
+  ['decimo13', /\b13 ?[O°.]? ?(SALARIO|SAL\b)|DECIMO TERCEIRO/],
   ['ferias', /\bFERIAS\b/],
   ['rescisao', /RESCIS|AVISO PREVIO/],
   ['prolabore', /PRO ?-? ?LABORE/],
   ['autonomo', /AUTONOM|\bRPA\b/],
-  ['irrf', /\bIRRF\b|IMPOSTO DE RENDA (RETIDO|NA FONTE)|\bIR (RETIDO|NA FONTE)/],
-  ['gps', /\bGPS\b|\bINSS\b|PREVIDENCIA SOCIAL/],
   ['difal', /\bDIFAL\b|DIFEREN\w+ DE ALIQUOTA|\bDIF\.? ?(DE )?ALIQ/],
   ['icmsSt', /ICMS.*\bST\b|\bST\b.*ICMS|SUBSTITUICAO TRIBUTARIA/],
   ['icmsAntecipado', /ICMS.*ANTECIP|ANTECIPAC.*ICMS|^ICMS( A RECOLHER| A PAGAR)?$/],
@@ -296,12 +297,14 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     const nome = normal(d.descricao);
     if (resultado(d)) {
       if (/DEVOLUC.*VENDA/.test(nome)) return 'devolucaoVenda';
+      // a baixa do estoque para a despesa: a compra já contou quando entrou no estoque
+      if (c && c.classificador.startsWith('1') && plano.doGrupo(c, /\bESTOQUES?\b|\bINSUMOS?\b/)) return null;
       if (PARA_USAR.test(nome)) return 'usoConsumo';
       if (/FRETE|CARRETO/.test(nome)) return plano.ehCusto(d) ? 'cte' : null;
       if (SERVICO_TOMADO.test(nome)) return 'servico';
       return /^COMPRAS?\b/.test(nome) ? 'compra' : null;
     }
-    if (!c || !d.classificador.startsWith('1') || !(c === DO_CAIXA || plano.ehFornecedor(c) || plano.ehDisponivel(c))) return null;
+    if (!c || !d.classificador.startsWith('1') || !(c === DO_CAIXA || plano.ehFornecedor(c) || plano.ehDisponivel(c) || plano.ehAdiantamento(c))) return null;
     if (plano.doGrupo(d, BEM) && !/DEPRECIA/.test(nome)) return 'ativo';
     return plano.doGrupo(d, /\bESTOQUES?\b|\bINSUMOS?\b/) ? 'compra' : null;
   };
@@ -337,10 +340,12 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
       const noDisponivel = soma(cred) - soma(credFora);
       const deFornecedor = soma(cred.filter(x => plano.ehFornecedor(x.lado)));
       if (deFornecedor && soma(deb) === soma(cred)) deb.forEach(x => aPrazo(x.lado, mes, Math.round(x.valor * deFornecedor / soma(deb))));
-      if (!noDisponivel && soma(deb) === soma(debFora)) continue;
+      // a baixa de adiantamento conta como na partida simples: o dinheiro saiu antes
+      const doAdiantamento = debFora.length && !debFora.some(x => plano.ehAdiantamento(x.lado)) ? soma(cred.filter(x => plano.ehAdiantamento(x.lado))) : 0;
+      if (!noDisponivel && !doAdiantamento && soma(deb) === soma(debFora)) continue;
       if (soma(deb) !== soma(cred)) { naoRepartido[mes] += noDisponivel; continue; }
       // o que saiu de verdade: o crédito no caixa e no banco menos o que entrou neles (transferência)
-      const saiu = noDisponivel - (soma(deb) - soma(debFora));
+      const saiu = noDisponivel + doAdiantamento - (soma(deb) - soma(debFora));
       if (saiu > 0) debFora.forEach(x => pagar(x.lado, mes, Math.round(x.valor * saiu / soma(debFora))));
       else if (saiu < 0) credFora.forEach(x => entrar(x.lado, mes, Math.round(x.valor * -saiu / soma(credFora))));
     }
@@ -388,7 +393,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
       if (c && resultado(c)) {
         const nome = normal(c.descricao);
         if (/DEVOLUC.*COMPRA/.test(nome)) saidas.devolucaoCompra += valor;
-        else if ((plano.doGrupo(c, GRUPO_DE_VENDA) || (NOME_DE_VENDA.test(nome) && plano.doGrupo(c, /^RECEITAS?\b/))) && !NAO_E_VENDA.test(nome)) {
+        else if ((plano.doGrupo(c, GRUPO_DE_VENDA) || (NOME_DE_VENDA.test(nome) && plano.doGrupo(c, /^RECEITAS?\b/))) && !NAO_E_VENDA.test(nome) && !plano.doGrupo(c, /^(\( ?- ?\) ?)?DEDUC/)) {
           const servico = /SERVICO/.test(nome);
           saidas[servico ? 'servico' : 'venda'] += valor;
           // o transporte de carga é serviço no quadro, mas a presunção do lucro dele é 8% (07/12/2026: "Sim, 8%")
@@ -433,10 +438,12 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   });
   // o apurado sem pagamento: em cada conta a pagar, o que entrou no mês (menos o que saiu sem ser pagamento) vence depois
   const apurado = new Map<number, { destino: ColunaDaDre; meses: number[] }>();
+  /** a provisão de férias e de 13º não vence no mês seguinte: só conta quando é paga ou passa para a conta a pagar */
+  const ehProvisao = (c: LadoDaDefis) => /\bFERIAS\b|\b13\b|DECIMO TERCEIRO/.test(normal(c.descricao)) && (/PROVIS/.test(normal(c.descricao)) || plano.acima(c.classificador).some(n => /^PROVIS/.test(n)));
   const mexer = (lado: LadoDaDefis | null, outro: LadoDaDefis | null, mes: number, valor: number) => {
     if (!lado || !lado.classificador.startsWith('2') || (outro && (plano.ehDisponivel(outro) || plano.ehAdiantamento(outro)))) return;
     const destino = ajustes[lado.reduzida] ?? destinoPeloNome(plano, lado);
-    if (!destino || !PREVISTAS.has(destino)) return;
+    if (!destino || !PREVISTAS.has(destino) || ehProvisao(lado)) return;
     let x = apurado.get(lado.reduzida);
     if (!x) apurado.set(lado.reduzida, x = { destino: destino as ColunaDaDre, meses: doze() });
     x.meses[mes] += valor;
