@@ -174,8 +174,12 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
       {nota.itens.length > 0 && (
         <fieldset className="cli-dest-itens">
           <legend>O que vai para este destino</legend>
-          {nota.itens.length > 1 && <label className="cli-dest-todos"><input type="checkbox" checked={todos} onChange={() => mudar(todos ? [] : paraMarcar, {})} /><span>Todos os itens</span></label>}
           <div className="cli-dest-rolagem">
+            {/* as colunas com nome (30/12/2026: "ta so um pouco ruim de ver, as quantidas e algo do tipo") */}
+            <div className="cli-dest-item cli-dest-cab">
+              {nota.itens.length > 1 ? <label><input type="checkbox" checked={todos} onChange={() => mudar(todos ? [] : paraMarcar, {})} /><span>Todos os itens</span></label> : <span>Item</span>}
+              <span className="cli-dest-col" aria-hidden="true">Quantidade</span><span className="cli-dest-valor" aria-hidden="true">Valor</span>
+            </div>
             {nota.itens.map((item, i) => {
               const livre = ac.quantidadeLivre(nota, partes, i), marcado = itens.includes(i), nome = semCaixaAlta(item.nome);
               const acabou = livres.length > 0 && !livres.includes(i), vai = marcado ? quantidades[i] ?? 0 : 0;
@@ -185,7 +189,7 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
                     <input type="checkbox" checked={marcado} disabled={acabou} onChange={() => marcar(i, !marcado)} />
                     <span>{nome}
                       {livre ? (vai > livre ? <small className="passou">Só {livre === 1 ? 'resta' : 'restam'} {ac.quantidadeDoItem(item, livre)}</small>
-                        : <small>{livre - vai <= 1 && livre > vai ? 'resta ' : 'restam '}{escrever(Math.round((livre - vai) * 1000) / 1000)} de {ac.quantidadeDoItem(item)}</small>)
+                        : <small className={livre > vai ? 'sobra' : ''}>{livre - vai <= 1 && livre > vai ? 'resta ' : 'restam '}{escrever(Math.round((livre - vai) * 1000) / 1000)} de {ac.quantidadeDoItem(item)}</small>)
                         : jaFoi(i) ? <small>já em {jaFoi(i)}</small> : null}
                     </span>
                   </label>
@@ -197,8 +201,8 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
                         onBlur={() => { if (marcado && !vai) marcar(i, false); }} />
                       <button type="button" aria-label={'Mais ' + nome} disabled={vai >= livre} onClick={() => escolher(i, ac.passoDaQuantidade(vai, livre, 1), livre)}><Icone nome="plus" width={16} height={16} /></button>
                     </span>
-                  ) : !acabou && item.quantidade ? <span className="cli-dest-un">{ac.quantidadeDoItem(item)}</span> : null}
-                  <span className="cli-dest-valor">{acabou ? '' : reais(!marcado ? 0 : livre ? ac.valorDoItem(nota, partes, i, vai) : ac.valorDoItem(nota, partes, i))}</span>
+                  ) : <span className="cli-dest-un">{acabou ? '' : item.quantidade ? ac.quantidadeDoItem(item) : marcado ? 'Tudo' : ''}</span>}
+                  <span className="cli-dest-valor">{acabou ? '' : 'R$ ' + reais(!marcado ? 0 : livre ? ac.valorDoItem(nota, partes, i, vai) : ac.valorDoItem(nota, partes, i))}</span>
                 </div>
               );
             })}
@@ -207,7 +211,7 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
       )}
       {!passou && <Saldo nota={nota} partes={aoVivo} aoVivo />}
       <div className="cli-dest-pe">
-        <label className="cli-dest-campo"><span aria-hidden="true">Valor</span><CampoReais rotulo="Valor deste destino" valor={valor} onMudar={v => { setValor(v); setErro(''); }} /></label>
+        <label className="cli-dest-campo"><span aria-hidden="true">Total deste destino</span><CampoReais rotulo="Total deste destino" valor={valor} onMudar={v => { setValor(v); setErro(''); }} /></label>
         <span className="cli-dest-acoes">
           <button type="button" className="cli-q-pilula cli-dest-branco" onClick={cancelar}>Cancelar</button>
           <button type="button" className="cli-q-pilula cli-dest-branco" onClick={confirmar}>Adicionar</button>
