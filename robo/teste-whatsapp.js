@@ -1614,6 +1614,22 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       await pedido(CLIENTE_FONE).catch(() => {}); await pronto();
       igual('com a trava fechada, nada vai para o Drive', guardados, []);
     }
+    {
+      // o número em duas empresas: o CNPJ escrito no PDF decide, mesmo com a conversa marcada na outra (os recibos da Elza)
+      const duas = texto => { const x = com(); const guardados = x.guardados; Z.prepararParaOTeste({ db: x.db, sockFalso: x.sock, driveFalso, chavesDoTeste: { conversas: true, liberado: true, equipe: true }, pasta, guardarEnviadoFalso: async (codigo, a) => { guardados.push([String(codigo), a.nome]); return null; }, textoDoEnviadoFalso: async () => texto });
+        x.db._docs.set('clientes/c1', { ativo: true, codigoOrigem: '123', nome: 'Padaria Boa', telefone: '(38) 99999-1234', documento: '11.222.333/0001-81' });
+        x.db._docs.set('clientes/c2', { ativo: true, codigoOrigem: '456', nome: 'Mercado Bom', telefone: '(38) 99999-1234', documento: '44.555.666/0001-99' });
+        return guardados; };
+      let guardados = duas('MERCADO BOM CNPJ 44.555.666/0001-99 recibo');
+      await pedido(CLIENTE_FONE, { codigo: '123' }); await pronto();
+      igual('com duas empresas no número, o anexo vai para a do CNPJ escrito nele, não para a da conversa', guardados, [['456', 'recibo_socio.pdf']]);
+      guardados = duas('um papel sem CNPJ nenhum');
+      await pedido(CLIENTE_FONE, { codigo: '123' }); await pronto();
+      igual('com duas empresas e sem CNPJ no arquivo, não vai para o Drive', guardados, []);
+      guardados = duas('PADARIA BOA 11.222.333/0001-81');
+      await Z.receber(texto('5538977770000', 'oi')); await pedido('5538977770000'); await pronto();
+      igual('o número sem empresa: vai para a do CNPJ escrito no arquivo', guardados, [['123', 'recibo_socio.pdf']]);
+    }
   }
 
   // ---------- 6j0d1a. a empresa e a pessoa certas (22/12/2026, as provas da Sona) ----------
