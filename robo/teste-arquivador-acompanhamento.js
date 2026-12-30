@@ -234,7 +234,6 @@ try {
       const m6 = ac6._montar();
       igual('teto dos já arquivados: no banco, só até o teto; o arquivado de depois vai', [noBanco().filter(x => x.acao === 'jaArquivado').length, noBanco().filter(x => x.acao === 'arquivou').length, m6.historico.jaArquivadosForaDoBanco], [teto, 1, 50]);
       igual('teto dos já arquivados: a contagem do dia tem todos', [m6.hoje.porAcao.jaArquivado, m6.hoje.porAcao.arquivou], [teto + 50, 1]);
-      await ac6.gravado();   // o lote só acaba com as linhas no disco (30/12/2026)
       const linhasDoPc = fs.readFileSync(path.join(dir6, fs.readdirSync(dir6).find(f => /^arquivados-/.test(f))), 'utf8').trim().split('\n').length;
       igual('teto dos já arquivados: o arquivo do PC tem todos', linhasDoPc, teto + 51);
       // religado: as partes relidas do PC respeitam o teto e a contagem volta inteira

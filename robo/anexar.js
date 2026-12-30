@@ -24,7 +24,17 @@ function anexar(arquivo, texto) {
   const b = Buffer.from(texto);
   for (let i = 0; i < b.length;) i += fs.writeSync(a.fd, b, i, b.length - i);
 }
-function segurar() { seguram++; }
-function soltar() { if (seguram && !--seguram) for (const k of [...abertos.keys()]) fechar(k); }
+// (30/12/2026) no servidor, abrir e fechar os diários de 40 a 100 MB segurava cada lote de 5 a 10 s: com demoraMs eles ficam abertos entre um lote e outro,
+// e só fecham depois desse tempo sem ninguém escrever. A cada lote, a primeira linha confere se o arquivo ainda é o mesmo
+let relogio = null;
+const fecharTodos = () => { relogio = null; if (!seguram) for (const k of [...abertos.keys()]) fechar(k); };
+function segurar() { if (!seguram++) for (const a of abertos.values()) a.em = -Infinity; if (relogio) { clearTimeout(relogio); relogio = null; } }
+function soltar() {
+  if (!seguram || --seguram) return;
+  if (!module.exports.demoraMs) { fecharTodos(); return; }
+  relogio = setTimeout(fecharTodos, module.exports.demoraMs); if (relogio.unref) relogio.unref();
+}
+/** Um punhado de linhas de um diário que fica aberto, como num lote só dele. */
+function anexarJunto(arquivo, texto) { segurar(); try { anexar(arquivo, texto); } finally { soltar(); } }
 
-module.exports = { anexar, segurar, soltar, confereMs: 30000, _abertos: abertos };
+module.exports = { anexar, anexarJunto, segurar, soltar, confereMs: 30000, demoraMs: 0, _abertos: abertos };

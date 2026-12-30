@@ -18,5 +18,10 @@ try {
   for (let i = 0; i < 50; i++) X.anexar(a, ''); fs.statSync = st; igual('não olha o caminho a cada linha', olhou <= 1, true);
   X.soltar(); igual('ainda há outro lote: continua aberto', X._abertos.size, 1); X.soltar(); X.soltar(); igual('fim: tudo fechado', X._abertos.size, 0);
   X.anexar(a, '6\n'); igual('depois do lote, como sempre', [ler(), X._abertos.size], ['5\n6\n', 0]);
-} finally { fs.rmSync(sb, { recursive: true, force: true }); }
-console.log((falhas ? falhas + ' FALHA(S) em ' : 'ok: ') + total + ' testes'); process.exit(falhas ? 1 : 0);
+  // com demora: fica aberto entre os lotes, e o arquivo trocado entre eles é percebido no lote seguinte
+  X.demoraMs = 40; X.anexarJunto(a, '7\n'); igual('com demora: segue aberto depois do lote', [ler(), X._abertos.size], ['5\n6\n7\n', 1]);
+  fs.renameSync(a, a + '.velho2'); X.anexarJunto(a, '8\n'); igual('trocado entre os lotes: escreve no novo', ler(), '8\n');
+  setTimeout(() => { igual('parado um tempo: fecha', X._abertos.size, 0); fim(); }, 150);
+} catch (e) { falhas++; console.log('FALHOU', e); fim(); }
+function fim() { setTimeout(() => { fs.rmSync(sb, { recursive: true, force: true });
+console.log((falhas ? falhas + ' FALHA(S) em ' : 'ok: ') + total + ' testes'); process.exit(falhas ? 1 : 0); }, 50); }

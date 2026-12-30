@@ -844,8 +844,7 @@ function iniciar(opcoes) {
         painel: cfg.modo === 'producao' ? { atividade: (t, x, d) => atividade(x, d), erro: (t, x, d) => atividade(x, d, true) } : null,
         registrar: false, log: () => {},
       });
-      const gravado = registrar(res, lote, porRel, cfg, resumo, modoChave, versaoIdx, org);
-      await Promise.all([gravado, acomp.gravado()]);
+      registrar(res, lote, porRel, cfg, resumo, modoChave, versaoIdx, org);
       adiantarLeituras();
       const lidos = o.leitor && org.principal ? o.leitor.contar() : null, movidosPor = o.mover && org.principal ? o.mover.contar() : null;
       if (cfg.emProducao) freioDosDestinos(res, movidosPor);
@@ -918,8 +917,7 @@ function iniciar(opcoes) {
       else if (x.acao === 'NAO_IDENTIFICADO') { m.naoIdentificado++; resumo.naoIdentificado++; }
       else resumo.fica++;
     }
-    const gravado = linhas.length ? fs.promises.appendFile(diario, linhas.join('\n') + '\n') : Promise.resolve();   // quem chamou espera (sem parar o programa)
-    gravado.catch(() => {});
+    if (linhas.length) require('./anexar').anexarJunto(diario, linhas.join('\n') + '\n');
     // o que saiu da pasta sai da contagem (o compactado conta uma vez, pelo de fora)
     if (org.principal && estado.contagem && estado.contagem['G:']) {
       const sairam = new Set(planos.filter(x => res.modo === 'PRODUCAO' && !x.naoAplicado && !x.erro && (x.acao === 'ARQUIVAR' || x.acao === 'JA_ARQUIVADO' || x.acao === 'DESCARTAR' || !!x.movidoPara)).map(x => x.dentroDe || x.rel));
@@ -958,7 +956,6 @@ function iniciar(opcoes) {
     for (const [k, t] of Object.entries(estado.decididos)) if (t < limite) delete estado.decididos[k];
     for (const [k, e] of Object.entries(estado.aguardando || {})) if (e.tentativa < limite) delete estado.aguardando[k];
     salvarDeVezEmQuando();
-    return gravado;
   }
 
   /** Uma vez por dia, depois da rotina das 9h: o lado a lado (publicado no painel e gravado no controle). */
