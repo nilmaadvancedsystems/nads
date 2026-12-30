@@ -4,6 +4,10 @@ O nads numa janela própria, com a notificação do WhatsApp desenhada por nós.
 aplicativo. Só precisa de versão nova quando muda algo desta pasta, e desde a 0.4.0 ela chega sozinha a quem já instalou
 (`atualizar.js`): procura a cada 4 horas, baixa e instala ao Sair, ou com a janela escondida há meia hora; o botão **Atualizar** no cabeçalho do nads faz na hora (desde a 0.4.2).
 
+**Downloads** (`baixar.js`, a lista em `baixados.*`, desde a 0.5.0): a lista abre no canto ao baixar, por Ctrl+J, pelo ícone perto do
+relógio e pelo botão no cabeçalho do nads (`BotaoDosDownloads.tsx`, no site). Salva sempre na pasta escolhida ou pergunta a cada vez; o
+arquivo desce em `baixando/` no perfil e só vai para o lugar inteiro. A lista e as preferências ficam em `baixados.json`, no perfil.
+
 ## Sair uma versão nova
 
 1. Suba o `version` do `package.json` e rode `npm run testar`.
