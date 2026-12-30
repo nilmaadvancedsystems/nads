@@ -930,7 +930,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         && L.conciliadas.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'status'].includes(k)) && ['D', 'C'].includes(x.lado)
           && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
           && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
-        && Array.isArray(L.itens) && L.itens.length <= 40 && L.itens.length < L.conciliadas.length
+        && Array.isArray(L.itens) && L.itens.length <= 120 && L.itens.length < L.conciliadas.length
         && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'linha', 'pesquisa'].includes(k))
           && (x.pesquisa === undefined || (typeof x.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'\/<>-]{1,60}$/.test(x.pesquisa))) && ['D', 'C'].includes(x.lado)
           && Number.isInteger(x.linha) && x.linha >= 1 && x.linha <= 12
