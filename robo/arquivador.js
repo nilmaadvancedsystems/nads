@@ -692,6 +692,7 @@ function peloGoogle() {
   const r = { leitor: null, mover: null }, diz = (...m) => log('[novo]', ...m);
   const origem = require('./arquivador-continuo').ORIGEM;
   // a conexão com o Google fica aberta entre um pedido e outro (30/12/2026: abrir uma nova por arquivo custava o dobro do processador)
+  require('./anexar').demoraMs = 60000;   // os diários ficam abertos entre os lotes
   const cota = require('./cota-do-google').criar();   // a leitura e o mover são da mesma conta: gastam da mesma cota
   const agente = new (require('https').Agent)({ keepAlive: true, maxSockets: 128, timeout: 60000 });
   try {
