@@ -6,6 +6,7 @@
 import { empresas, type extrator } from '@nads/core';
 import { useEffect, useMemo, useState } from 'react';
 import { empresaDaRota } from '../../../../comum/empresaDaRota';
+import { podeMexerNoCadastro } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
 import { extratorDaEmpresa } from '../../dados/fonte';
 import { useBancosDoEntregas, useCadastro } from '../../dados/repo';
@@ -21,7 +22,8 @@ export const rotuloCompetencia = (c: string) => c.slice(5) + '/' + c.slice(0, 4)
 export function useCadastroAberto(rota: string) {
   // CadastroAberto só abre a página quando a rota é de uma empresa da lista
   const empresa = empresaDaRota(rota) as empresas.EmpresaDoEscritorio;
-  const por = useOperador().operador?.nome || '';
+  const operador = useOperador().operador;
+  const por = operador?.nome || '';
   const vivo = useCadastro(empresa.nome, empresa.codigo);
   const semBancos = vivo.carregada && !vivo.cadastro.bancos;
   const [doExtrator, setDoExtrator] = useState<{ nome: string; bancos: extrator.BancoAdicionado[] } | null>(null);
@@ -48,6 +50,8 @@ export function useCadastroAberto(rota: string) {
     empresa,
     rota,
     por,
+    /** muda o cadastro; o júnior vê as mesmas abas sem os botões de mudar (30/12/2026: "ele pode ver as coisas normal") */
+    podeMexer: podeMexerNoCadastro(operador),
     ...vivo,
     /** o que vale enquanto não há cadastro (já com os bancos do Extrator quando chegarem) */
     partida,

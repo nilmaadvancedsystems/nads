@@ -358,17 +358,17 @@ export const podeMexerNoCadastro = (op: Operador | null) => !!op && (op.admin ||
 
 /**
  * O júnior ajusta a empresa dele (30/12/2026, o dono: "da permissão pra júnior entrar aqui, consultar na receita, alterar
- * parâmetros da empresa dele (nada de cadastro) só coisas como contato e afins"): só as Particularidades e o Contato, e só nas
- * empresas em que é responsável (useCartaoDaEmpresa). Os dados do cadastro ele vê e consulta na Receita, sem mudar.
+ * parâmetros da empresa dele (nada de cadastro) só coisas como contato e afins"): muda só as Particularidades e o Contato, e só
+ * nas empresas em que é responsável (useEmpresasQueAjusta). As outras abas ele vê sem os botões de mudar (no mesmo dia: "ele
+ * pode ver as coisas normal"): cada tela olha o podeMexer (useCadastroAberto).
  */
 export const podeAjustarAEmpresa = (op: Operador | null) => !!op && (podeMexerNoCadastro(op) || op.nivel === 'junior');
 /**
  * Quem abre as Configurações (a engrenagem): quem mexe no Cadastro e, desde 30/12/2026 ("cade as config limitada pros juniors?"),
- * o júnior do Fiscal e do Contábil, só com a lista das empresas dele e as abas de ajuste. O DP não tem responsável por empresa.
+ * o júnior do Fiscal e do Contábil, só com a lista das empresas dele. O DP não tem responsável por empresa.
  */
 export const temConfiguracoes = (op: Operador | null) => podeMexerNoCadastro(op)
   || (podeAjustarAEmpresa(op) && (op?.departamento === 'fiscal' || op?.departamento === 'contabil'));
-const ABAS_DE_QUEM_SO_AJUSTA = ['empresa', 'particularidades', 'contabil', 'fiscal', 'contato'];
 
 /** A tela para onde se volta quando a pedida não é da pessoa: Minhas empresas; para quem não tem, o Início. */
 export const caminhoDeVolta = (op: Operador | null) => (op && !semMinhasEmpresas(op) ? caminhoDaPagina('minhas-empresas', 'empresas') : BASE + '/inicio');
@@ -406,7 +406,6 @@ export const ehDiretor = (op: Operador | null) => !!op && (op.admin || usuarios.
 export const abasDoCadastroDe = (op: Operador | null) =>
   ABAS_DO_CADASTRO.filter(a => (a.grupo !== 'Contábil' || podeVerOutrosSetores(op) || op?.departamento === 'contabil') && (a.id !== 'obrigacoes' || novidadeLigada('obrigacoes-por-empresa'))
     && (a.id !== 'area-cliente' || (!!op && usuarios.nivelDeDiretor(op.nivel)))
-    && (podeMexerNoCadastro(op) || ABAS_DE_QUEM_SO_AJUSTA.includes(a.id))
     // com as Particularidades, os dois Parâmetros saem da lista (estão dentro dela); sem, a aba nova não aparece
     && (novidadeLigada('particularidades') ? a.id !== 'contabil' && a.id !== 'fiscal' : a.id !== 'particularidades')
     // o Plano de contas da empresa desligado por enquanto (26/11/2026: "Plano de contas por enquanto desabilita isso aqui")

@@ -2,6 +2,8 @@
 // parcelamentos da empresa (os mesmos da página Parcelamentos do Entregas; o robô marca a parcela paga pelo comprovante),
 // com o órgão, a modalidade, o número, as parcelas pagas, o valor, o vencimento e a próxima; cadastrar e editar. A
 // empresa do nads chega ao cliente do Entregas pelo código.
+import { podeMexerNoCadastro } from '../../../casca/navegacao';
+import { useOperador } from '../../../casca/operador';
 import { entregas as e } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
@@ -26,8 +28,11 @@ export function useParcelamentosDaEmpresa(rota: string) {
   const [erro, setErro] = useState('');
   const [gravando, setGravando] = useState(false);
   const rotuloDoOrgao = (o: string) => e.ORGAOS_DO_PARCELAMENTO.find(x => x.id === o)?.rotulo || o;
+  // o júnior vê os parcelamentos, sem mudar (30/12/2026)
+  const podeMexer = podeMexerNoCadastro(useOperador().operador);
   return {
     exemplos: repo.exemplos,
+    podeMexer,
     carregando: !clientes.carregados || (!!lidos && !lidos.carregados),
     /** a empresa não está no Entregas (o parcelamento mora lá) */
     semCliente: clientes.carregados && !cliente,
@@ -58,6 +63,7 @@ export function useParcelamentosDaEmpresa(rota: string) {
     },
     fechar: () => setEditando(null),
     async gravar() {
+      if (!podeMexer) return;
       if (!cliente || editando == null || gravando) return;
       const r = e.camposDoParcelamento(form);
       if ('erro' in r) { setErro(r.erro); return; }

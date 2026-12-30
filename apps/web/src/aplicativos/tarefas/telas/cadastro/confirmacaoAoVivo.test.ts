@@ -8,12 +8,12 @@ import { useContasBancarias } from './bancos/useContasBancarias';
 import { useDocumentosDoFiscal } from './fiscal/useDocumentosDoFiscal';
 import { usePlanoDeContas } from './plano/usePlanoDeContas';
 
-const cena = vi.hoisted(() => ({ durante: async () => {} }));
+const cena = vi.hoisted(() => ({ durante: async () => {}, nivel: 'pleno' }));
 vi.mock('@nads/ui', async original => ({
   ...(await original<typeof import('@nads/ui')>()),
   useRetorno: () => ({ toast: () => {}, aviso: () => {}, modal: async () => { await cena.durante(); return true; } }),
 }));
-vi.mock('../../casca/operador', () => ({ useOperador: () => ({ operador: { nome: 'Teste' } }) }));
+vi.mock('../../casca/operador', () => ({ useOperador: () => ({ operador: { nome: 'Teste', departamento: 'contabil', nivel: cena.nivel } }) }));
 
 const cad = empresas.cadastro;
 const [A, B, C, D, E] = empresas.EMPRESAS_COM_DP;
@@ -51,6 +51,20 @@ describe('o que outra pessoa grava com a pergunta aberta', () => {
     await act(async () => { await h.result.current.excluir(h.result.current.linhas[0]); });
     expect((await ler(B)).bancos).toEqual([]);
     expect((await ler(B)).cnpj).toBe('11222333000181');
+  });
+
+  it('o júnior vê a conta e não exclui (30/12/2026)', async () => {
+    const r = cad.salvarConta(await ler(B), null, { marca: 'sicoob', agencia: '1234', conta: '88888-8', tipo: 'corrente' }, [], 'Teste', AGORA);
+    await repo().salvar(B.nome, r.cadastro);
+    cena.nivel = 'junior';
+    try {
+      const h = await abrir(B, useContasBancarias);
+      cena.durante = async () => {};
+      expect(h.result.current.podeMexer).toBe(false);
+      expect(h.result.current.linhas).toHaveLength(1);
+      await act(async () => { await h.result.current.excluir(h.result.current.linhas[0]); });
+      expect((await ler(B)).bancos).toHaveLength(1);
+    } finally { cena.nivel = 'pleno'; }
   });
 
   it('fica depois de tirar o link de uma planilha', async () => {

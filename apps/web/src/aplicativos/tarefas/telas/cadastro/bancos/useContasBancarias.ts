@@ -89,6 +89,7 @@ export function useContasBancarias(rota: string) {
 
   /** Grava o resultado (ou mostra o motivo de não gravar). true = gravou. */
   function aplicar(r: empresas.cadastro.ResultadoCadastro, ok: string): boolean {
+    if (!c.podeMexer) return false;
     if (r.erro) { toast(r.erro); return false; }
     c.salvar(r.cadastro);
     toast(ok);
@@ -98,6 +99,7 @@ export function useContasBancarias(rota: string) {
   return {
     empresa: c.empresa,
     rota,
+    podeMexer: c.podeMexer,
     carregando: c.carregando,
     exemplos: c.exemplos,
     /** a empresa ainda não tem os bancos cadastrados: a lista é a do Extrator */

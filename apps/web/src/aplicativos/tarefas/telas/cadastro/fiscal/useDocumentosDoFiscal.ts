@@ -24,6 +24,7 @@ export function useDocumentosDoFiscal(rota: string) {
   // a empresa que só tem pasta no outro ano (a nova, em janeiro) abre nele: ?a= (30/12/2026)
   const { pasta, ano, carregado } = entregas.pastaDaEmpresaNosAnos(drive.mapa, c.empresa.codigo);
   function gravar(mudar: () => empresas.cadastro.CadastroDaEmpresa | { erro: string }, chave: string, ok: string, base = c.cadastro): boolean {
+    if (!c.podeMexer) return false;
     const r = mudar();
     if ('erro' in r) { setErro(e => ({ ...e, [chave]: r.erro })); return false; }
     setErro(e => ({ ...e, [chave]: '' }));
@@ -32,6 +33,7 @@ export function useDocumentosDoFiscal(rota: string) {
   }
   return {
     carregando: c.carregando,
+    podeMexer: c.podeMexer,
     empresa: c.empresa.nome,
     planilhas: cad.PLANILHAS_DO_FISCAL.map(p => {
       const a = docs.planilhas?.[p.id];

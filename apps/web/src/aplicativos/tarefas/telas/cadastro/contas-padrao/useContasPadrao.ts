@@ -53,12 +53,13 @@ export function useContasPadrao(rota: string) {
   return {
     empresa: c.empresa,
     carregando: c.carregando,
+    podeMexer: c.podeMexer,
     temPlano: !!c.plano,
     contasDoPlano: (c.plano?.contas || []).filter(x => !x.sintetica),
     campos,
     paraQue: PARA_QUE,
     definir(k: empresas.cadastro.CampoContaPadrao, codigo: string) {
-      if (c.carregando) return;
+      if (c.carregando || !c.podeMexer) return;
       const novo = cad.definirContaPadrao(c.cadastro, k, codigo, c.plano, c.por, new Date());
       if (novo !== c.cadastro) c.salvar(novo);
     },

@@ -160,10 +160,11 @@ describe('Minhas empresas fora do Fiscal, e o júnior ajusta a empresa dele (30/
     expect(iniciosDe(doFiscal('senior')).map(i => i.valor)).not.toContain('empresas');
     expect(caminhoDoInicio(op('junior'))).toBe('/tarefas/minhas-empresas/empresas');
   });
-  it('o júnior: só os dados, as particularidades e o contato; o pleno, também as outras abas', () => {
+  it('o júnior vê as mesmas abas do pleno', () => {
     expect(podeAjustarAEmpresa(op('junior'))).toBe(true);
     expect(podeAjustarAEmpresa(op(null))).toBe(false);
-    expect(abasDoCadastroDe(op('junior')).map(a => a.id)).toEqual(['empresa', 'particularidades', 'contato']);
+    // 30/12/2026, à tarde: "ele pode ver as coisas normal" (as telas tiram os botões de mudar)
+    expect(abasDoCadastroDe(op('junior'))).toEqual(abasDoCadastroDe(op('pleno')));
     expect(abasDoCadastroDe(op('pleno')).map(a => a.id)).toEqual(expect.arrayContaining(['bancos', 'senhas', 'historico']));
   });
   it('as Ferramentas são de todos', () => {

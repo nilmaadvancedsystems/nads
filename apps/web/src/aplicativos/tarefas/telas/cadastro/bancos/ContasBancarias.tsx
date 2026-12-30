@@ -34,16 +34,16 @@ export function ContasBancarias({ rota }: { rota: string }) {
           </button>
         )}
         <span className="tarefas-barra-espaco" />
-        <button type="button" className="btn btn-primary" onClick={() => setJanela({ modo: 'nova' })}><Icone nome="plus" />Nova conta</button>
+        {vm.podeMexer && <button type="button" className="btn btn-primary" onClick={() => setJanela({ modo: 'nova' })}><Icone nome="plus" />Nova conta</button>}
       </div>
       {janela && <JanelaDaConta vm={vm} aberta={janela} fechar={() => setJanela(undefined)} />}
 
       {vm.semCadastro && (
         <Alerta naLinha className="cad-aviso" titulo="Esta empresa ainda não tem os bancos cadastrados"
           texto={vm.linhas.length
-            ? 'A lista abaixo junta o que o Extrator usa hoje e o que o robô já sabe do cliente (ele aprende pelo Drive e pelos extratos). Confira e confirme; incluir ou editar uma conta também já salva a lista.'
-            : 'O Extrator mostra uma linha "Banco" só. Inclua as contas da empresa.'}>
-          {!!vm.linhas.length && <button type="button" className="btn btn-outline" onClick={vm.confirmarLista}>Confirmar esta lista</button>}
+            ? 'A lista abaixo junta o que o Extrator usa hoje e o que o robô já sabe do cliente (ele aprende pelo Drive e pelos extratos). ' + (vm.podeMexer ? 'Confira e confirme; incluir ou editar uma conta também já salva a lista.' : '')
+            : 'O Extrator mostra uma linha "Banco" só.' + (vm.podeMexer ? ' Inclua as contas da empresa.' : '')}>
+          {vm.podeMexer && !!vm.linhas.length && <button type="button" className="btn btn-outline" onClick={vm.confirmarLista}>Confirmar esta lista</button>}
         </Alerta>
       )}
 
@@ -51,7 +51,7 @@ export function ContasBancarias({ rota }: { rota: string }) {
         <div className="card cad-sugestoes">
           <div className="card-head">
             <h3>O robô já sabe</h3>
-            {vm.sugestoes.length > 1 && (
+            {vm.podeMexer && vm.sugestoes.length > 1 && (
               <span className="cad-sugestoes-acoes">
                 <button type="button" className="btn btn-ghost cad-excluir" onClick={() => void vm.excluirTodas()}>Excluir todas</button>
                 {vm.sugestoes.some(s => s.comNumero) && <button type="button" className="btn btn-outline" onClick={vm.incluirTodas}>Incluir todas</button>}
@@ -66,8 +66,8 @@ export function ContasBancarias({ rota }: { rota: string }) {
                   <span><b>{s.nome}</b><span className="cad-apelido">{s.rotulo || 'o robô sabe só o banco'}</span></span>
                 </span>
                 <span className="tarefas-barra-espaco" />
-                <button type="button" className="btn btn-ghost cad-excluir" onClick={() => vm.excluirSugestao(s)} aria-label={'Excluir ' + s.nome + (s.rotulo ? ' ' + s.rotulo : '')}>Excluir</button>
-                {s.comNumero ? (
+                {vm.podeMexer && <button type="button" className="btn btn-ghost cad-excluir" onClick={() => vm.excluirSugestao(s)} aria-label={'Excluir ' + s.nome + (s.rotulo ? ' ' + s.rotulo : '')}>Excluir</button>}
+                {!vm.podeMexer ? null : s.comNumero ? (
                   <button type="button" className="btn btn-outline" onClick={() => vm.incluirSugestao(s)}>{s.tipo === 'completar' ? 'Completar' : 'Incluir'}</button>
                 ) : (
                   <button type="button" className="btn btn-outline" onClick={() => setJanela({ modo: 'nova', inicial: { marca: s.marca, agencia: '', conta: '', tipo: 'corrente' } })}>Incluir</button>
@@ -82,13 +82,13 @@ export function ContasBancarias({ rota }: { rota: string }) {
         <div className="gh-blank">
           <Icone nome="landmark" />
           <h4>Nenhuma conta bancária</h4>
-          <p>Use "Nova conta" para incluir as contas da empresa.</p>
+          {vm.podeMexer && <p>Use "Nova conta" para incluir as contas da empresa.</p>}
         </div>
       ) : (
         <div className="table-wrap cad-tabela-wrap">
           {/* a caixa da tabela não corta o menu da engrenagem (Vitor, 09/10/2026: "não consigo alterar os dados do banco") */}
           <table className="cad-tabela">
-            <thead><tr><th>Banco</th><th>Agência</th><th>Conta</th><th>Tipo</th><th>Conta contábil</th><th>Vigência</th><th /></tr></thead>
+            <thead><tr><th>Banco</th><th>Agência</th><th>Conta</th><th>Tipo</th><th>Conta contábil</th><th>Vigência</th>{vm.podeMexer && <th />}</tr></thead>
             <tbody>
               {!vm.carregando && vm.linhas.map(l => (
                 <tr key={l.id} className={l.encerrada ? 'cad-encerrada' : undefined}>
@@ -108,10 +108,10 @@ export function ContasBancarias({ rota }: { rota: string }) {
                     {l.aviso && <span className="badge badge-bad cad-badge" title={l.aviso}>confira</span>}
                   </td>
                   <td className="fraco">{l.vigencia}{l.encerrada && <span className="badge badge-neutral cad-badge">encerrada</span>}</td>
-                  <td className="cad-acoes">
+                  {vm.podeMexer && <td className="cad-acoes">
                     <MenuSuspenso rotulo="" icone="settings" className="btn btn-ghost" dica="Editar, encerrar ou excluir" direita
                       conteudo={fechar => <AcoesDaConta vm={vm} l={l} fechar={fechar} abrir={setJanela} />} />
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>

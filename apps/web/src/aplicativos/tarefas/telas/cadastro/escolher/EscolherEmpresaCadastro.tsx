@@ -4,7 +4,7 @@
 import { Icone, LogoBanco, MenuSuspenso, useCarregando, useEntradaAnimada, useLinhasQueSeMovem, Vazio } from '@nads/ui';
 import { useState } from 'react';
 import { JanelaNovaEmpresa } from './JanelaNovaEmpresa';
-import { useListaDoCadastro } from './useListaDoCadastro';
+import { SITUACOES, useListaDoCadastro } from './useListaDoCadastro';
 
 /** um logo por banco: as contas do mesmo banco juntas (a dica diz o nome e cada conta) */
 function logosDosBancos(bancos: readonly { marca: string; nome: string; rotulo?: string }[]) {
@@ -37,8 +37,8 @@ export function EscolherEmpresaCadastro() {
         <span className="tarefas-contador"><Icone nome="briefcase" /><b>{vm.total}</b> {vm.soAjusta ? (vm.total === 1 ? 'empresa sua' : 'empresas suas') : 'empresas'}</span>
         {/* o que falta (13/10/2026): clicar filtra as incompletas; o robô que lê agência e conta foi para Robôs e agentes */}
         <button type="button" className={'tarefas-contador cad-contador-botao' + (vm.situacao === 'incompletos' ? ' ativo' : '')}
-          onClick={() => vm.setSituacao(vm.situacao === 'incompletos' ? '' : 'incompletos')} title={vm.soAjusta ? 'Mostrar só as empresas sem e-mail e sem WhatsApp' : 'Mostrar só as empresas com o cadastro incompleto'}>
-          <Icone nome="alert" /><b>{vm.incompletas}</b> {vm.soAjusta ? 'sem contato' : 'com o cadastro incompleto'}
+          onClick={() => vm.setSituacao(vm.situacao === 'incompletos' ? '' : 'incompletos')} title="Mostrar só as empresas com o cadastro incompleto">
+          <Icone nome="alert" /><b>{vm.incompletas}</b> com o cadastro incompleto
         </button>
         <span className="tarefas-barra-espaco" />
         <label className="busca-curta">
@@ -48,7 +48,7 @@ export function EscolherEmpresaCadastro() {
         </label>
         <MenuSuspenso rotulo={vm.rotuloSituacao} titulo="Situação" direita className={'btn btn-outline' + (vm.situacao ? ' ativo' : '')}
           itens={[{ rotulo: 'Todas', marcado: !vm.situacao, onClick: () => vm.setSituacao('') },
-            ...vm.situacoes.map(s => ({ rotulo: s.rotulo, marcado: s.valor === vm.situacao, onClick: () => vm.setSituacao(s.valor) }))]} />
+            ...SITUACOES.map(s => ({ rotulo: s.rotulo, marcado: s.valor === vm.situacao, onClick: () => vm.setSituacao(s.valor) }))]} />
         {!vm.soAjusta && <button type="button" className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="plus" />Nova empresa</button>}
       </div>
 
@@ -58,14 +58,14 @@ export function EscolherEmpresaCadastro() {
       </Vazio> : (
         <div ref={tabela} className="table-wrap cad-lista-rolagem">
           <table ref={linhasQueSeMovem} className="tabela-empresas cad-lista">
-            <thead><tr><th>Código</th><th>Empresa</th>{vm.soAjusta ? <th>Contato</th> : <><th>Cadastro</th><th>Bancos</th></>}<th>Atualizado</th></tr></thead>
+            <thead><tr><th>Código</th><th>Empresa</th><th>Cadastro</th><th>Bancos</th><th>Atualizado</th></tr></thead>
             <tbody>
               {!vm.carregando && vm.linhas.map(l => (
                 <tr key={l.chave} data-linha={l.chave} data-empresa={l.codigo ?? undefined} className={'linha-abre' + (l.noSci ? ' cad-linha-sci' : '') + (l.inativa ? ' cad-linha-inativa' : '')} tabIndex={0} title={'Abrir o cadastro de ' + l.nome}
                   onClick={() => vm.abrir(l.rota)} onKeyDown={e => { if (e.key === 'Enter') vm.abrir(l.rota); }}>
                   <td className="num">{l.codigo ?? '—'}</td>
                   <td><span className="cad-empresa-nome">{l.nomeNaTela}</span>{l.regime && <span className="badge badge-neutral cad-regime">{l.regime}</span>}{l.inativa && <span className="badge badge-bad cad-regime" title="Desativada no Cadastro: fora das listas e das rotinas">Desativada</span>}</td>
-                  {vm.soAjusta ? <td className={l.contato ? undefined : 'fraco'}>{l.contato || 'Sem e-mail e sem WhatsApp'}</td> : <><td>
+                  <td>
                     <span className="cad-completo" title={l.completos === l.itens.length ? 'Cadastro completo' : 'Falta: ' + l.itens.filter(i => !i.tem).map(i => i.rotulo).join(', ')}>
                       {l.itens.map(i => <i key={i.id} className={i.tem ? 'tem' : undefined} aria-hidden="true" />)}
                       <span className="fraco">{l.completos}/{l.itens.length}</span>
@@ -84,7 +84,7 @@ export function EscolherEmpresaCadastro() {
                         ))}
                       </span>
                     ) : <span className="fraco">—</span>}
-                  </td></>}
+                  </td>
                   <td className="fraco num">{l.atualizado}</td>
                 </tr>
               ))}

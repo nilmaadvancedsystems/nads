@@ -16,7 +16,7 @@ function Campo({ vm, c, lista }: { vm: Vm; c: CampoPadrao; lista: string }) {
     <label className="field cad-campo">
       {/* a explicação no "?" (13/10/2026) */}
       <span className="cad-campo-rotulo">{c.rotulo}{vm.paraQue[c.id] && <Dica texto={vm.paraQue[c.id]} />}</span>
-      <input type="text" inputMode="numeric" list={c.doPlano ? lista : undefined} value={texto} placeholder="automático"
+      <input type="text" inputMode="numeric" list={c.doPlano ? lista : undefined} value={texto} placeholder="automático" readOnly={!vm.podeMexer}
         onChange={e => setTexto(e.target.value)} onBlur={gravar}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); gravar(); } if (e.key === 'Escape' && texto !== c.valor) { e.preventDefault(); setTexto(c.valor); } }} />
       <span className={'hint cad-dica' + (c.aviso ? ' cad-dica-aviso' : '')}>
@@ -33,7 +33,7 @@ export function ContasPadrao({ rota }: { rota: string }) {
   return (
     <section>
       {!vm.temPlano && !vm.carregando && (
-        <Alerta naLinha className="cad-aviso" titulo="Sem plano de contas" texto="Dá para preencher os códigos, mas o nome e a conferência das contas aparecem depois de importar o plano (Cadastro › Plano de contas)." />
+        <Alerta naLinha className="cad-aviso" titulo="Sem plano de contas" texto={(vm.podeMexer ? 'Dá para preencher os códigos, mas o' : 'O') + ' nome e a conferência das contas aparecem depois de importar o plano (Cadastro › Plano de contas).'} />
       )}
       <datalist id={lista}>{vm.contasDoPlano.map(x => <option key={x.codigo} value={x.codigo}>{x.nome}</option>)}</datalist>
       {!vm.carregando && (
