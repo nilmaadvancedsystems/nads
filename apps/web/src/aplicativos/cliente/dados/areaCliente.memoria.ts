@@ -7,6 +7,7 @@
 //                          avisos; o escritório sem telefone e sem horário, como o robô grava), com uma guia vencida;
 //   "exemplo-real-vazio" → o mesmo, no começo: nenhuma guia, a agenda vazia, nenhum chamado e nenhum envio.
 // Qualquer outro é um link inválido e não mostra dado nenhum. No modo banco, só o "exemplo" vem daqui (repo.ts).
+import { textoDoRecalculo } from './recalculo';
 import { textoDasFerias } from './regras';
 import { areaCliente as ac, formatos, mandei, tarefas } from '@nads/core';
 import { exemplo as mandeiExemplo } from '../../../comum/mandeiExemplo';
@@ -115,6 +116,8 @@ export function areaDeExemplo(hoje: Date): EstadoDaArea {
     { id: 'c4', tipo: 'ferias', titulo: 'Férias: Carlos Eduardo Santos', situacao: 'aberto', mensagens: [{ de: 'cliente', autor: 'Você', em: comHora(hoje, 8, 12), texto: textoDasFerias({ empregado: 'Carlos Eduardo Santos', inicio: br(emDias(hoje, 45)), dias: '30 dias', adiantar13: false, observacoes: '' }) }] },
     { id: 'c5', tipo: 'ferias', titulo: 'Férias: Ana Luiza Ferreira', situacao: 'em andamento', passo: { nome: 'Férias calculadas', n: 2, total: 3 }, mensagens: [{ de: 'cliente', autor: 'Você', em: comHora(emDias(hoje, -3), 15, 40), texto: textoDasFerias({ empregado: 'Ana Luiza Ferreira', inicio: br(emDias(hoje, 34)), dias: '20 dias e vender 10', adiantar13: true, observacoes: '' }) }] },
     { id: 'c6', tipo: 'ferias', titulo: 'Férias: Joao Pereira', situacao: 'concluido', mensagens: [{ de: 'cliente', autor: 'Você', em: comHora(emDias(hoje, -40), 9, 0), texto: textoDasFerias({ empregado: 'Joao Pereira', inicio: br(emDias(hoje, -8)), dias: '30 dias', adiantar13: false, observacoes: '' }) }, { de: 'escritorio', autor: 'Carla', texto: 'Férias prontas. O aviso e o recibo estão em Documentos.', em: comHora(emDias(hoje, -38), 10, 15) }] },
+    // o recálculo de guia vencida (30/12/2026)
+    { id: 'c7', tipo: 'documento', titulo: 'Recalcular guias', situacao: 'aberto', mensagens: [{ de: 'cliente', autor: 'Você', em: comHora(emDias(hoje, -1), 14, 20), texto: textoDoRecalculo([{ nome: 'Simples Nacional', ref: '10/2026', valor: 'R$ 1.284,90', data: br(emDias(hoje, 5)) }, { nome: 'FGTS', ref: '11/2026', valor: 'R$ 612,40', data: br(emDias(hoje, 5)) }]) }] },
     // a concluída, para ver a avaliação (plano do Acessórias, 18/11/2026, ficha avaliacao-do-atendimento; frase do dono: "Seguir")
     {
       id: 'c3', tipo: 'documento', titulo: 'Segunda via do contrato social', situacao: 'concluido',

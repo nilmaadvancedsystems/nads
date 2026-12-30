@@ -24,7 +24,6 @@ import { useDp, type DadosDoPedido, type Pedido } from './useDp';
 import type { DaCasca } from './useAreaCliente';
 import { AjudaDaTela } from '../partes/AjudaDaTela';
 import { ListaDoQuadro, Quadro, Reais, Valor } from '../partes/Quadro';
-import { SolicitacoesDoRh } from '../partes/SolicitacoesDoRh';
 import './registro.css';
 
 const TITULO = { ferias: 'Programar férias', demissao: 'Demitir um funcionário' };
@@ -301,7 +300,7 @@ export function DepartamentoPessoal({ topo, ...props }: DaCasca & { topo: HTMLEl
   const { modal } = useRetorno();
   const [aberta, setAberta] = useState('');
   /** enviou o pedido: a tela já mostra onde ele está */
-  const verSolicitacoes = () => { setAberta(''); vm.escolherAba('solicitacoes'); };
+  const verSolicitacoes = () => { setAberta(''); props.irPara('solicitacoes'); };
 
   /** a admissão aberta na janela de etapas */
   const [admissao, setAdmissao] = useState<PedidoDeAdmissao | null>(null);
@@ -490,7 +489,6 @@ export function DepartamentoPessoal({ topo, ...props }: DaCasca & { topo: HTMLEl
           <p className="cli-rg-nota">{vm.notaDasFerias}</p>
         </Quadro> : <Quadro className="largo cli-fe"><Vazio icone="calendar" titulo={vm.ativosN ? 'As férias ainda não estão aqui' : 'Nenhum funcionário ativo'} texto={vm.ativosN ? 'Os períodos aparecem quando o escritório salva a previsão de férias.' : 'As férias aparecem aqui pelo tempo de cada um no registro.'} /></Quadro>)}
 
-        {vm.aba === 'solicitacoes' && <SolicitacoesDoRh pedidos={vm.pedidosFeitos} />}
 
         {/* a folha do mês (28/12/2026, "folha tmb n gostei"): os documentos numa lista só e, ao lado, a conta do custo */}
         {vm.aba === 'folha' && <div className={'cli-rg-folha' + (custo ? '' : ' sem-custo')}>

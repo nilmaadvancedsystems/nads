@@ -39,6 +39,7 @@ import { Documentos } from './Documentos';
 import { Faturamento } from './Administrativo';
 import { Empresa } from './Empresa';
 import { Contato } from './Contato';
+import { Solicitacoes } from './Solicitacoes';
 import { Conversinha } from './Conversinha';
 import { useConversinha } from './useConversinha';
 import { Inicio } from './Inicio';
@@ -292,7 +293,7 @@ function Area() {
               {/* na barra do alto, ao lado do sino (29/12/2026: "colocando esse botao la em cima, na barra de notificacoes"); no celular,
                   só o ícone. O Início, Documentos e Solicitações já têm o seu na página, e o RH e o Fale com o escritório não têm
                   ("remove esse botao do rh", "remoce enviar documento daqui") */}
-              {!['inicio', 'chamados', 'documentos', 'dp', 'contato'].includes(vm.aba) && <button type="button" className="btn btn-primary cli-topo-enviar cli-ini-enviar" onClick={abrirEnvio} title="Enviar documento" aria-label="Enviar documento">
+              {!['inicio', 'chamados', 'documentos', 'dp', 'solicitacoes', 'contato'].includes(vm.aba) && <button type="button" className="btn btn-primary cli-topo-enviar cli-ini-enviar" onClick={abrirEnvio} title="Enviar documento" aria-label="Enviar documento">
                 <Icone nome="upload" width={17} height={17} /><span>Enviar documento</span>
               </button>}
             </div>
@@ -309,6 +310,7 @@ function Area() {
               {/* não é recriada a cada navegação (o rascunho de uma nova solicitação se perderia): só ao trocar de empresa; a
                   solicitação pedida abre dentro dela (useChamados) */}
               {vm.aba === 'chamados' && <Chamados key={vm.token} {...daCasca} />}
+              {vm.aba === 'solicitacoes' && <Solicitacoes {...daCasca} />}
               {vm.aba === 'faturamento' && <Faturamento {...daCasca} />}
               {vm.aba === 'empresa' && <Empresa {...daCasca} />}
               {vm.aba === 'contato' && <Contato {...daCasca} contato={c} onWhatsapp={c.whatsappLink ? abrirWhatsapp : undefined} />}

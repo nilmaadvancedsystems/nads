@@ -11,3 +11,13 @@ export function erroDaData(data: string, hoje: string): string {
 
 export const textoDoRecalculo = (itens: readonly ItemDoRecalculo[]) =>
   'Recalcular ' + (itens.length === 1 ? 'guia' : 'guias') + '\n\n' + itens.map(i => i.nome + ', competência ' + i.ref + ', ' + i.valor + ', para pagar em ' + i.data).join('\n');
+
+/** As guias do texto que textoDoRecalculo escreveu; [] = não é um pedido de recálculo. */
+export function recalculoDoTexto(texto: string): ItemDoRecalculo[] {
+  const [titulo, ...linhas] = texto.split('\n');
+  if (!/^Recalcular guias?$/.test(titulo.trim())) return [];
+  return linhas.flatMap(l => {
+    const m = /^(.+), competência (.+?), (R\$.+), para pagar em (\d{2}\/\d{2}\/\d{4})$/.exec(l.trim());
+    return m ? [{ nome: m[1], ref: m[2], valor: m[3], data: m[4] }] : [];
+  });
+}
