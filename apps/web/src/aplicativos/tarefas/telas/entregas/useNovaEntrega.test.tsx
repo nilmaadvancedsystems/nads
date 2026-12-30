@@ -177,3 +177,11 @@ it('trocar para o outro cadastro do mesmo CNPJ não perde o código', async () =
   act(() => { vm.current.setModo('link'); vm.current.escolherDocumento('das'); });
   expect((await gravar(vm))[0].codigoPagamento).toEqual(CODIGO);
 });
+
+it('o ano da guia ainda sem mapa no Drive: diz isso, sem erro', async () => {
+  (m.repo as { guiasDaPasta: unknown }).guiasDaPasta = async () => { throw new Error(entregas.anoAindaNaoLido('2027')); };
+  const vm = abrir();
+  act(() => vm.current.escolher(ALFA));
+  await act(async () => { await vm.current.puxarGuiasDaPasta(); });
+  expect(vm.current.guiasStatus).toBe('A pasta de 2027 do Drive ainda não foi lida pelo robô.');
+});

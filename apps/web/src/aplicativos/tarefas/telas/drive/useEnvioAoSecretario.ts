@@ -60,7 +60,7 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     return () => { saiu.current = true; for (const p of lista) p(); lista.clear(); };
   }, []);
 
-  const clientes = e.buscarClientes(repo.mapa().clientes, '');
+  const clientes = e.buscarClientes(e.clientesDosAnos(repo.mapa), '');
   const mesDaFila = e.competenciaDe(new Date());
   const escolhidos = clientesIds.flatMap(id => clientes.filter(c => c.id === id));
   const daAjuda: e.ClienteDaAjuda[] = escolhidos.map(c => ({ nome: c.nome, cliente: c.nomePasta || c.nome, codigo: c.codigo || '' }));
@@ -177,7 +177,7 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     tirarArquivo: (i: number) => setArquivos(a => a.filter((_, k) => k !== i)),
     maxArquivos: e.MAX_ARQUIVOS_POR_ENVIO,
     /** a busca do cliente (pelo código ou pelo nome), sem os já escolhidos */
-    achadasPara: (q: string) => e.buscarClientes(repo.mapa().clientes, q).filter(c => !clientesIds.includes(c.id)).slice(0, 50)
+    achadasPara: (q: string) => e.buscarClientes(e.clientesDosAnos(repo.mapa), q).filter(c => !clientesIds.includes(c.id)).slice(0, 50)
       .map(c => ({ id: c.id, rotulo: c.nomePasta || c.nome })),
     clientesEscolhidos: escolhidos.map(c => ({ id: c.id, rotulo: c.nomePasta || c.nome })),
     adicionarCliente: (id: string) => { if (id) setClientesIds(l => (l.includes(id) ? l : [...l, id])); },

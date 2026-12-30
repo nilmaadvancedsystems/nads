@@ -78,3 +78,19 @@ it('o "Enviar de novo" do arquivo solto resolve a recusa, com o nome que o celul
   const terceira = e('3', ac.nomeComPrefixo(arquivoRecusado(ruim, [foto, ruim], HOJE)!.recusado!.prefixo, 'foto3.jpg'), '2026-12-28T15:00:00Z');
   expect([foto, ruim].map(x => arquivoRecusado(x, [foto, ruim, terceira], HOJE)?.recusado?.reenviado)).toEqual([true, true]);
 });
+it('recusado por ser do mês errado: o reenvio resolve só o dele, e o prefixo antigo ainda vale (30/12/2026)', () => {
+  const HOJE = new Date('2026-12-30T18:00:00Z');
+  const e = (id: string, nome: string, recebidoEm: string, mais: Partial<ac.ReciboDeEnvio> = {}): ac.ReciboDeEnvio => ({ id, nome, tipo: 'extrato', tamanho: 1, recebidoEm, ...mais });
+  const recusa = { motivo: 'Outro mês', em: '2026-12-28T12:00:00Z' };
+  const outubro = e('1', 'Extrato 10-2026.pdf', '2026-12-28T11:00:00Z', { recusa }), setembro = e('2', 'Extrato 09-2026.pdf', '2026-12-28T11:00:00Z', { recusa });
+  const nome = ac.nomeComPrefixo(arquivoRecusado(outubro, [outubro], HOJE)!.recusado!.prefixo, 'Extrato 11-2026.pdf');
+  expect(ac.competenciaDoEnvio('extrato', HOJE, nome)).toBe('2026-11');
+  const resolvidos = (novo: string) => [outubro, setembro].map(x => arquivoRecusado(x, [outubro, setembro, e('3', novo, '2026-12-29T10:00:00Z')], HOJE)?.recusado?.reenviado);
+  expect(resolvidos(nome)).toEqual([true, false]);
+  expect(resolvidos('Extrato 10-2026 - Extrato 11-2026.pdf')).toEqual([true, false]);
+  // o nome próprio que só parece o da Relação do mês é arquivo solto: perde o mês e se resolve
+  const parecido = e('4', 'Relação 10-2026 pagamentos.pdf', '2026-12-28T11:00:00Z', { recusa });
+  const outro = ac.nomeComPrefixo(arquivoRecusado(parecido, [parecido], HOJE)!.recusado!.prefixo, 'Pagamentos 11-2026.pdf');
+  expect(ac.competenciaDoEnvio('extrato', HOJE, outro)).toBe('2026-11');
+  expect(arquivoRecusado(parecido, [parecido, e('5', outro, '2026-12-29T10:00:00Z')], HOJE)?.recusado?.reenviado).toBe(true);
+});

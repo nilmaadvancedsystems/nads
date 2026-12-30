@@ -3,6 +3,7 @@
 // pessoas e a senha, a logo e as guias que o cliente abriu (os hooks antigos useLinkDaEmpresa, useAcoesDoLink e
 // usePessoasComSenha, que o Cadastro ainda usa), mais a pasta DO ESCRITÓRIO do Drive (o que o cliente vê em "Do
 // escritório"), lida do mapa só com o painel aberto. Só o admin mexe; os outros veem em modo leitura.
+import { entregas } from '@nads/core';
 import { useNavigate } from 'react-router';
 import { useModoDesenvolvedor } from '../../../../../comum/modoDesenvolvedor';
 import { documentosDoEscritorioNoDrive, pastaDaEmpresaNoMapa } from '../../../dados/clientesDaArea';
@@ -31,9 +32,12 @@ export function usePainelDoCliente(codigo: number, nome: string) {
 
   // a pasta DO ESCRITÓRIO da empresa no mapa do ano (o robô do Entregas mantém o mapa; os itens só carregam quando pedidos)
   const mapa = drive.mapa();
-  const pasta = mapa.carregado ? pastaDaEmpresaNoMapa(mapa.clientes, codigo) : null;
-  const itens = pasta ? drive.itens(pasta.id) : null;
-  const documentos = itens ? documentosDoEscritorioNoDrive(itens.itens, pasta!.id) : [];
+  // e a do outro ano ao vivo: o cliente vê os documentos dos dois (30/12/2026)
+  const outro = entregas.outroAnoAoVivo(drive.mapa);
+  const pastas = [outro.clientes, mapa.clientes]
+    .flatMap(clientes => pastaDaEmpresaNoMapa(clientes, codigo) ?? []);
+  const lidas = pastas.map(p => ({ id: p.id, ...drive.itens(p.id) }));
+  const documentos = lidas.flatMap(p => documentosDoEscritorioNoDrive(p.itens, p.id)).sort((a, b) => b.modificadoEm.localeCompare(a.modificadoEm));
 
   return {
     /** o vm do link (para as peças BlocoDoLink e PessoasComSenha do catálogo, as mesmas do Cadastro) */
@@ -63,9 +67,9 @@ export function usePainelDoCliente(codigo: number, nome: string) {
     guiasAbertas: vm.guiasAbertas,
 
     documentos: {
-      carregando: !mapa.carregado || (!!pasta && !itens!.carregados),
+      carregando: !mapa.carregado || !outro.carregado || lidas.some(p => !p.carregados),
       erro: mapa.erro ? 'Não consegui ler o mapa do Drive: ' + mapa.erro : '',
-      semPasta: mapa.carregado && !mapa.erro && !pasta,
+      semPasta: mapa.carregado && outro.carregado && !mapa.erro && !pastas.length,
       lista: documentos.map(d => ({ id: d.id, nome: d.nome, area: d.rotuloDaArea, data: d.modificadoEm ? new Date(d.modificadoEm).toLocaleDateString('pt-BR') : '', tamanho: tamanho(d.tamanho) })),
     },
 

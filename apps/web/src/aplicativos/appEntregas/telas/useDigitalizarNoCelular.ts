@@ -120,7 +120,7 @@ export function useDigitalizarNoCelular() {
   async function enviar() {
     if (enviando || !folhas.length || folhas.some(f => f.lendo)) return;
     const grupos = entregas.gruposDasFolhas(folhas.map(f => f.dados));
-    const pastas = drive.mapa().clientes;
+    const pastas = entregas.clientesDosAnos(drive.mapa);
     const enviadas = new Set<string>();
     const paradas: entregas.EntregaNova[] = [];
     const jaNaRota: string[] = [];

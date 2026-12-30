@@ -175,6 +175,10 @@ igual('as canceladas de um resumo do nads', S.canceladasDoResumo({ emitidas: [{ 
   const g2 = await S.xmlsJaNoDrive('380', 'LEONARDO', '2026-10', db);
   igual('Drive pelo mapa: as canceladas contam como já salvas', [...g2.nomes].sort(), [sx.nomeDoArquivo(canc1), sx.nomeDoArquivo(canc2)].sort());
 
+  // na virada, a raiz pode ser a do outro ano: o mapa do mês está em raiz-AAAA (30/12/2026)
+  const mapa2026 = db.collection().doc('raiz'), dbVirada = { collection: () => ({ doc: id => (id === 'raiz' ? doc({ pastaNome: '2027', clientes: [] }) : id === 'raiz-2026' ? mapa2026 : doc({})) }) };
+  igual('Drive pelo mapa do ano que não está na raiz', [...(await S.xmlsJaNoDrive('380', 'LEONARDO', '2026-10', dbVirada)).nomes].sort(), [...g2.nomes].sort());
+
   // ---------- o CNPJ com letras (28/12/2026): a chave e o documento inteiros ----------
   {
     const CNPJ = '12ABC34501DE35', CH = '31261212ABC34501DE35550010000001231123456782';

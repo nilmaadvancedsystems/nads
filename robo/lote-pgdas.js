@@ -143,9 +143,9 @@ async function dispararLote(db, ref, lote, deps) {
           const m = destinoDaPasta(it.codigo, 'DAS', it.periodo, String(it.nome));
           if (!m || !m.destino.length) throw new Error('sem a pasta do DAS no Drive');
           const DA = require('./drive-arquivos');
-          const pastaId = await DA.garantirCaminho(drive, m.destino.map(p => String(p).normalize('NFC')));
-          const salvo = await DA.salvarArquivoComId(drive, pastaId, m.nome, buffer);
-          resultado.salvo = { nome: salvo.nome || m.nome, pasta: m.destino.join('/'), id: salvo.id || '' };
+          const p = await DA.garantirCaminhoDoCliente(drive, m.destino.map(x => String(x).normalize('NFC')));
+          const salvo = await DA.salvarArquivoComId(drive, p.id, m.nome, buffer);
+          resultado.salvo = { nome: salvo.nome || m.nome, pasta: p.caminho.join('/'), id: salvo.id || '' };
         } catch (err) { resultado.erroNoDrive = String(err.message || err).slice(0, 200); }
       }
       enviados++;

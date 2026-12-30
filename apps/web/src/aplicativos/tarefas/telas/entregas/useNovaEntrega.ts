@@ -349,12 +349,14 @@ export function useNovaEntrega() {
       // as guias e a folha da pasta do cliente, o boleto de honorário do Financeiro (11/11/2026) e as entregas do cliente no
       // mês (12/11/2026: "guias que ja foram entregues nao devem ser puxadas por aqui"), ao mesmo tempo; sem sinal em 5 s
       // para as entregas, puxa sem conferir (a gravação ainda barra o que já está na rota)
+      let naoLido = '';
       const [guias, boletoAchado, doMes] = await Promise.all([
-        repo.guiasDaPasta(c, g), repo.boletoDoFinanceiro(c, competencia),
+        // o ano da guia ainda sem mapa no Drive (30/12/2026): diz isso, e o boleto segue
+        repo.guiasDaPasta(c, g).catch((err: Error) => { if (!entregas.ehAnoAindaNaoLido(err)) throw err; naoLido = err.message; return []; }), repo.boletoDoFinanceiro(c, competencia),
         Promise.race([repo.doClienteNoMes(c.id, competencia).catch(() => []), new Promise<Entrega[]>(r => setTimeout(() => r([]), 5000))]),
       ]);
       if (abandonada()) return;
-      if (!guias.length && !boletoAchado) { guiasJaPuxadas.current[chave] = false; setGuiasStatus('Não achei FGTS, DARF, DAS nem a folha de ' + g.mm + '/' + g.aaaa + ' na pasta do cliente, nem o boleto no Financeiro.'); return; }
+      if (!guias.length && !boletoAchado) { guiasJaPuxadas.current[chave] = false; setGuiasStatus(naoLido || 'Não achei FGTS, DARF, DAS nem a folha de ' + g.mm + '/' + g.aaaa + ' na pasta do cliente, nem o boleto no Financeiro.'); return; }
       // todos os DARFs do mês, um por tributo (11/11/2026); com mais de um, cada um na sua linha ("DARF INSS", "DARF IRRF")
       const comoEntra = entregas.comoEntraAGuia(guias);
       // o que o cliente já recebeu (ou já está na rota) nesta competência fica de fora

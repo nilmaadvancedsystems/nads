@@ -6,13 +6,13 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { criarCofreMemoria, type RepoCofre } from '../../dados/cofre';
 
-const m = vi.hoisted(() => ({ repo: null as unknown, privada: null as unknown, trocas: 0, equipe: { lista: [] }, retorno: { toast: vi.fn(), modal: async (o: { botoes: { valor: unknown }[] }) => o.botoes[1].valor } }));
+const m = vi.hoisted(() => ({ repo: null as unknown, privada: null as unknown, trocas: 0, rede: Promise.resolve(), equipe: { lista: [] }, retorno: { toast: vi.fn(), modal: async (o: { botoes: { valor: unknown }[] }) => o.botoes[1].valor } }));
 vi.mock('../../dados/chaveLocal', () => ({
   idDaChave: (u: string) => u + '-ap',
   lerChavePrivada: async () => { await new Promise(r => setTimeout(r, 3)); return m.privada; },
   guardarChavePrivada: async (_: string, k: unknown) => { m.privada = k; m.trocas++; },
 }));
-vi.mock('../../dados/rede', () => ({ ondeEstou: async () => ({ ip: '192.0.2.1', cidade: '' }) }));
+vi.mock('../../dados/rede', () => ({ ondeEstou: async () => { await m.rede; return { ip: '192.0.2.1', cidade: '' }; } }));
 vi.mock('../../dados/repo', async () => {
   const { useSyncExternalStore } = await import('react');
   return { useAcesso: () => ({ equipe: () => m.equipe }), useCofreRepo: () => { const r = m.repo as RepoCofre; useSyncExternalStore(r.assinar, r.versao); return r; } };
@@ -126,10 +126,15 @@ it('criar o cofre: a configuração chega antes da primeira cópia, e a chave de
 it('abrir com o código enquanto o pedido sozinho ainda corre: fica a chave de quem abriu', async () => {
   const b = await banco({ registro: false });
   m.privada = null;
+  // a rede segura o pedido no meio, até a pessoa abrir com o código
+  let soltar = () => undefined as void;
+  m.rede = new Promise<void>(ok => { soltar = ok; });
   const { result } = renderHook(() => useCofre());
-  await waitFor(() => expect(result.current.estado).toBe('sem-chave'));
+  await waitFor(() => expect(m.trocas).toBe(1));
+  expect(result.current.estado).toBe('sem-chave');
   await act(async () => { await result.current.recuperar('CODIGO'); });
-  await espera(800);
+  soltar();
+  await espera(60);
   expect(result.current.estado).toBe('aberto');
   // a cópia do banco abre com a chave deste navegador
   await expect(c.destrancar(b.minha()!.trancada!, m.privada as CryptoKey)).resolves.toBeTruthy();

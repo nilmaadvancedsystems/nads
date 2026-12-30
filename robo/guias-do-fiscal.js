@@ -75,6 +75,25 @@ function guiasDoFiscalNaPasta(itens, raizId, caminhos, chaveDeNome) {
   return porMes;
 }
 
+/**
+ * As guias por mês das pastas da mesma empresa nos dois anos ([{ ano, porMes }]) numa só lista. A mesma guia nas duas pastas
+ * conta uma vez, a da pasta do ano da competência: duas no lote iriam duas vezes ao cliente.
+ */
+function juntarAnos(pastas) {
+  if (pastas.length === 1) return pastas[0].porMes;
+  const r = new Map();
+  const meses = new Set(pastas.flatMap(p => [...p.porMes.keys()]));
+  for (const comp of meses) {
+    const lista = [];
+    const doAno = p => (p.ano === comp.slice(0, 4) ? 0 : 1);
+    for (const p of [...pastas].sort((a, b) => doAno(a) - doAno(b) || String(a.ano).localeCompare(String(b.ano)))) {
+      for (const g of p.porMes.get(comp) || []) if (!lista.some(x => x.i === g.i || (x.c === g.c && semNumero(x.n) === semNumero(g.n)))) lista.push(g);
+    }
+    r.set(comp, lista.sort((a, b) => a.c.localeCompare(b.c, 'pt-BR') || a.n.localeCompare(b.n, 'pt-BR')).slice(0, MAX_ARQUIVOS));
+  }
+  return r;
+}
+
 /** O id do Drive está na lista do cliente naquele mês? (a trava: nunca um id qualquer) */
 function idNaLista(docDoMes, codigo, driveId) {
   const cli = docDoMes && docDoMes.clientes && docDoMes.clientes[String(codigo)];
@@ -104,11 +123,12 @@ function mesesRecentes(agora) {
   return r;
 }
 
-/** Grava a lista do cliente em cada mês que mudou (só os três últimos meses e os que a pasta trouxe). Devolve quantos. */
-async function gravarGuiasDoFiscal(db, codigo, porMes) {
+/** Grava a lista do cliente em cada mês que mudou (só os três últimos meses e os que a pasta trouxe). Devolve quantos. anos:
+ * os das pastas lidas (envios-do-dp.js); o mês recente de outro ano não é conferido. */
+async function gravarGuiasDoFiscal(db, codigo, porMes, anos) {
   if (!codigo) return 0;
   const recentes = mesesRecentes(new Date());
-  const meses = new Set([...[...porMes.keys()].filter(c => c >= recentes[recentes.length - 1]), ...recentes]);
+  const meses = new Set([...[...porMes.keys()].filter(c => c >= recentes[recentes.length - 1]), ...recentes.filter(c => !anos || anos.has(c.slice(0, 4)))]);
   let gravados = 0;
   for (const comp of meses) {
     const antes = await doMes(db, comp);
@@ -139,4 +159,4 @@ async function bufferDoDrive(db, getDrive, a) {
   return Buffer.from(r.data);
 }
 
-module.exports = { COLECAO, MAX_ARQUIVOS, pastasDeGuia, competenciaDoNome, guiasDoFiscalNaPasta, idNaLista, gravarGuiasDoFiscal, bufferDoDrive };
+module.exports = { COLECAO, MAX_ARQUIVOS, pastasDeGuia, competenciaDoNome, guiasDoFiscalNaPasta, juntarAnos, idNaLista, gravarGuiasDoFiscal, bufferDoDrive };

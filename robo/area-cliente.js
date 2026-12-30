@@ -59,12 +59,17 @@ const CORE = path.join(__dirname, '..', 'packages', 'core', 'src');
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 const hojeIso = () => R.isoDaData(new Date());
 
-/** A pasta do cliente no Drive (a mesma regra do fgts-claude.js): a que começa com "<cód> - "; senão cria "<cód> - <nome>". */
+/** A pasta do cliente no Drive (a mesma regra do fgts-claude.js): a que começa com "<cód> - "; senão o nome da pasta do ano anterior; senão "<cód> - <nome>". */
 function pastaDoCliente(ano, codigo, empresa) {
   const raiz = path.join(DRIVE, ano);
   fs.mkdirSync(raiz, { recursive: true });
-  const achada = fs.readdirSync(raiz, { withFileTypes: true }).find(d => d.isDirectory() && d.name.startsWith(codigo + ' - '));
-  return path.join(raiz, achada ? achada.name : (codigo + ' - ' + empresa).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim());
+  const doCodigo = pasta => fs.readdirSync(pasta, { withFileTypes: true }).filter(d => d.isDirectory() && d.name.startsWith(codigo + ' - '));
+  const achada = doCodigo(raiz)[0];
+  if (achada) return path.join(raiz, achada.name);
+  // outro nome aqui viraria uma segunda pasta do cliente quando o robô da nuvem usasse o do ano anterior (30/12/2026)
+  const anterior = path.join(DRIVE, String(Number(ano) - 1));
+  const antes = fs.existsSync(anterior) ? doCodigo(anterior) : [];
+  return path.join(raiz, antes.length === 1 ? antes[0].name : (codigo + ' - ' + empresa).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
 /** Grava sem sobrescrever: o mesmo conteúdo de novo não duplica; nome repetido com outro conteúdo vira "nome (2).ext". */
@@ -78,6 +83,38 @@ function salvarSemRepetir(pasta, nome, buffer) {
   }
   fs.writeFileSync(destino, buffer);
   return destino;
+}
+
+// ---------- a baixa do documento do mês (documentosMensal) pelo que o cliente mandou pela Área ----------
+
+/**
+ * O arquivo da Área baixa o documento do mês (qual: extrato, aplicação ou comprovante). O que já estava recebido por outro
+ * caminho, ou marcado à mão, fica como está; o que veio da Área junta o arquivo à lista. Depois de uma recusa, a lista é nova.
+ */
+async function baixarPelaArea(db, id, qual, { cliente, competencia, em, arquivo }) {
+  const ref = db.collection('documentosMensal').doc(id);
+  await db.runTransaction(async tx => {
+    const d = (await tx.get(ref)).data() || {};
+    const det = (d.detalhes || {})[qual] || {};
+    if (d[qual] === true && det.origem !== 'areaCliente') return;
+    const arquivos = d[qual] === true ? [...new Set([...(det.arquivos || []), arquivo])] : [arquivo];
+    tx.set(ref, { clienteId: cliente.id, clienteNome: cliente.nome, competencia, atualizadoEm: em, [qual]: true, detalhes: { [qual]: { origem: 'areaCliente', em, arquivos } } },
+      { mergeFields: ['clienteId', 'clienteNome', 'competencia', 'atualizadoEm', qual, 'detalhes.' + qual] });
+  });
+}
+
+/** O arquivo recusado sai da lista; a pendência só volta quando a baixa era da Área e não sobrou nenhum. Devolve se voltou. */
+async function desfazerBaixaDaArea(db, id, qual, { arquivo, em, motivo }) {
+  const ref = db.collection('documentosMensal').doc(id);
+  return db.runTransaction(async tx => {
+    const d = (await tx.get(ref)).data() || {};
+    const det = (d.detalhes || {})[qual] || {};
+    if (d[qual] !== true || det.origem !== 'areaCliente' || !(det.arquivos || []).includes(arquivo)) return false;
+    const arquivos = det.arquivos.filter(a => a !== arquivo);
+    if (arquivos.length) { tx.set(ref, { atualizadoEm: em, detalhes: { [qual]: { arquivos } } }, { merge: true }); return false; }
+    tx.set(ref, { [qual]: false, atualizadoEm: em, detalhes: { [qual]: { origem: 'areaCliente', recusadoEm: em, motivo } } }, { merge: true });
+    return true;
+  });
 }
 
 // ---------- as certidões e o acervo do escritório, lidos do Drive ----------
@@ -1906,11 +1943,7 @@ function iniciarAreaDoCliente(db, log) {
         const comp = qual ? doCore().competenciaDoEnvio(v.envio.tipo, agora, v.envio.nome) : null;
         const cli = comp ? (await clientesDoEntregas()).get(String(empresa.codigo)) : null;
         if (comp && cli && cli._id) {
-          await db.collection('documentosMensal').doc(cli._id + '_' + comp).set({
-            clienteId: cli._id, clienteNome: cli.nome || empresa.nome, competencia: comp, atualizadoEm: recebidoEm,
-            [qual]: true,
-            detalhes: { [qual]: { origem: 'areaCliente', em: recebidoEm, arquivos: [path.basename(final)] } },
-          }, { merge: true });
+          await baixarPelaArea(db, cli._id + '_' + comp, qual, { cliente: { id: cli._id, nome: cli.nome || empresa.nome }, competencia: comp, em: recebidoEm, arquivo: path.basename(final) });
           pendenciasEmCache.delete(cli._id + '_' + comp);
         }
       } catch (e) { log('Área do Cliente: a pendência do mês não baixou -', e.message); }
@@ -1965,13 +1998,8 @@ function iniciarAreaDoCliente(db, log) {
         const comp = qual ? doCore().competenciaDoEnvio(rec.tipo, new Date(rec.recebidoEm || agora), rec.nome) : null;
         const cli = comp ? (await clientesDoEntregas()).get(String(rec.codigo)) : null;
         if (comp && cli && cli._id) {
-          const ref = db.collection('documentosMensal').doc(cli._id + '_' + comp);
-          const d = (await ref.get()).data() || {};
-          const det = (d.detalhes || {})[qual] || {};
-          if (d[qual] === true && det.origem === 'areaCliente' && (det.arquivos || []).includes(rec.arquivoDrive)) {
-            await ref.set({ [qual]: false, atualizadoEm: agora, detalhes: { [qual]: { origem: 'areaCliente', recusadoEm: agora, motivo: recusa.motivo } } }, { merge: true });
-            pendenciasEmCache.delete(cli._id + '_' + comp);
-          }
+          const id = cli._id + '_' + comp;
+          if (await desfazerBaixaDaArea(db, id, qual, { arquivo: rec.arquivoDrive, em: agora, motivo: recusa.motivo })) pendenciasEmCache.delete(id);
         }
       } catch (e) { log('Área do Cliente: a recusa não reabriu a pendência -', e.message); }
       await recSnap.ref.set({ recusa: { motivo: recusa.motivo, por: recusa.por, em: recusa.em || agora } }, { merge: true });
@@ -2002,4 +2030,4 @@ function iniciarAreaDoCliente(db, log) {
   log('Área do Cliente: ligado (espelho dos links, caixas de chamados e de envios)');
 }
 
-module.exports = { iniciarAreaDoCliente, limparEspelhosOrfaos, arquivosDoEscritorio, certidoesDaPasta, saidaDoEscritorio, pastaDoCliente, salvarSemRepetir, cadastroDoCodigo, cadastrosOuvidos, ESCRITORIO };
+module.exports = { iniciarAreaDoCliente, limparEspelhosOrfaos, arquivosDoEscritorio, certidoesDaPasta, saidaDoEscritorio, pastaDoCliente, baixarPelaArea, desfazerBaixaDaArea, salvarSemRepetir, cadastroDoCodigo, cadastrosOuvidos, ESCRITORIO };

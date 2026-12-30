@@ -84,6 +84,21 @@ function arquivosDoDpNaPasta(itens, raizId, ano, caminhos, chaveDeNome) {
   return porMes;
 }
 
+// As listas por mês das pastas da mesma empresa nos dois anos ([{ ano, porMes }]) numa só, pelo id do arquivo: em janeiro o mês
+// de dezembro pode ter arquivo na pasta de 2026 e na de 2027. A ordem das pastas não muda o resultado.
+function juntarAnos(pastas) {
+  if (pastas.length === 1) return pastas[0].porMes;
+  const r = new Map();
+  for (const { porMes } of pastas) {
+    porMes.forEach((lista, comp) => {
+      const ja = r.get(comp) || [];
+      r.set(comp, ja.concat(lista.filter(a => !ja.some(b => b.i === a.i))));
+    });
+  }
+  r.forEach((lista, comp) => r.set(comp, lista.sort((a, b) => a.c.localeCompare(b.c, 'pt-BR') || a.n.localeCompare(b.n, 'pt-BR') || a.i.localeCompare(b.i)).slice(0, MAX_ARQUIVOS)));
+  return r;
+}
+
 // O arquivo é do setor do DP: nada da pasta FISCAL nem da CONTÁBIL (o boleto do escritório; 11/11/2026). Vale também para a
 // lista já gravada antes da regra.
 const doSetorDoDp = a => !/^(FISCAL|CONT[ÁA]BIL)(\/|$)/i.test(String((a && a.c) || '').normalize('NFC'));
@@ -146,10 +161,11 @@ function mesesRecentes(agora) {
   return r;
 }
 
-// Grava a lista do cliente em cada mês que mudou. Devolve quantos meses gravou.
-async function gravarArquivosDoDp(db, codigo, porMes) {
+// Grava a lista do cliente em cada mês que mudou. Devolve quantos meses gravou. anos: os das pastas lidas; o mês recente de
+// outro ano não é conferido (a pasta 2027 não ter dezembro de 2026 não quer dizer que ele saiu). Sem ele, confere todos.
+async function gravarArquivosDoDp(db, codigo, porMes, anos) {
   if (!codigo) return 0;
-  const meses = new Set([...porMes.keys(), ...mesesRecentes(new Date())]);
+  const meses = new Set([...porMes.keys(), ...mesesRecentes(new Date()).filter(c => !anos || anos.has(c.slice(0, 4)))]);
   let gravados = 0;
   for (const comp of meses) {
     const antes = await doMes(db, comp);
@@ -389,7 +405,7 @@ async function mandarEmailDoDp(db, { comp, nome, para, anexos }, ctx) {
 }
 
 module.exports = {
-  gravarArquivosDoDp, atenderEnvioDp, destinatarios, mandarEmailDoDp, mimeDe, MAX_BYTES,
+  gravarArquivosDoDp, juntarAnos, atenderEnvioDp, destinatarios, mandarEmailDoDp, mimeDe, MAX_BYTES,
   // puras, pro teste
   competenciaDoDp, arquivosDoDpNaPasta, nomesNoEmail, documentoDoAnexo, escolhidos, doSetorDoDp, tirarOsDeFora, paraQuem, mesPorExtenso, mesesRecentes, mesAnterior, mensagemDoEnvio, MODELO_PADRAO, COLECAO, avisarDpPeloWhatsapp, motivoSemWhatsapp, idDoAtivo,
 };

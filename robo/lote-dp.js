@@ -92,7 +92,7 @@ function leituraDe(d, guia, entrada) {
 /**
  * O que a pessoa decidiu na revisão vale sobre o que o leitor achou. Devolve { codigo, competencia, tipo, tributo, nome,
  * destino, valor } do arquivo, ou null quando ele fica fora do lote (marcado fora, ou sem cliente ou competência).
- * pastaDoCliente(codigo) -> o nome da pasta do cliente na raiz do ano (o mapa do Drive), ou '' (cria "<cód> - <nome>").
+ * pastaDoCliente(codigo, ano) -> o nome da pasta do cliente na raiz do ano (o mapa do Drive), ou '' (cria "<cód> - <nome>").
  */
 function doArquivo(a, pastaDoCliente) {
   if (!a || a.fora) return null;
@@ -109,7 +109,7 @@ function doArquivo(a, pastaDoCliente) {
   let destino = l.destino || [];
   let nome = l.nomeFinal || a.nome;
   if (mudou || !destino.length) {
-    const pasta = pastaDoCliente(codigo) || (codigo + ' - ' + R.nomeSeguro(l.clienteNome || (e && e.clienteNome) || String(codigo)));
+    const pasta = pastaDoCliente(codigo, competencia.slice(0, 4)) || (codigo + ' - ' + R.nomeSeguro(l.clienteNome || (e && e.clienteNome) || String(codigo)));
     destino = [competencia.slice(0, 4), pasta, 'DEPARTAMENTO PESSOAL', competencia.slice(5), PASTA_DO_TIPO[tipo] || ''].filter(Boolean);
     nome = a.nome;
   }
@@ -167,12 +167,18 @@ async function contextoDoArquivador(db) {
   const CAD = require('./arquivador-cadastro');
   const dados = await CAD.atualizar(db, path.join(os.tmpdir(), 'nads-lote-dp-cadastro.json'));
   const { linhas } = CAD.juntar({ planilha: [], entregas: dados.entregas || [], nads: dados.nads || [] });
-  const raiz = (await db.collection('driveIndice').doc('raiz').get()).data() || {};
-  const clientes = raiz.clientes || [];
-  const cadastro = R.montarCadastro(linhas, clientes.map(c => c.nomePasta).filter(Boolean));
-  R.comAnosEMapa(cadastro, new Map(), null);
-  const pastas = new Map(clientes.filter(c => c.codigo).map(c => [Number(c.codigo), c.nomePasta]));
-  contexto = { em: Date.now(), cadastro, pastaDoCliente: cod => pastas.get(Number(cod)) || '' };
+  // as pastas do ano atual, do anterior e do ano-base das regras, cada uma do mapa do seu ano (30/12/2026)
+  const { mapaDoAno } = require('./envios-do-nads');
+  const esteAno = new Date().getFullYear();
+  const porAno = new Map();
+  for (const ano of new Set([esteAno, esteAno - 1, R.ANO_DAS_PASTAS])) porAno.set(ano, (await mapaDoAno(db, ano)).clientes || []);
+  const nomes = ano => porAno.get(ano).map(c => c.nomePasta).filter(Boolean);
+  const cadastro = R.montarCadastro(linhas, nomes(R.ANO_DAS_PASTAS));
+  R.comAnosEMapa(cadastro, new Map([...porAno.keys()].filter(a => a !== R.ANO_DAS_PASTAS).map(a => [a, nomes(a)])), null);
+  const pastas = new Map([...porAno].map(([ano, clientes]) => [ano, new Map(clientes.filter(c => c.codigo).map(c => [Number(c.codigo), c.nomePasta]))]));
+  // a do ano pedido; sem ela, o nome que o cliente já usa em outro ano
+  const pastaDoCliente = (cod, ano) => [pastas.get(Number(ano)), ...pastas.values()].map(m => m && m.get(Number(cod))).find(Boolean) || '';
+  contexto = { em: Date.now(), cadastro, pastaDoCliente };
   return contexto;
 }
 
@@ -310,10 +316,10 @@ async function dispararLote(db, ref, lote, deps) {
       const salvos = [];
       for (let k = 0; k < itens.length; k++) {
         try {
-          const pastaId = await DA.garantirCaminho(drive, itens[k].vai.destino.map(p => String(p).normalize('NFC')));
+          const p = await DA.garantirCaminhoDoCliente(drive, itens[k].vai.destino.map(p => String(p).normalize('NFC')));
           // com o id no Drive (a pasta do eContador baixa por ele no servidor)
-          const salvo = await DA.salvarArquivoComId(drive, pastaId, noDrive[k].nome, anexos[k].buffer);
-          salvos.push({ nome: salvo.nome || noDrive[k].nome, pasta: itens[k].vai.destino.join('/'), jaEstava: salvo.jaEstava, id: salvo.id || '' });
+          const salvo = await DA.salvarArquivoComId(drive, p.id, noDrive[k].nome, anexos[k].buffer);
+          salvos.push({ nome: salvo.nome || noDrive[k].nome, pasta: p.caminho.join('/'), jaEstava: salvo.jaEstava, id: salvo.id || '' });
         } catch (err) { salvos.push({ nome: itens[k].vai.nome, erro: String(err.message || err).slice(0, 200) }); }
       }
       await registro.update(noDriveDoRegistro(salvos)).catch(err => log('lote do DP: não anotei os arquivos no registro:', err.message));

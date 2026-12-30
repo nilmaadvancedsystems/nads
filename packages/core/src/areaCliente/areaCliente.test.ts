@@ -270,5 +270,7 @@ describe('a DARF e o DAM na Área do Cliente', () => {
     expect(rotuloDaGuia({ tipo: 'DARF' })).toBe('DARF');
     expect(rotuloDaGuia({ tipo: 'DAM' })).toBe('DAM (ISS)');
     expect(rotuloDaGuia({ tipo: 'DAS' })).toBe('DAS (Simples Nacional)');
+    expect(rotuloDaGuia({ id: 'das-2026-12-58', tipo: 'DAS' })).toBe('DAS (Simples Nacional)');
+    expect(rotuloDaGuia({ id: 'das-parcelamento-2-2026-12-58', tipo: 'DAS' })).toBe('Parcela do Simples Nacional');
   });
 });

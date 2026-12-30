@@ -1,4 +1,4 @@
-// Mapa da pasta do ano no Drive (G:\Meu Drive\2026), pro app mostrar as
+// Mapa das pastas de ano no Drive (G:\Meu Drive\2026), pro app mostrar as
 // pastas dos clientes e marcar sozinho o que já chegou.
 //
 // Quem lê é o robô da nuvem, pela API do Drive, com a permissão de só leitura
@@ -7,13 +7,14 @@
 // ganhar acesso ao Drive — e sem poder apagar nada lá.
 //
 // No banco:
-//   driveIndice/raiz                     a pasta do ano: lista de clientes com
+//   driveIndice/raiz                     uma pasta de ano (pastaNome diz qual): lista de clientes com
 //                                        totais (e o marcador antigo, só de reserva);
 //                                        em `anos`, as outras pastas de ano do Meu Drive
 //   driveIndice/raiz-AAAA                um ano anterior, no mesmo formato (12/11/2026):
 //                                        mapeado só quando alguém pede na tela (o
 //                                        seletor de ano do Drive) e depois congelado
-//                                        até alguém pedir de novo (o botão ⟳)
+//                                        até alguém pedir de novo (o botão ⟳). Fora o ano da
+//                                        virada, que também fica ao vivo (tem varreduraEm)
 //   driveIndice/marcador                 o marcador de mudanças do Drive (10/11/2026)
 //   driveIndice/{pastaDoCliente}         totais da pasta de um cliente
 //   driveIndice/{pastaDoCliente}/partes/{n}
@@ -37,7 +38,17 @@ const { FieldValue } = require('firebase-admin/firestore');
 // o painel do robô (21/10/2026): o extrato que chegou pelo Drive e foi para a fila do Extratudo
 const painel = require('./painel');
 
-const PASTA_ANO = process.env.DRIVE_PASTA_ANO || '2026';
+// A virada do ano (30/12/2026). O ano atual e o anterior ficam os dois ao vivo, cada um no seu documento, e quem lê escolhe
+// pelo ano (raizDoAno). De janeiro a março a raiz continua no ano anterior: a pasta nova começa sem cliente nenhum, e quem
+// abre só a raiz ficaria vazio. Em abril, com a pasta nova cheia, a raiz passa para o ano atual, na releitura da madrugada.
+// A releitura completa do ano anterior também só vai até março; depois dele só se relê a pasta que mudar.
+const MESES_DA_VIRADA = 3;
+const PROCURAR_ANO_A_CADA_MS = 10 * 60 * 1000;   // a pasta do ano novo ainda não existe: procura de novo
+// A pasta de cliente que falhou (cota do Google, rede) é lida de novo sem esperar a madrugada: até 3 vezes, de 10 em 10 min, e
+// poucas por volta, para não gastar a cota que já faltou.
+const REFAZER_A_CADA_MS = 10 * 60 * 1000;
+const REFAZER_VEZES = 3;
+const REFAZER_POR_VOLTA = 20;
 const COLECAO = 'driveIndice';
 const MIME_PASTA = 'application/vnd.google-apps.folder';
 const ITENS_POR_PARTE = 4000;          // ~130 bytes cada: ~520 KB por documento
@@ -62,6 +73,22 @@ function getDrive() {
 function usarDriveDeTeste(d) { drive = d; }
 
 // ---------- funções puras (testadas sem rede) ----------
+
+// O ano e o mês de agora no fuso de Brasília (o servidor pode estar em outro): { ano: '2027', mes: 1 }
+function hojeEmBrasilia() {
+  const d = new Date(Date.now() - 3 * 36e5);
+  return { ano: String(d.getUTCFullYear()), mes: d.getUTCMonth() + 1 };
+}
+const anoAntesDe = ano => String(Number(ano) - 1);
+
+// Que ano fica em driveIndice/raiz. daRaiz: o que está lá; existe(ano): a pasta existe no Drive; cheia: a do ano atual já
+// tem os clientes. '' = nenhuma das duas pastas existe.
+function anoParaARaiz(daRaiz, hoje, existe, cheia) {
+  const anterior = anoAntesDe(hoje.ano);
+  if (!existe(hoje.ano)) return existe(anterior) ? anterior : '';
+  if (daRaiz === hoje.ano || !existe(anterior)) return hoje.ano;
+  return hoje.mes <= MESES_DA_VIRADA || !cheia ? anterior : hoje.ano;
+}
 
 // "58 - TORNEARIA VOLPONI LTDA" -> { codigo: '58', nome: 'TORNEARIA VOLPONI LTDA' }
 function codigoDaPasta(nome) {
@@ -210,8 +237,8 @@ async function varrerPasta(pastaId) {
   return itens;
 }
 
-// As outras pastas de ano do Meu Drive (só a consulta ao Drive; nada no banco).
-async function acharAnosNoDrive() {
+// As pastas da raiz do Meu Drive (só a consulta ao Drive; nada no banco).
+async function pastasDoMeuDrive() {
   const itens = [];
   let pageToken;
   do {
@@ -222,17 +249,44 @@ async function acharAnosNoDrive() {
     (r.data.files || []).forEach(f => itens.push({ i: f.id, n: f.name, t: 'd' }));
     pageToken = r.data.nextPageToken;
   } while (pageToken);
-  return pastasDeAno(itens, PASTA_ANO);
+  return itens;
 }
 
-async function acharPastaDoAno() {
-  const r = await getDrive().files.list({
-    q: `'root' in parents and name = '${paraConsulta(PASTA_ANO)}' and mimeType = '${MIME_PASTA}' and trashed = false`,
-    fields: 'files(id, name)',
-  });
-  const p = (r.data.files || [])[0];
-  if (!p) throw new Error('não achei a pasta "' + PASTA_ANO + '" no Meu Drive da conta do escritório');
-  return p.id;
+// ---------- o documento de cada ano ----------
+
+const documentoDoAno = (ano, anoDaRaiz) => (ano === anoDaRaiz ? 'raiz' : 'raiz-' + ano);
+
+/** O mapa do ano pedido: a raiz, quando ela é daquele ano (ou não diz o ano), senão raiz-AAAA. null = ainda não mapeado. */
+async function raizDoAno(db, ano) {
+  const raiz = (await db.collection(COLECAO).doc('raiz').get()).data() || null;
+  if (raiz && (!raiz.pastaNome || String(raiz.pastaNome) === String(ano))) return raiz;
+  return (await db.collection(COLECAO).doc('raiz-' + ano).get()).data() || null;
+}
+
+// ---------- a pasta que está no Drive mas não foi lida ----------
+
+// A pasta que falhou continua no mapa, com os totais de antes (ou zerados). Fora dele, a empresa pareceria não ter pasta naquele
+// ano, e as listas do DP e das guias seriam apagadas quando a pasta do outro ano mudasse. antes: o resumo do mapa anterior.
+function resumoSemLeitura(pasta, antes) {
+  const c = codigoDaPasta(pasta.name);
+  return Object.assign({ arquivos: 0, pastas: 0, bytes: 0, mod: null }, antes, { id: pasta.id, nomePasta: pasta.name, codigo: c.codigo, nome: c.nome });
+}
+function anotarFalha(estado, id) {
+  if (!estado) return;
+  estado.falhas = estado.falhas || new Map();
+  if (!estado.falhas.has(id)) estado.falhas.set(id, { vezes: 0, em: Date.now() });
+}
+/** As pastas que falharam e já podem ser lidas de novo. */
+function pastasARefazer(estado) {
+  const ids = [];
+  for (const [id, f] of estado.falhas || []) {
+    if (ids.length >= REFAZER_POR_VOLTA) break;
+    if (Date.now() - f.em < REFAZER_A_CADA_MS) continue;
+    if (f.vezes >= REFAZER_VEZES) { estado.falhas.delete(id); continue; }
+    f.vezes++; f.em = Date.now();
+    ids.push(id);
+  }
+  return ids;
 }
 
 // ---------- gravação no banco ----------
@@ -427,9 +481,10 @@ async function marcarPeloIndice(db, cliente, achados, log, soEnsaio) {
 const MESES_PRA_CONCLUIR = 3;
 const TIPOS_QUE_PODEM_NAO_SE_APLICAR = ['extrato', 'aplicacao'];
 
-async function ajustarCadastroPeloIndice(db, cliente, achados, log) {
+// leuOAno: a pasta do ano atual foi lida; sem ela, a falta de um documento não prova nada (não põe "não se aplica").
+async function ajustarCadastroPeloIndice(db, cliente, achados, log, leuOAno = true) {
   if (!cliente) return;
-  const ano = String(new Date().getFullYear());
+  const ano = hojeEmBrasilia().ano;
   const tiposNoAno = new Set();
   const mesesComMovimento = new Set();
   const bancos = new Set();
@@ -459,7 +514,7 @@ async function ajustarCadastroPeloIndice(db, cliente, achados, log) {
   const na = new Set(cliente.documentosNaoAplicaveis || []);
   const auto = new Set(cliente.naoAplicavelAuto || []);
   const por = [], tirar = [];
-  if (mesesComMovimento.size >= MESES_PRA_CONCLUIR) {
+  if (leuOAno && mesesComMovimento.size >= MESES_PRA_CONCLUIR) {
     TIPOS_QUE_PODEM_NAO_SE_APLICAR.forEach(t => {
       if (!tiposNoAno.has(t) && !na.has(t) && !auto.has(t)) por.push(t);
     });
@@ -502,34 +557,85 @@ async function marcacaoLigada(db) {
   catch (e) { return false; }
 }
 
-async function releituraDoCliente(db, pasta, porCodigo, log, soEnsaio) {
-  const itens = await varrerPasta(pasta.id);
-  const resumo = await gravarCliente(db, { id: pasta.id, name: pasta.name }, itens);
-  const cliente = await clienteDaPasta(db, resumo.codigo, porCodigo);
-  const achados = documentosNaPasta(itens, pasta.id);
+// O que a pasta de um cliente prova: os documentos do Pendências, os do DP e as guias do Fiscal, por mês.
+function conteudoDaPasta(p, itens) {
+  const dp = require('./envios-do-dp'), gf = require('./guias-do-fiscal');
+  return {
+    achados: documentosNaPasta(itens, p.id),
+    dp: dp.arquivosDoDpNaPasta(itens, p.id, p.ano, caminhos, chaveDeNome),
+    guias: gf.guiasDoFiscalNaPasta(itens, p.id, caminhos, chaveDeNome),
+  };
+}
+// O mesmo, da pasta do outro ano que não mudou: do mapa no banco (sem gastar a cota do Drive) e depois da memória. null = sem mapa.
+async function conteudoGuardado(db, p, estado) {
+  const memoria = estado && (estado.conteudo = estado.conteudo || new Map());
+  if (memoria && memoria.has(p.id)) return memoria.get(p.id);
+  const partes = (await db.collection(COLECAO).doc(p.id).collection('partes').get()).docs;
+  if (!partes.length) return null;
+  const c = conteudoDaPasta(p, [].concat(...partes.map(d => d.data().itens || [])));
+  if (memoria) memoria.set(p.id, c);
+  return c;
+}
+function juntarAchados(pastas) {
+  if (pastas.length === 1) return pastas[0].achados;
+  const m = new Map();
+  pastas.forEach(p => p.achados.forEach((lista, k) => m.set(k, (m.get(k) || []).concat(lista))));
+  return m;
+}
+
+/**
+ * Relê as pastas de uma empresa. pastas: as que mudaram [{ id, name, ano }]; outras: as dos outros anos, que não mudaram; anos:
+ * os anos ao vivo. As listas do DP e do Fiscal são por mês, e o mês pode ter arquivo nas duas pastas (dezembro, em janeiro):
+ * só são gravadas depois de juntar. Devolve { lidas: [{ id, ano, resumo, itens }], marcados, erro }.
+ */
+async function releituraDoCliente(db, pastas, outras, anos, porCodigo, log, soEnsaio, estado) {
+  const lidas = [];
+  const naoLidas = outras.slice();
+  let erro = null;
+  for (const p of pastas) {
+    try {
+      const itens = await varrerPasta(p.id);
+      const resumo = await gravarCliente(db, { id: p.id, name: p.name }, itens);
+      const c = conteudoDaPasta(p, itens);
+      if (estado && estado.conteudo && estado.conteudo.has(p.id)) estado.conteudo.set(p.id, c);
+      lidas.push(Object.assign({ id: p.id, name: p.name, ano: p.ano, itens, resumo }, c));
+    } catch (err) { erro = err; naoLidas.push(p); log('pasta', p.name, 'não foi lida:', err.message); }
+  }
+  if (!lidas.length) return { lidas, marcados: 0, erro };
+  const dp = require('./envios-do-dp'), gf = require('./guias-do-fiscal');
+  const codigo = lidas[0].resumo.codigo;
+  // a pasta do outro ano só é buscada quando pode ter arquivo dos mesmos meses
+  const meses = new Set(dp.mesesRecentes(new Date()).concat(...lidas.map(l => [...l.dp.keys(), ...l.guias.keys()])));
+  const maisVelho = lidas.map(l => l.ano).sort()[0];
+  const conferidos = new Set(anos);
+  const juntas = lidas.slice();
+  for (const p of naoLidas) {
+    const precisa = p.ano > maisVelho || [...meses].some(m => m.slice(0, 4) === p.ano);
+    const c = precisa ? await conteudoGuardado(db, p, estado) : null;
+    if (c) juntas.push(Object.assign({ ano: p.ano }, c)); else conferidos.delete(p.ano);
+  }
+  const cliente = await clienteDaPasta(db, codigo, porCodigo);
+  const nome = (cliente && cliente.nome) || lidas[0].name;
+  const achados = juntarAchados(lidas);
   const marcados = await marcarPeloIndice(db, cliente, achados, log, soEnsaio);
   // cadastro (bancos, "não se aplica") só com a marcação ligada
   if (!soEnsaio) {
-    try { await ajustarCadastroPeloIndice(db, cliente, achados, log); }
-    catch (err) { log('pasta do cliente:', (cliente && cliente.nome) || pasta.name, '- cadastro não atualizou:', err.message); }
+    try { await ajustarCadastroPeloIndice(db, cliente, juntarAchados(juntas), log, conferidos.has(hojeEmBrasilia().ano)); }
+    catch (err) { log('pasta do cliente:', nome, '- cadastro não atualizou:', err.message); }
   }
   // agência e conta, dos extratos da pasta (independe da marcação: só acrescenta no cadastro)
   try { await aprenderContasDaPasta(db, cliente, achados, log); }
-  catch (err) { log('pasta do cliente:', (cliente && cliente.nome) || pasta.name, '- contas não lidas:', err.message); }
+  catch (err) { log('pasta do cliente:', nome, '- contas não lidas:', err.message); }
   // e os extratos do mês na fila do Extratudo (prontos para entrar quando abrirem a tarefa; 08/10/2026)
   try { await filaDeExtratosDoDrive(db, cliente, achados, log); }
-  catch (err) { log('pasta do cliente:', (cliente && cliente.nome) || pasta.name, '- extratos não foram para a fila:', err.message); }
+  catch (err) { log('pasta do cliente:', nome, '- extratos não foram para a fila:', err.message); }
   // e os documentos do DP de cada mês, para o DP › Envios mandar ao cliente (27/10/2026)
-  try {
-    const dp = require('./envios-do-dp');
-    await dp.gravarArquivosDoDp(db, resumo.codigo, dp.arquivosDoDpNaPasta(itens, pasta.id, PASTA_ANO, caminhos, chaveDeNome));
-  } catch (err) { log('pasta do cliente:', (cliente && cliente.nome) || pasta.name, '- documentos do DP não foram listados:', err.message); }
+  try { await dp.gravarArquivosDoDp(db, codigo, dp.juntarAnos(juntas.map(j => ({ ano: j.ano, porMes: j.dp }))), conferidos); }
+  catch (err) { log('pasta do cliente:', nome, '- documentos do DP não foram listados:', err.message); }
   // e as guias do Fiscal já arquivadas, para o Fiscal › Enviar guias › Já na pasta (plano do Acessórias, 17/11/2026, ficha E15; frase do dono: "Seguir")
-  try {
-    const gf = require('./guias-do-fiscal');
-    await gf.gravarGuiasDoFiscal(db, resumo.codigo, gf.guiasDoFiscalNaPasta(itens, pasta.id, caminhos, chaveDeNome));
-  } catch (err) { log('pasta do cliente:', (cliente && cliente.nome) || pasta.name, '- guias do Fiscal não foram listadas:', err.message); }
-  return { resumo, marcados, itens };
+  try { await gf.gravarGuiasDoFiscal(db, codigo, gf.juntarAnos(juntas.map(j => ({ ano: j.ano, porMes: j.guias }))), conferidos); }
+  catch (err) { log('pasta do cliente:', nome, '- guias do Fiscal não foram listadas:', err.message); }
+  return { lidas, marcados, erro };
 }
 
 // ---------- os extratos do Drive na fila do Extratudo (Vitor, 08/10/2026: "extratos prontos de manhã") ----------
@@ -645,11 +751,11 @@ async function aprenderContasDaPasta(db, cliente, achados, log) {
   if (novas.length) log('contas: ' + cliente.nome + ' — ' + novas.map(c => c.banco + ' ag ' + c.agencia + ' cc ' + c.conta).join('; '));
 }
 
-// ano: um ano anterior (driveIndice/raiz-AAAA); sem ele, a raiz do ano corrente.
-async function atualizarRaiz(db, raizId, clientes, extra, ano) {
+// documento: 'raiz' ou 'raiz-AAAA'; pasta: a do ano no Drive { id, nome }.
+async function atualizarRaiz(db, documento, pasta, clientes, extra) {
   const lista = clientes.map(c => ({ id: c.id, nome: c.nome, nomePasta: c.nomePasta, codigo: c.codigo, arquivos: c.arquivos, pastas: c.pastas, bytes: c.bytes, mod: c.mod }))
     .sort((a, b) => (Number(a.codigo) || 1e9) - (Number(b.codigo) || 1e9) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
-  await db.collection(COLECAO).doc(ano ? 'raiz-' + ano : 'raiz').set(Object.assign({ pastaId: raizId, pastaNome: ano || PASTA_ANO, clientes: lista, atualizadoEm: new Date().toISOString() }, extra || {}), { merge: true });
+  await db.collection(COLECAO).doc(documento).set(Object.assign({ pastaId: pasta.id, pastaNome: pasta.nome, clientes: lista, atualizadoEm: new Date().toISOString() }, extra || {}), { merge: true });
 }
 
 // ---------- os anos anteriores (o seletor de ano do Drive, 12/11/2026) ----------
@@ -659,12 +765,16 @@ async function atualizarRaiz(db, raizId, clientes, extra, ano) {
 async function mapearAnoAnterior(db, log, ano) {
   const t0 = Date.now();
   const topo = (await listarFilhosDe([ano.id])).filter(i => i.t === 'd');
-  const resumos = [];
+  const resumos = [], falharam = [];
   await emParalelo(topo, LEITURAS_EM_PARALELO, async p => {
     try { resumos.push(await gravarCliente(db, { id: p.i, name: p.n }, await varrerPasta(p.i))); }
-    catch (err) { log('pasta', ano.nome + '/' + p.n, 'não foi lida:', err.message); }
+    catch (err) { falharam.push({ id: p.i, name: p.n }); log('pasta', ano.nome + '/' + p.n, 'não foi lida:', err.message); }
   });
-  await atualizarRaiz(db, ano.id, resumos, null, ano.nome);
+  if (falharam.length) {
+    const antes = ((await db.collection(COLECAO).doc('raiz-' + ano.nome).get()).data() || {}).clientes || [];
+    falharam.forEach(p => resumos.push(resumoSemLeitura(p, antes.find(c => c.id === p.id))));
+  }
+  await atualizarRaiz(db, 'raiz-' + ano.nome, ano, resumos);
   const arquivos = resumos.reduce((s, r) => s + (r.arquivos || 0), 0);
   log('mapa do Drive: ' + ano.nome + ' mapeado, ' + resumos.length + ' pastas de cliente, ' + arquivos + ' arquivos, em ' + Math.round((Date.now() - t0) / 1000) + 's');
   return { pastas: resumos.length, arquivos };
@@ -677,7 +787,7 @@ async function relerClienteDeAnoAnterior(db, anos, pastaId) {
     const c = raiz && (raiz.clientes || []).find(x => x.id === pastaId);
     if (!c) continue;
     const resumo = await gravarCliente(db, { id: c.id, name: c.nomePasta }, await varrerPasta(c.id));
-    await atualizarRaiz(db, raiz.pastaId, (raiz.clientes || []).map(x => (x.id === c.id ? resumo : x)), null, ano.nome);
+    await atualizarRaiz(db, 'raiz-' + ano.nome, { id: raiz.pastaId, nome: ano.nome }, (raiz.clientes || []).map(x => (x.id === c.id ? resumo : x)));
     return { ano, resumo };
   }
   return null;
@@ -693,10 +803,11 @@ async function mapearSemCadastro(db, log, anos) {
 // A lista das pastas de ano vai para a raiz (que a tela já lê): na releitura completa e, uma vez, quando o robô liga e a
 // raiz ainda não tem a lista (1 gravação).
 async function gravarAnos(db, estado, log) {
-  const anos = await acharAnosNoDrive();
+  const daRaiz = estado.anoDaRaiz || String(((await db.collection(COLECAO).doc('raiz').get()).data() || {}).pastaNome || hojeEmBrasilia().ano);
+  const anos = pastasDeAno(await pastasDoMeuDrive(), daRaiz);
   await db.collection(COLECAO).doc('raiz').set({ anos }, { merge: true });
   estado.semAnos = false;
-  log('mapa do Drive: pastas de ano no Drive: ' + (anos.map(a => a.nome).join(', ') || 'nenhuma além de ' + PASTA_ANO));
+  log('mapa do Drive: pastas de ano no Drive: ' + (anos.map(a => a.nome).join(', ') || 'nenhuma além de ' + daRaiz));
   await mapearSemCadastro(db, log, anos);
 }
 
@@ -706,29 +817,75 @@ async function varreduraCompleta(db, log, estado) {
   // O marcador de mudanças é pego ANTES de ler: o que mudar durante a leitura
   // aparece na primeira conferência de mudanças, em vez de se perder.
   const inicio = await getDrive().changes.getStartPageToken({});
-  const raizId = await acharPastaDoAno();
-  const topo = (await listarFilhosDe([raizId])).filter(i => i.t === 'd');
-  // as outras pastas de ano (o seletor da tela): uma consulta ao Drive, e vai junto na gravação da raiz
-  const anos = await acharAnosNoDrive().catch(err => { log('mapa do Drive: não listei as pastas de ano (' + err.message + ')'); return null; });
+  const hoje = hojeEmBrasilia();
+  const anterior = anoAntesDe(hoje.ano);
+  // as pastas de ano (também o seletor da tela): uma consulta ao Drive, e vai junto na gravação da raiz
+  const naRaizDoDrive = await pastasDoMeuDrive();
+  const pastaDe = new Map(pastasDeAno(naRaizDoDrive, '').map(a => [a.nome, a]));
+  const existe = ano => pastaDe.has(ano);
+  if (!existe(hoje.ano) && !existe(anterior)) throw new Error('não achei a pasta "' + hoje.ano + '" nem a "' + anterior + '" no Meu Drive da conta do escritório');
+  const raizDeAntes = (await db.collection(COLECAO).doc('raiz').get()).data() || {};
+  const daRaizAntes = String(raizDeAntes.pastaNome || '');
+  // o ano anterior só é relido inteiro até março, ou enquanto a raiz ainda é ele
+  const lidos = [hoje.ano, anterior].filter(a => existe(a) && (a === hoje.ano || !existe(hoje.ano) || a === daRaizAntes || hoje.mes <= MESES_DA_VIRADA));
+  const anoDoId = new Map(lidos.map(a => [pastaDe.get(a).id, a]));
+  const topo = (await listarFilhosDe([...anoDoId.keys()])).filter(i => i.t === 'd');
+  // depois de março, as pastas do ano anterior (ao vivo) entram só para juntar as listas do mês
+  const outras = [];
+  if (!lidos.includes(anterior)) {
+    const d = (await db.collection(COLECAO).doc('raiz-' + anterior).get()).data() || {};
+    if (d.varreduraEm) (d.clientes || []).forEach(c => outras.push({ id: c.id, name: c.nomePasta, ano: anterior }));
+  }
   const porCodigo = await clientesPorCodigo(db);
   guardarClientesDoMapa(porCodigo);   // a lista lida agora vale para as mudanças dos próximos 30 min
   const soEnsaio = !(await marcacaoLigada(db));
-  const resumos = [];
+  const resumos = new Map(lidos.map(a => [a, []]));
   let marcados = 0;
-  await emParalelo(topo, LEITURAS_EM_PARALELO, async p => {
+  if (estado) { estado.conteudo = null; estado.falhas = null; }
+  const grupos = porEmpresa(topo.map(p => ({ id: p.i, name: p.n, ano: anoDoId.get(p.p) })));
+  const outrasDe = porEmpresa(outras);
+  await emParalelo([...grupos.entries()], LEITURAS_EM_PARALELO, async ([empresa, pastas]) => {
     try {
-      const r = await releituraDoCliente(db, { id: p.i, name: p.n }, porCodigo, log, soEnsaio);
-      resumos.push(r.resumo);
+      const r = await releituraDoCliente(db, pastas, outrasDe.get(empresa) || [], outras.length ? lidos.concat(anterior) : lidos, porCodigo, log, soEnsaio, null);
       marcados += r.marcados;
-      if (estado) lembrarDonos(estado, p.i, r.itens);
-    } catch (err) { log('pasta', p.n, 'não foi lida:', err.message); }
+      for (const l of r.lidas) { resumos.get(l.ano).push(l.resumo); if (estado) lembrarDonos(estado, l.id, l.itens); }
+    } catch (err) { log('pasta', pastas[0].name, 'não foi lida:', err.message); }
   });
-  await atualizarRaiz(db, raizId, resumos, Object.assign({ pageToken: inicio.data.startPageToken, varreduraEm: new Date().toISOString() }, anos ? { anos } : {}));
-  if (estado) { estado.pastaId = raizId; if (anos) estado.semAnos = false; await gravarMarcador(db, estado, inicio.data.startPageToken, true); }
+  // a que falhou continua no mapa do ano dela, como estava
+  const lidasDoAnoNovo = (resumos.get(hoje.ano) || []).length;
+  let falharam = 0;
+  for (const ano of lidos) {
+    const ok = new Set(resumos.get(ano).map(r => r.id));
+    const faltam = topo.filter(p => anoDoId.get(p.p) === ano && !ok.has(p.i));
+    if (!faltam.length) continue;
+    falharam += faltam.length;
+    const antes = (ano === daRaizAntes ? raizDeAntes : (await db.collection(COLECAO).doc('raiz-' + ano).get()).data() || {}).clientes || [];
+    for (const p of faltam) { resumos.get(ano).push(resumoSemLeitura({ id: p.i, name: p.n }, antes.find(c => c.id === p.i))); anotarFalha(estado, p.i); }
+  }
+  // a pasta do ano novo com menos da metade das empresas da anterior (contando só as lidas) ainda não toma o lugar dela
+  const cheia = lidasDoAnoNovo * 2 >= (resumos.get(anterior) || []).length;
+  const daRaiz = anoParaARaiz(daRaizAntes, hoje, existe, cheia);
+  const varreduraEm = new Date().toISOString();
+  // o outro ano primeiro: na troca de abril, nenhum dos dois some do banco no meio
+  for (const ano of lidos.filter(a => a !== daRaiz)) await atualizarRaiz(db, 'raiz-' + ano, pastaDe.get(ano), resumos.get(ano), { varreduraEm });
+  const anos = pastasDeAno(naRaizDoDrive, daRaiz);
+  await atualizarRaiz(db, 'raiz', pastaDe.get(daRaiz), resumos.get(daRaiz), { pageToken: inicio.data.startPageToken, varreduraEm, anos });
+  if (estado) {
+    estado.pastaId = pastaDe.get(daRaiz).id; estado.anoDaRaiz = daRaiz; estado.raizes = null; estado.semAnos = false;
+    await gravarMarcador(db, estado, inicio.data.startPageToken, true);
+  }
   await mapearSemCadastro(db, log, anos);
-  const arquivos = resumos.reduce((s, r) => s + r.arquivos, 0);
-  log('mapa do Drive: ' + resumos.length + ' pastas de cliente, ' + arquivos + ' arquivos, ' + marcados + ' documento(s) ' + (soEnsaio ? 'que seriam marcados (marcação automática desligada)' : 'marcado(s) pela pasta') + ', em ' + Math.round((Date.now() - t0) / 1000) + 's');
-  return { raizId, resumos };
+  const todos = [].concat(...resumos.values());
+  const arquivos = todos.reduce((s, r) => s + r.arquivos, 0);
+  log('mapa do Drive (' + lidos.join(' e ') + '): ' + todos.length + ' pastas de cliente' + (falharam ? ' (' + falharam + ' sem ler agora)' : '') + ', ' + arquivos + ' arquivos, ' + marcados + ' documento(s) ' + (soEnsaio ? 'que seriam marcados (marcação automática desligada)' : 'marcado(s) pela pasta') + ', em ' + Math.round((Date.now() - t0) / 1000) + 's');
+  return { raizId: pastaDe.get(daRaiz).id, resumos: todos };
+}
+
+// As pastas da mesma empresa (o código), dos dois anos, juntas: Map(código -> [{ id, name, ano }]); a sem código, sozinha.
+function porEmpresa(pastas) {
+  const m = new Map();
+  pastas.forEach(p => { const k = codigoDaPasta(p.name).codigo || 'id:' + p.id; if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
+  return m;
 }
 
 // ---------- mudanças (tempo real) ----------
@@ -764,6 +921,8 @@ async function lerMarcador(db, estado) {
   const [m, r] = await Promise.all([db.collection(COLECAO).doc(MARCADOR).get(), db.collection(COLECAO).doc('raiz').get()]);
   const raiz = r.data() || {};
   estado.pastaId = raiz.pastaId || null;
+  estado.anoDaRaiz = String(raiz.pastaNome || hojeEmBrasilia().ano);
+  estado.raizes = null;
   // a raiz de antes do seletor de ano (ou dos produtores sem cadastro) não tem a lista: o robô grava uma vez (gravarAnos)
   estado.semAnos = !!raiz.pastaId && !(Array.isArray(raiz.anos) && raiz.anos.some(a => a && a.nome === PASTA_SEM_CADASTRO));
   estado.token = (m.data() || {}).pageToken || raiz.pageToken || null;
@@ -779,12 +938,104 @@ async function gravarMarcador(db, estado, token, forcar) {
   await db.collection(COLECAO).doc(MARCADOR).set({ pageToken: token, em: new Date().toISOString() });
 }
 
+/**
+ * As pastas de ano acompanhadas agora: [{ ano, id, nova }] — a da raiz e a outra (o ano atual ou o anterior). A lista fica na
+ * memória e é refeita quando vira o mês; sem a pasta do ano atual, procura de novo a cada 10 min. nova: ainda não tem mapa ao
+ * vivo, as pastas de cliente dela são todas lidas.
+ */
+async function raizesAoVivo(db, estado, log) {
+  const hoje = hojeEmBrasilia();
+  const deAgora = hoje.ano + '-' + hoje.mes;
+  const v = estado.raizes;
+  if (v && v.de === deAgora && (!v.falta || Date.now() - v.em < PROCURAR_ANO_A_CADA_MS)) return v.lista;
+  const lista = [{ ano: estado.anoDaRaiz, id: estado.pastaId, nova: false }];
+  let falta = false, pastas = null;
+  for (const ano of [hoje.ano, anoAntesDe(hoje.ano)]) {
+    if (ano === estado.anoDaRaiz) continue;
+    const d = (await db.collection(COLECAO).doc('raiz-' + ano).get()).data() || {};
+    // varreduraEm: mapeado ao vivo por aqui; sem ele é o ano congelado do seletor
+    if (d.pastaId && d.varreduraEm) { lista.push({ ano, id: d.pastaId, nova: false }); continue; }
+    if (ano !== hoje.ano && hoje.mes > MESES_DA_VIRADA) continue;
+    pastas = pastas || await pastasDoMeuDrive();
+    const p = pastasDeAno(pastas, '').find(a => a.nome === ano);
+    if (p) lista.push({ ano, id: p.id, nova: true }); else if (ano === hoje.ano) falta = true;
+  }
+  // o ano novo entra já no seletor da tela e nas pastas que o abrir-do-drive.js aceita
+  if (lista.some(r => r.nova)) {
+    await db.collection(COLECAO).doc('raiz').set({ anos: pastasDeAno(pastas, estado.anoDaRaiz) }, { merge: true });
+    log('mapa do Drive: a pasta ' + lista.filter(r => r.nova).map(r => r.ano).join(', ') + ' passa a ser acompanhada');
+  }
+  estado.raizes = { de: deAgora, em: Date.now(), falta, lista };
+  return lista;
+}
+
+/** Os mapas dos anos ao vivo, do banco: Map(ano -> { raiz: { ano, id, nova }, clientes: Map(id -> resumo), antes, mudou }).
+ * antes: os resumos gravados (no ano novo, clientes começa vazio para tudo ser lido). */
+async function lerMapas(db, raizes, anoDaRaiz) {
+  const mapas = new Map();
+  for (const raiz of raizes) {
+    const d = (await db.collection(COLECAO).doc(documentoDoAno(raiz.ano, anoDaRaiz)).get()).data() || {};
+    const antes = new Map((d.clientes || []).map(c => [c.id, c]));
+    mapas.set(raiz.ano, { raiz, clientes: raiz.nova ? new Map() : new Map(antes), antes, mudou: false });
+  }
+  return mapas;
+}
+
+/** Relê as pastas de cliente (ids) e grava o mapa de cada ano que mudou. nomes: os lidos agora no Drive. Devolve { lidas, erro }. */
+async function relerPastas(db, estado, log, mapas, ids, nomes, pageToken) {
+  const porCodigo = await clientesPorCodigoGuardados(db);
+  const soEnsaio = !(await marcacaoLigada(db));
+  const pastas = [];
+  mapas.forEach((m, ano) => {
+    const doAno = new Set([...m.clientes.keys(), ...[...nomes].filter(([, x]) => x.ano === ano).map(([id]) => id)]);
+    doAno.forEach(id => pastas.push({ id, ano, name: (nomes.get(id) || {}).name || m.clientes.get(id).nomePasta }));
+  });
+  const lidas = [];
+  const lidasIds = new Set();
+  let erro = null;
+  for (const daEmpresa of porEmpresa(pastas).values()) {
+    const mudaram = daEmpresa.filter(p => ids.has(p.id));
+    if (!mudaram.length) continue;
+    try {
+      const r = await releituraDoCliente(db, mudaram, daEmpresa.filter(p => !ids.has(p.id)), [...mapas.keys()], porCodigo, log, soEnsaio, estado);
+      if (r.erro) erro = r.erro;
+      for (const l of r.lidas) {
+        const m = mapas.get(l.ano);
+        m.clientes.set(l.id, l.resumo);
+        m.mudou = true;
+        lembrarDonos(estado, l.id, l.itens);
+        lidas.push(l.resumo);
+        lidasIds.add(l.id);
+        if (estado.falhas) estado.falhas.delete(l.id);
+      }
+    } catch (err) { erro = err; log('pasta', mudaram[0].name, 'não foi relida:', err.message); }
+  }
+  // a que falhou fica no mapa (a próxima mudança nela a relê) e é tentada de novo
+  for (const p of pastas) {
+    if (!ids.has(p.id) || lidasIds.has(p.id)) continue;
+    const m = mapas.get(p.ano), tinha = m.clientes.get(p.id);
+    if (!tinha || tinha.nomePasta !== p.name) { m.clientes.set(p.id, resumoSemLeitura(p, tinha || m.antes.get(p.id))); m.mudou = true; }
+    anotarFalha(estado, p.id);
+  }
+  // só o mapa do ano que mudou: a raiz é escutada pelas telas
+  for (const m of mapas.values()) {
+    if (!m.mudou) continue;
+    const documento = documentoDoAno(m.raiz.ano, estado.anoDaRaiz);
+    const extra = documento === 'raiz' ? (pageToken ? { pageToken } : {}) : m.raiz.nova ? { varreduraEm: new Date().toISOString() } : {};
+    await atualizarRaiz(db, documento, { id: m.raiz.id, nome: m.raiz.ano }, Array.from(m.clientes.values()), extra);
+    m.raiz.nova = false;
+  }
+  return { lidas, erro };
+}
+
 async function conferirMudancas(db, estado, log) {
   const inicial = await lerMarcador(db, estado);
-  const pastaId = estado.pastaId;
-  if (!inicial || !pastaId) return false;
+  if (!inicial || !estado.pastaId) return false;
+  const raizes = await raizesAoVivo(db, estado, log);
+  const anoDaPasta = new Map(raizes.map(r => [r.id, r.ano]));
+  const idsDasRaizes = new Set(anoDaPasta.keys());
   const sujas = new Set();
-  let novaRaiz = false;
+  const relistar = new Set(raizes.filter(r => r.nova).map(r => r.ano));
   let token = inicial;
   let proximo = null;
   do {
@@ -794,46 +1045,35 @@ async function conferirMudancas(db, estado, log) {
     });
     for (const ch of r.data.changes || []) {
       const pais = (ch.file && ch.file.parents) || [];
-      if (pais.includes(pastaId)) novaRaiz = true;     // pasta de cliente criada/renomeada
+      pais.forEach(p => { if (anoDaPasta.has(p)) relistar.add(anoDaPasta.get(p)); });     // pasta de cliente criada/renomeada
       // Apagado ou tirado de lugar: o cache de onde ele estava diz a quem pertencia.
       const antiga = estado.dono.get(ch.fileId);
       if (antiga) sujas.add(antiga);
       if (!ch.removed && ch.file && !ch.file.trashed) {
-        const dono = await pastaDoClienteDe(ch.fileId, pastaId, estado.pais);
+        const dono = await pastaDoClienteDe(ch.fileId, idsDasRaizes, estado.pais);
         if (dono) sujas.add(dono);
       }
     }
     token = r.data.nextPageToken;
     proximo = r.data.newStartPageToken || proximo;
   } while (token);
+  pastasARefazer(estado).forEach(id => sujas.add(id));
 
-  if (!sujas.size && !novaRaiz) {
+  if (!sujas.size && !relistar.size) {
     // só o marcador andou: nada de gravar a raiz (que as telas escutam)
     if (proximo && proximo !== inicial) await gravarMarcador(db, estado, proximo, false);
     return false;
   }
-  const raiz = (await db.collection(COLECAO).doc('raiz').get()).data() || {};
-  const porCodigo = await clientesPorCodigoGuardados(db);
-  const soEnsaio = !(await marcacaoLigada(db));
-  const clientes = new Map((raiz.clientes || []).map(c => [c.id, c]));
-  if (novaRaiz) {
-    const topo = (await listarFilhosDe([pastaId])).filter(i => i.t === 'd');
-    const ids = new Set(topo.map(t => t.i));
-    topo.forEach(t => { if (!clientes.has(t.i)) sujas.add(t.i); });
-    for (const id of Array.from(clientes.keys())) if (!ids.has(id)) clientes.delete(id);
-    topo.forEach(t => { if (clientes.has(t.i) && clientes.get(t.i).nomePasta !== t.n) sujas.add(t.i); });
-    estado.nomes = new Map(topo.map(t => [t.i, t.n]));
+  const mapas = await lerMapas(db, raizes, estado.anoDaRaiz);
+  const nomes = new Map();   // as pastas de cliente listadas agora: id -> { name, ano }
+  for (const ano of relistar) {
+    const { raiz, clientes } = mapas.get(ano);
+    const topo = (await listarFilhosDe([raiz.id])).filter(i => i.t === 'd');
+    topo.forEach(t => { nomes.set(t.i, { name: t.n, ano }); if (!clientes.has(t.i) || clientes.get(t.i).nomePasta !== t.n) sujas.add(t.i); });
+    for (const id of Array.from(clientes.keys())) if (!nomes.has(id)) clientes.delete(id);
+    mapas.get(ano).mudou = true;
   }
-  for (const id of sujas) {
-    const nome = (estado.nomes && estado.nomes.get(id)) || (clientes.get(id) || {}).nomePasta;
-    if (!nome) continue;
-    try {
-      const r = await releituraDoCliente(db, { id, name: nome }, porCodigo, log, soEnsaio);
-      clientes.set(id, r.resumo);
-      lembrarDonos(estado, id, r.itens);
-    } catch (err) { log('pasta', nome, 'não foi relida:', err.message); }
-  }
-  await atualizarRaiz(db, pastaId, Array.from(clientes.values()), { pageToken: proximo || inicial });
+  await relerPastas(db, estado, log, mapas, sujas, nomes, proximo || inicial);
   await gravarMarcador(db, estado, proximo || inicial, true);
   log('mapa do Drive: ' + sujas.size + ' pasta(s) de cliente atualizada(s)');
   return true;
@@ -864,25 +1104,32 @@ async function atenderPedidoDoMapa(db, log, estado, pedido) {
   // um ano anterior inteiro (o seletor de ano da tela)
   const ano = pastaId && anos.find(a => a.id === pastaId);
   if (ano) {
+    // o outro ano que está ao vivo é relido por inteiro, com o DP, as guias e a marcação
+    const viva = estado.raizes && estado.raizes.lista.find(r => r.id === pastaId);
+    if (viva) {
+      viva.nova = true;
+      await conferirMudancas(db, estado, log);
+      const clientes = ((await db.collection(COLECAO).doc('raiz-' + ano.nome).get()).data() || {}).clientes || [];
+      return { pastas: clientes.length, arquivos: clientes.reduce((s, c) => s + (c.arquivos || 0), 0) };
+    }
     const r = await mapearAnoAnterior(db, log, ano);
     log('mapa do Drive: ' + ano.nome + ' mapeado a pedido de', pedido.criadoPor || '?');
     return r;
   }
   if (pastaId && raiz.pastaId) {
-    const c = (raiz.clientes || []).find(x => x.id === pastaId);
-    if (!c) {
+    const anoDaRaiz = estado.anoDaRaiz = String(raiz.pastaNome || hojeEmBrasilia().ano);
+    const vivas = estado.raizes ? estado.raizes.lista.filter(r => !r.nova) : [{ ano: anoDaRaiz, id: raiz.pastaId, nova: false }];
+    const mapas = await lerMapas(db, vivas, anoDaRaiz);
+    if (![...mapas.values()].some(m => m.clientes.has(pastaId))) {
       const antigo = await relerClienteDeAnoAnterior(db, anos, pastaId);
       if (!antigo) throw new Error('essa pasta de cliente não está no mapa');
       log('mapa do Drive: pasta', antigo.ano.nome + '/' + antigo.resumo.nomePasta, 'relida a pedido de', pedido.criadoPor || '?');
       return { pastas: 1, arquivos: antigo.resumo.arquivos || 0 };
     }
-    const porCodigo = await clientesPorCodigoGuardados(db);
-    const soEnsaio = !(await marcacaoLigada(db));
-    const r = await releituraDoCliente(db, { id: c.id, name: c.nomePasta }, porCodigo, log, soEnsaio);
-    lembrarDonos(estado, c.id, r.itens);
-    await atualizarRaiz(db, raiz.pastaId, (raiz.clientes || []).map(x => (x.id === c.id ? r.resumo : x)));
-    log('mapa do Drive: pasta', c.nomePasta, 'relida a pedido de', pedido.criadoPor || '?');
-    return { pastas: 1, arquivos: r.resumo.arquivos || 0 };
+    const { lidas, erro } = await relerPastas(db, estado, log, mapas, new Set([pastaId]), new Map());
+    if (!lidas.length) throw erro || new Error('a pasta não foi relida');
+    log('mapa do Drive: pasta', lidas[0].nomePasta, 'relida a pedido de', pedido.criadoPor || '?');
+    return { pastas: 1, arquivos: lidas[0].arquivos || 0 };
   }
   estado.dono.clear();
   const { resumos } = await varreduraCompleta(db, log, estado);
@@ -892,7 +1139,7 @@ async function atenderPedidoDoMapa(db, log, estado, pedido) {
 }
 
 function iniciarIndiceDrive(db, log) {
-  const estado = { dono: new Map(), pais: new Map(), nomes: null, ocupado: false, ultimaCompleta: '' };
+  const estado = { dono: new Map(), pais: new Map(), ocupado: false, ultimaCompleta: '' };
   // a memória do que já foi gravado em documentosMensal sobrevive ao reinício (fora do git: .gitignore)
   usarArquivoDaMemoria(require('path').join(__dirname, 'mapa-drive-memoria.json'));
   const relogioDaMemoria = setInterval(() => salvarMemoria(db), 60 * 1000);
@@ -951,7 +1198,7 @@ function iniciarIndiceDrive(db, log) {
   setTimeout(volta, 20 * 1000);
   setInterval(volta, MUDANCAS_A_CADA_MS);
   iniciarContasDoDrive(db, log, estado);
-  log('mapa do Drive ligado (pasta ' + PASTA_ANO + ', mudanças a cada minuto, releitura completa às ' + HORA_DA_RELEITURA + 'h)');
+  log('mapa do Drive ligado (pasta ' + hojeEmBrasilia().ano + ' e a anterior, mudanças a cada minuto, releitura completa às ' + HORA_DA_RELEITURA + 'h)');
 }
 
 // ---------- agência e conta dos extratos que JÁ estão no Drive (sem esperar a releitura) ----------
@@ -1009,6 +1256,8 @@ module.exports = {
   codigoDaPasta, chaveDeNome, caminhos, documentosNaPasta, totais, TIPO_POR_PASTA, bancoDaPasta, pastasDeAno,
   // os anos anteriores (seletor de ano), para o teste com o banco e o Drive imitados
   mapearAnoAnterior, gravarAnos, atenderPedidoDoMapa, usarDriveDeTeste,
+  // a virada do ano: o mapa de um ano (quem lê o índice) e que ano fica na raiz (teste-virada-do-ano.js)
+  raizDoAno, hojeEmBrasilia, anoParaARaiz,
   // cadastro pela pasta (bancos, "não se aplica"): exposta pra aplicar/testar fora do robô
   ajustarCadastroPeloIndice, marcarPeloIndice,
   // a lista dos clientes em memória (teste-consumo.js)

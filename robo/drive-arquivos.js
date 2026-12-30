@@ -186,6 +186,62 @@ async function garantirCaminho(drive, partes) {
   return pai;
 }
 
+// As pastas de um cliente no ano ("58 - EMPRESA"), pelo código e lidas na hora: [{ id, name }].
+async function pastasDoCodigo(drive, anoId, codigo) {
+  const achadas = [];
+  let pageToken;
+  do {
+    const r = await drive.files.list({
+      q: `'${paraConsulta(anoId)}' in parents and name contains '${paraConsulta(codigo)}' and mimeType = '${MIME_PASTA}' and trashed = false`,
+      fields: 'nextPageToken, files(id, name)',
+      pageSize: 1000,
+      pageToken,
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+    });
+    // o código inteiro: o 58 não pega a pasta do 580
+    achadas.push(...(r.data.files || []).filter(f => String(f.name).startsWith(codigo + ' - ')));
+    pageToken = r.data.nextPageToken;
+  } while (pageToken);
+  return achadas;
+}
+
+/** O nome da pasta do cliente num ano, ou '' (sem pasta, sem o ano ou com mais de uma). */
+async function nomeDaPastaNoAno(drive, ano, codigo) {
+  const doAno = await filhoChamado(drive, 'root', String(ano), true);
+  const achadas = doAno ? await pastasDoCodigo(drive, doAno.id, codigo) : [];
+  return achadas.length === 1 ? achadas[0].name : '';
+}
+
+// A pasta do cliente no ano (30/12/2026): a que já começa com "<código> - ", mesmo com outro nome; só sem nenhuma é que nasce a
+// pedida. Uma segunda pasta do código faz o arquivador recusar todo documento do cliente. Uma busca de cada vez por cliente:
+// dois arquivos juntos não criam duas pastas. Devolve { id, nome }.
+const pastasDeCliente = new Map();
+async function garantirPastaDoCliente(drive, ano, nome) {
+  const codigo = nome.slice(0, nome.indexOf(' - '));
+  const anoId = await garantirPasta(drive, 'root', ano);
+  const chave = anoId + '/' + codigo;
+  if (!pastasDeCliente.has(chave)) {
+    pastasDeCliente.set(chave, (async () => {
+      const achadas = await pastasDoCodigo(drive, anoId, codigo);
+      const certa = achadas.find(f => String(f.name).normalize('NFC') === nome.normalize('NFC')) || (achadas.length === 1 ? achadas[0] : null);
+      if (certa) return { id: certa.id, nome: certa.name };
+      if (achadas.length) throw new Error('a empresa ' + codigo + ' tem mais de uma pasta no Drive de ' + ano + ': ' + achadas.map(f => f.name).join(' | '));
+      return { id: await garantirPasta(drive, anoId, nome), nome };
+    })());
+  }
+  try { return await pastasDeCliente.get(chave); } catch (err) { pastasDeCliente.delete(chave); throw err; }
+}
+
+/** O garantirCaminho dos lotes ([ano, '<código> - <nome>', ...]): { id, caminho }, com o nome da pasta que valeu. */
+async function garantirCaminhoDoCliente(drive, partes) {
+  if (!/^20\d{2}$/.test(partes[0] || '') || !/^\d+ - /.test(partes[1] || '')) return { id: await garantirCaminho(drive, partes), caminho: partes };
+  const cliente = await garantirPastaDoCliente(drive, partes[0], partes[1]);
+  let pai = cliente.id;
+  for (const parte of partes.slice(2)) pai = await garantirPasta(drive, pai, parte);
+  return { id: pai, caminho: [partes[0], cliente.nome, ...partes.slice(2)] };
+}
+
 // Tudo que está dentro de uma pasta do Drive, pelo nome (uma listagem por
 // pasta, em vez de uma consulta por arquivo).
 async function nomesNaPasta(drive, pastaId) {
@@ -398,5 +454,5 @@ function getDrive() {
 
 module.exports = { cabecalho,
   PASTA_RAIZ, sanitizar, getDrive, pastaDoCliente, salvarArquivo, salvarArquivoComId, copiaJaNaOrigem, pastaRaiz, mesmoConteudo,
-  garantirCaminho, garantirPasta, espelharPasta, enviarArquivoRetomavel, salvarArquivoDoDisco,
+  garantirCaminho, garantirCaminhoDoCliente, garantirPastaDoCliente, nomeDaPastaNoAno, garantirPasta, espelharPasta, enviarArquivoRetomavel, salvarArquivoDoDisco,
 };

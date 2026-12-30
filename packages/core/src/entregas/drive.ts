@@ -45,6 +45,8 @@ export interface MapaDoDrive {
   atualizadoEm: string;
   /** só na raiz do ano corrente: as outras pastas de ano que o robô achou no Meu Drive (para o seletor) */
   anos: AnoDoDrive[];
+  /** o robô acompanha este ano ao vivo (o ano congelado do seletor não tem a marca) */
+  aoVivo?: boolean;
   /** sem permissão, robô sem mapa… */
   erro?: string;
 }
@@ -76,18 +78,59 @@ export function mapaDaRaiz(doc: Record<string, unknown> | null | undefined): Map
     carregado: true,
     mapeado: true,
     pastaAno: doc.pastaId ? { id: texto(doc.pastaId), nome: texto(doc.pastaNome) || 'Drive' } : null,
-    clientes, atualizadoEm: texto(doc.atualizadoEm), anos,
+    clientes, atualizadoEm: texto(doc.atualizadoEm), anos, aoVivo: !!doc.varreduraEm,
   };
 }
 
 // ---------- o seletor de ano (Vitor, 12/11/2026: "preciso colocar a seleção de ano no Drive") ----------
-// O robô mapeia ao vivo a pasta do ano corrente em driveIndice/raiz. Os anos anteriores ficam cada um no seu documento,
-// driveIndice/raiz-AAAA (o mesmo formato), e as pastas de cliente deles em driveIndice/{pasta}, como as de agora (o id é o
+// O robô mapeia ao vivo o ano atual e o anterior: um em driveIndice/raiz (o pastaNome diz qual; na virada, o anterior até
+// março) e o outro em driveIndice/raiz-AAAA. Os mais velhos também ficam cada um no seu driveIndice/raiz-AAAA (o mesmo formato), e as pastas de cliente deles em driveIndice/{pasta}, como as de agora (o id é o
 // da pasta no Drive: não se misturam). A raiz do ano corrente lista em `anos` as outras pastas de ano do Meu Drive.
 
 /** O documento do índice com o mapa do ano: '' (ou o ano corrente) é a raiz; outro ano, raiz-AAAA. */
 export function documentoDoAno(ano: string, anoCorrente: string): string {
   return !ano || ano === anoCorrente ? 'raiz' : 'raiz-' + ano;
+}
+
+const NAO_LIDO = 'ainda não foi lida pelo robô';
+/** O aviso de que o ano pedido ainda não tem mapa (a pasta dele acabou de nascer, ou ainda não existe). */
+export const anoAindaNaoLido = (ano: string): string => 'A pasta de ' + ano + ' do Drive ' + NAO_LIDO + '.';
+export const ehAnoAindaNaoLido = (erro: unknown): boolean => String((erro as Error)?.message || '').includes(NAO_LIDO);
+
+/** O outro ano ao vivo, o que não está na raiz. ano '' = não há (ou ainda não chegou: carregado false). */
+export interface OutroAno { ano: string; clientes: PastaDeCliente[]; carregado: boolean }
+
+/**
+ * O ano atual e o anterior ficam ao vivo, e qualquer um dos dois pode ser o da raiz: devolve o outro. O anterior só vale se o
+ * robô o acompanha: o congelado do seletor traria empresa que já saiu. mapa: o do repositório.
+ */
+export function outroAnoAoVivo(mapa: (ano?: string) => MapaDoDrive, hoje = new Date()): OutroAno {
+  const raiz = mapa();
+  const atual = String(hoje.getFullYear());
+  const ano = raiz.pastaAno?.nome === atual ? String(hoje.getFullYear() - 1) : atual;
+  if (!raiz.anos.some(a => a.nome === ano)) return { ano: '', clientes: [], carregado: raiz.carregado };
+  const m = mapa(ano);
+  if (!m.carregado || (ano !== atual && !m.aoVivo)) return { ano: '', clientes: [], carregado: m.carregado };
+  return { ano, clientes: m.clientes, carregado: true };
+}
+
+/** As pastas de cliente da raiz e as das empresas que só têm pasta no outro ano ao vivo. mapa: o do repositório. */
+export function clientesDosAnos(mapa: (ano?: string) => MapaDoDrive, hoje = new Date()): PastaDeCliente[] {
+  const raiz = mapa();
+  const codigos = new Set(raiz.clientes.map(c => c.codigo).filter(Boolean));
+  const soLa = outroAnoAoVivo(mapa, hoje).clientes.filter(c => c.codigo && !codigos.has(c.codigo));
+  return soLa.length ? [...raiz.clientes, ...soLa] : raiz.clientes;
+}
+
+/** A pasta da empresa: a da raiz ou, sem ela, a do outro ano ao vivo (ano: o do ?a= do Drive; '' = o da raiz). */
+export function pastaDaEmpresaNosAnos(mapa: (ano?: string) => MapaDoDrive, codigo: number | string | null | undefined, hoje = new Date()): { pasta: PastaDeCliente | null; ano: string; carregado: boolean } {
+  const raiz = mapa();
+  const daEmpresa = (c: PastaDeCliente) => c.codigo === String(codigo);
+  const naRaiz = codigo == null ? null : raiz.clientes.find(daEmpresa) || null;
+  if (codigo == null || naRaiz || !raiz.carregado) return { pasta: naRaiz, ano: '', carregado: raiz.carregado };
+  const outro = outroAnoAoVivo(mapa, hoje);
+  const pasta = outro.clientes.find(daEmpresa) || null;
+  return { pasta, ano: pasta ? outro.ano : '', carregado: outro.carregado };
 }
 
 /** Os anos do seletor: o corrente e os que o robô achou no Drive, sem repetir, do mais novo para o mais velho. */

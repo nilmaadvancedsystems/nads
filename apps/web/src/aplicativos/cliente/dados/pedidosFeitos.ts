@@ -91,7 +91,8 @@ export function arquivoRecusado(e: ac.ReciboDeEnvio, envios: readonly ac.ReciboD
   const daRelacao = /^Relação (\d{2})-(\d{4}) (.+?) - (?=.)/.exec(e.nome);
   const prefixo = daRelacao?.[0] ?? ac.prefixoDoReenvio(e.tipo, e.nome);
   const solto = ac.prefixoDoSolto(e.nome);
-  const igual = (nome: string) => nome.trim().toLowerCase() === e.nome.trim().toLowerCase() || nome.startsWith(solto);
+  // o reenviado até 30/12/2026 levou o mês do recusado como estava: comparar sem ele aceita os dois
+  const igual = (nome: string) => nome.trim().toLowerCase() === e.nome.trim().toLowerCase() || ac.semMesLegivel(nome).startsWith(solto);
   const reenviado = envios.some(x => !x.recusa && x.tipo === e.tipo && (prefixo ? x.nome.startsWith(prefixo) : igual(x.nome)) && Date.parse(x.recebidoEm) > Date.parse(quando));
   if (!prefixo && !reenviado && hoje.getTime() - Date.parse(quando) > 30 * 864e5) return null;
   const mes = daRelacao ? daRelacao[1] + '/' + daRelacao[2] : '';

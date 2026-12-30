@@ -205,34 +205,41 @@ const mesmaGuia = (a, b) => a.vencimento === b.vencimento && Math.abs(Number(a.v
 /**
  * O id de cada guia do mesmo mês e tipo, mandadas juntas, diante das que o link já tem (existentes: [{ id, valor, vencimento }]).
  * Mandadas no mesmo lote são guias diferentes (o ICMS normal e o ST): ficam lado a lado. Mandada depois, com outro valor, é a
- * refeita: a nova substitui a velha, como sempre, mas agora com aviso. Com mais de uma no lugar, só troca a de mesmo
- * vencimento; na dúvida fica ao lado, também com aviso. Devolve [{ id, aviso }], na ordem das guias.
+ * refeita: a nova substitui a velha, como sempre, mas agora com aviso. Primeiro cada nova toma o lugar da única de mesmo
+ * vencimento; com outro vencimento, só quando havia uma no lugar e sobrou uma nova. Na dúvida fica ao lado, também com aviso.
+ * Devolve [{ id, aviso }], na ordem das guias.
  */
 function idsDasGuiasDoMes(guias, existentes) {
   const r = guias.map(() => null);
   const usados = new Set();
   const pendentes = [];
+  const repetidas = [];   // [a guia, a igual a ela no próprio lote]
   guias.forEach((g, k) => {
     const igual = existentes.find(e => mesmaGuia(e, g));
-    if (igual) { r[k] = { id: igual.id, aviso: '' }; usados.add(igual.id); } else pendentes.push(k);
+    if (igual) { r[k] = { id: igual.id, aviso: '' }; usados.add(igual.id); return; }
+    const jaVai = pendentes.find(j => mesmaGuia(guias[j], g));
+    if (jaVai !== undefined) repetidas.push([k, jaVai]); else pendentes.push(k);
   });
   const ocupados = new Set(existentes.map(e => e.id));
   const reais = e => 'R$ ' + (Number(e.valor) || 0).toFixed(2).replace('.', ',') + ' (vence ' + e.vencimento + ')';
-  pendentes.forEach((k, i) => {
+  const livres = () => existentes.filter(e => !usados.has(e.id));
+  const substitui = (k, sai) => { r[k] = { id: sai.id, aviso: 'substituiu a guia de ' + reais(sai) + ' do mesmo mês' }; usados.add(sai.id); };
+  for (const k of pendentes) {
+    const doVencimento = livres().filter(e => e.vencimento === guias[k].vencimento);
+    if (doVencimento.length === 1) substitui(k, doVencimento[0]);
+  }
+  const sobraram = pendentes.filter(k => !r[k]);
+  if (existentes.length === 1 && livres().length === 1 && sobraram.length === 1) substitui(sobraram.pop(), existentes[0]);
+  const ficam = livres();
+  for (const k of sobraram) {
     const g = guias[k];
-    // repetida dentro do próprio lote: é a mesma guia
-    const jaVai = pendentes.slice(0, i).find(j => mesmaGuia(guias[j], g));
-    if (jaVai !== undefined) { r[k] = { id: r[jaVai].id, aviso: '' }; return; }
-    const livres = existentes.filter(e => !usados.has(e.id));
-    const doVencimento = livres.filter(e => e.vencimento === g.vencimento);
-    const sai = livres.length && livres.length <= pendentes.length - i ? livres[0] : doVencimento.length === 1 ? doVencimento[0] : null;
-    if (sai) { r[k] = { id: sai.id, aviso: 'substituiu a guia de ' + reais(sai) + ' do mesmo mês' }; usados.add(sai.id); return; }
     let n = 1;
     while (ocupados.has(idDaGuiaDoCliente(g, n))) n++;
     const id = idDaGuiaDoCliente(g, n);
-    ocupados.add(id); usados.add(id);
-    r[k] = { id, aviso: livres.length ? 'ficou ao lado de ' + livres.map(reais).join(' e ') + ' do mesmo mês' : '' };
-  });
+    ocupados.add(id);
+    r[k] = { id, aviso: ficam.length ? 'ficou ao lado de ' + ficam.map(reais).join(' e ') + ' do mesmo mês' : '' };
+  }
+  for (const [k, igual] of repetidas) r[k] = { id: r[igual].id, aviso: '' };
   return r;
 }
 
@@ -431,6 +438,16 @@ function caminhoDoExtratoNoIndice(itens, clienteId, ex, sub = 'BANCÁRIOS', nome
   return { existente: pai, faltam: alvo.slice(i), caminho: alvo.join('/'), nomeFinal };
 }
 
+/**
+ * O mapa do Drive de um ano (30/12/2026): o ano atual e o anterior ficam mapeados, um em driveIndice/raiz (o pastaNome diz o ano;
+ * sem ele, vale) e o outro em driveIndice/raiz-AAAA. O mesmo do documentoDoAno do core. {} = o ano não está mapeado.
+ */
+async function mapaDoAno(db, ano) {
+  const raiz = (await db.collection('driveIndice').doc('raiz').get()).data() || {};
+  if (!raiz.pastaNome || String(raiz.pastaNome) === String(ano)) return raiz;
+  return (await db.collection('driveIndice').doc('raiz-' + ano).get()).data() || {};
+}
+
 /** Grava o extrato direto na pasta do banco (pela API do Drive). null = não dá (não é extrato, empresa fora do mapa, outro ano). */
 const { envioDoMandeiConferido } = require('./mandei-conferir');
 
@@ -439,8 +456,10 @@ async function gravarNaPastaDoBanco(db, drive, envio, c) {
   const ex = extratoDoNome(c.nome) || comp;
   const codigo = String(envio.codigo == null ? '' : envio.codigo).trim();
   if (!ex || !codigo) return null;
-  const raiz = (await db.collection('driveIndice').doc('raiz').get()).data() || {};
-  // a pasta do ano do mapa (2026): o extrato de outro ano fica para o arquivamento
+  // o ano atual e o anterior, os que o mapa acompanha: o extrato de outro ano fica para o arquivamento
+  const esteAno = new Date().getFullYear();
+  if (![esteAno, esteAno - 1].includes(Number(ex.ano))) return null;
+  const raiz = await mapaDoAno(db, ex.ano);
   if (String(raiz.pastaNome || '') !== ex.ano) return null;
   const cli = (raiz.clientes || []).find(x => String(x.codigo == null ? '' : x.codigo).trim() === codigo);
   if (!cli) return null;
@@ -564,13 +583,31 @@ async function guiaDoArquivoParaOCliente(db, nome, buffer, codigo) {
   return g && c.parcelamento ? Object.assign(g, { parcelamento: true }) : g;   // o impostos-antigos.js e o id do DAS olham (não vai ao espelho)
 }
 
+/** A pasta nova da empresa que ainda não tem nenhuma: na do ano atual, com o nome que o arquivador usaria. */
+async function criarPastaDaEmpresa(db, drive, codigo, esteAno) {
+  // o Drive na hora: o mapa pode estar atrasado
+  let nome = await driveArquivos.nomeDaPastaNoAno(drive, esteAno, codigo) || await driveArquivos.nomeDaPastaNoAno(drive, esteAno - 1, codigo);
+  if (!nome) {
+    const AR = require('./arquivador-regras');
+    const { cadastro } = await require('./lote-dp').contextoDoArquivador(db);
+    const cli = cadastro.porCod.get(Number(codigo));
+    if (!cli || !cli.razao) throw new Error('a empresa ' + codigo + ' não tem pasta no Drive nem cadastro');
+    const parecida = AR.pastaParecida(cli, cadastro);
+    if (parecida) throw new Error('a empresa ' + codigo + ' não tem pasta no Drive com o código dela, só "' + parecida + '"');
+    nome = codigo + ' - ' + AR.nomeSeguro(cli.razao);
+  }
+  const p = await driveArquivos.garantirPastaDoCliente(drive, String(esteAno), nome);
+  return { id: p.id, nome: p.nome.slice(codigo.length + 3), nomePasta: p.nome };
+}
+
 /** Grava o arquivo da equipe na pasta DO ESCRITÓRIO da empresa (pela API do Drive). Erro em português quando não dá. */
-async function gravarParaOCliente(db, drive, envio, c, area, guia = false) {
+async function gravarParaOCliente(db, drive, envio, c, area, guia = false, esteAno = new Date().getFullYear()) {
   const codigo = String(envio.codigo == null ? '' : envio.codigo).trim();
   if (!codigo) throw new Error('o envio ao cliente veio sem a empresa');
-  const raiz = (await db.collection('driveIndice').doc('raiz').get()).data() || {};
-  const cli = (raiz.clientes || []).find(x => String(x.codigo == null ? '' : x.codigo).trim() === codigo);
-  if (!cli) throw new Error('a empresa ' + codigo + ' não tem pasta no Drive de ' + (raiz.pastaNome || 'este ano'));
+  // a pasta deste ano; sem ela, a do ano anterior (o robô do PC publica das duas); sem nenhuma, nasce a deste ano
+  let cli = null;
+  for (const ano of [esteAno, esteAno - 1]) cli = cli || ((await mapaDoAno(db, ano)).clientes || []).find(x => String(x.codigo == null ? '' : x.codigo).trim() === codigo);
+  if (!cli) cli = await criarPastaDaEmpresa(db, drive, codigo, esteAno);
   const ref = db.collection('driveIndice').doc(cli.id);
   const partes = Number(((await ref.get()).data() || {}).partes || 0);
   const itens = [];
@@ -742,7 +779,7 @@ function iniciarEnviosDoNads(db, log) {
         try { r = await gravarParaOCliente(db, driveArquivos.getDrive(), envio, c, areaDoCliente, !!guia); }
         catch (err) {
           // a empresa sem pasta no mapa é definitivo; o Drive fora do ar espera (o catch de fora)
-          if (/não tem pasta|sem a empresa/.test(err.message)) { await apagarPartes(doc.ref); await doc.ref.update({ status: 'erro', erro: err.message, prontoEm: agora() }); return; }
+          if (/não tem pasta|mais de uma pasta|sem a empresa/.test(err.message)) { await apagarPartes(doc.ref); await doc.ref.update({ status: 'erro', erro: err.message, prontoEm: agora() }); return; }
           throw err;
         }
         // na Área do Cliente já (antes do "pronto": a resposta da solicitação só sai depois, e o cliente já acha o arquivo);
@@ -938,4 +975,4 @@ function iniciarDestinoDosEnvios(db, log) {
 }
 
 module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, idsDasGuiasDoMes, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
-  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente, gravarParaOCliente };
+  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente, gravarParaOCliente, mapaDoAno };

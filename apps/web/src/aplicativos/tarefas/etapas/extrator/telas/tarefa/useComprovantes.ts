@@ -38,8 +38,8 @@ export function useComprovantes(meses: readonly string[], bancos: readonly Banco
   async function ler(atualizar = false) {
     setLendo(true); setErro('');
     try {
-      let p = await drive.pastaDoCliente(s.codigo);
-      if (atualizar && p?.raiz && drive.atualizarMapaDoCliente) { await drive.atualizarMapaDoCliente(p.raiz); p = await drive.pastaDoCliente(s.codigo); }
+      let p = await drive.pastaDoCliente(s.codigo, meses);
+      if (atualizar && p?.raiz && drive.atualizarMapaDoCliente) { await drive.atualizarMapaDoCliente(p.raiz); p = await drive.pastaDoCliente(s.codigo, meses); }
       if (!vivo.current) return;
       setPasta(p ? { raiz: p.raiz, itens: p.itens } : null);
       if (!p) setErro('A pasta desta empresa não está no mapa do Drive.');

@@ -117,6 +117,20 @@ const pdf = Buffer.from('%PDF-1.4 guia');
   igual('a que já estava e uma nova no mesmo lote: a que estava fica', [(await mandar(db6, dae(50, '20-01-2027'), dae(110.5, '15-01-2027'))).avisos, guiasDe(db6).map(x => x[2])], [undefined, [50, 110.5]]);
   igual('com duas no lugar, só sai a de mesmo vencimento', [(await mandar(db6, dae(55, '20-01-2027'))).avisos.length, guiasDe(db6).map(x => x[2])], [1, [55, 110.5]]);
   igual('com duas no lugar e outro vencimento, nenhuma some', [(await mandar(db6, dae(70, '30-01-2027'))).avisos.length, guiasDe(db6).map(x => x[2]).sort((a, b) => a - b)], [1, [55, 70, 110.5]]);
+  // duas no lugar e duas novas (30/12/2026): a refeita toma o lugar da de mesmo vencimento e a que não foi refeita fica
+  for (const ordem of [[0, 1], [1, 0]]) {
+    const db8 = bancoDeMentira({ 58: ['tokenG'] });
+    await mandar(db8, dae(300, '08-01-2027'), dae(400, '22-01-2027'));
+    const novas = [dae(60, '29-01-2027'), dae(310, '08-01-2027')];
+    await mandar(db8, ...ordem.map(i => novas[i]));
+    igual('duas no lugar e duas novas: a de 400 continua', guiasDe(db8).map(x => x[2]).sort((a, b) => a - b), [60, 310, 400]);
+  }
+  const ex = (id, valor, vencimento) => ({ id, valor, vencimento });
+  const nova = (valor, vencimento) => ({ tipo: 'DAE', competencia: '2026-12', codigo: '58', valor, vencimento });
+  const ids = (novas, existentes) => N.idsDasGuiasDoMes(novas, existentes).map(x => x.id);
+  igual('duas no lugar com o mesmo vencimento: na dúvida, ao lado', ids([nova(3, '10/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027'), ex('dae-2-2026-12-58', 2, '10/01/2027')]), ['dae-3-2026-12-58']);
+  igual('uma no lugar e duas novas de outro vencimento: as duas ao lado', ids([nova(3, '15/01/2027'), nova(4, '20/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027')]), ['dae-2-2026-12-58', 'dae-3-2026-12-58']);
+  igual('a repetida no próprio lote não dobra', ids([nova(3, '15/01/2027'), nova(3, '15/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027')]), ['dae-2026-12-58', 'dae-2026-12-58']);
   // a parcela que já estava com o id do DAS do mês não aparece duas vezes
   const db7 = bancoDeMentira({ 58: ['tokenF'] });
   const parcela = { tipo: 'DAS', vencimento: '29/01/2027', valor: 300, competencia: '2026-12', codigo: '58' };

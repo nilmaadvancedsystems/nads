@@ -83,6 +83,53 @@ describe('o contábil', () => {
       const m = apurarDefis(2026, [mes(1, l(servico, null, 1000), l(null, fornecedor, 950), l(null, iss, 50)), mes(2, l(iss, banco, 50), l(fornecedor, banco, 950))]);
       expect([m.meses[0].servicosTomados, m.meses[1].outros, m.fornecedores[1]]).toEqual([1000, 0, 950]);
     });
+    it('a despesa sem coluna estornada ou passada ao fornecedor não faz a internet contar de novo', () => {
+      const energia = lado(29, '3.2.009', 'Energia');
+      const outros = (...m: ReturnType<typeof mes>[]) => ver(...m).slice(0, 3).map(x => x[1]);
+      const lanca = [l(internet, aPagar, 1000), l(brindes, aPagar, 400)], paga = l(aPagar, banco, 1000);
+      expect(outros(mes(1, ...lanca, l(aPagar, brindes, 400)), mes(2, paga))).toEqual([0, 0, 0]);
+      expect(outros(mes(1, ...lanca), mes(2, l(aPagar, brindes, 400)), mes(3, paga))).toEqual([0, 0, 0]);
+      expect(outros(mes(1, ...lanca, l(aPagar, null, 400), l(null, brindes, 400)), mes(2, paga))).toEqual([0, 0, 0]);
+      const passada = apurarDefis(2026, [mes(1, ...lanca, l(aPagar, fornecedor, 400)), mes(2, paga, l(fornecedor, banco, 400))]);
+      expect([passada.meses[1].outros, passada.fornecedores[1]]).toEqual([0, 400]);
+      // a internet é que foi passada ao fornecedor: o pagamento é dos brindes
+      expect(outros(mes(1, ...lanca, l(aPagar, fornecedor, 1000)), mes(2, l(aPagar, banco, 400)))).toEqual([0, 400, 0]);
+      // os brindes já pagos não seguram a baixa da despesa que contou no lançamento
+      expect(outros(mes(1, l(brindes, aPagar, 400)), mes(2, l(aPagar, banco, 400)), mes(3, l(internet, aPagar, 700), l(energia, aPagar, 300), l(aPagar, fornecedor, 900), l(brindes, aPagar, 50), l(aPagar, banco, 150)))).toEqual([0, 400, 50]);
+    });
+    it('a baixa sem sinal de qual dívida é não consome a despesa que só conta quando é paga', () => {
+      const energia = lado(29, '3.2.009', 'Energia'), desconto = lado(28, '3.4.001', 'Descontos obtidos');
+      const outros = (...m: ReturnType<typeof mes>[]) => ver(...m).slice(0, 3).map(x => x[1]);
+      const lanca = [l(internet, aPagar, 1000), l(brindes, aPagar, 400)], paga = mes(3, l(aPagar, banco, 400));
+      // duas despesas passadas juntas ao fornecedor, com outra em aberto
+      expect(outros(mes(1, l(internet, aPagar, 300), l(energia, aPagar, 200), l(brindes, aPagar, 400)), mes(2, l(aPagar, fornecedor, 500)), paga)).toEqual([0, 0, 400]);
+      // a internet passada em partes, em qualquer ordem
+      for (const partes of [[600, 400], [400, 600], [300, 400, 300]]) expect(outros(mes(1, ...lanca), mes(2, ...partes.map(v => l(aPagar, fornecedor, v))), paga)).toEqual([0, 0, 400]);
+      expect(outros(mes(1, ...lanca), mes(2, l(aPagar, banco, 900), l(aPagar, desconto, 100)), paga)).toEqual([0, 0, 400]);
+      // a nota com as duas juntas e o estorno só da internet, inteiro ou em parte
+      const junta = mes(1, l(internet, null, 1000), l(brindes, null, 400), l(null, aPagar, 1400));
+      expect(outros(junta, mes(2, l(aPagar, null, 1000), l(null, internet, 1000)), paga)).toEqual([0, 0, 400]);
+      expect(outros(junta, mes(2, l(aPagar, null, 400), l(null, internet, 400)), mes(3, l(aPagar, banco, 1000)))).toEqual([0, 0, 400]);
+      // a baixa que está no arquivo antes da internet do mesmo mês
+      expect(outros(mes(1, l(brindes, aPagar, 400)), mes(2, l(aPagar, fornecedor, 1000), l(internet, aPagar, 1000)), paga)).toEqual([0, 0, 400]);
+      // e o estorno só dos brindes
+      expect(outros(junta, mes(2, l(aPagar, null, 400), l(null, brindes, 400)), mes(3, l(aPagar, banco, 1000)))).toEqual([0, 0, 0]);
+      // os brindes do mês anterior, já pagos, não servem de par para a baixa
+      expect(outros(mes(1, l(brindes, aPagar, 400)), mes(2, l(aPagar, banco, 400)), mes(3, ...lanca.slice(0, 1), l(brindes, aPagar, 50), l(aPagar, fornecedor, 400), l(aPagar, banco, 650)))).toEqual([0, 400, 50]);
+    });
+    it('a retenção na mesma partida da nota não é descontada duas vezes', () => {
+      const servico = lado(27, '3.2.008', 'Serviços de Terceiros'), iss = lado(19, '2.1.4.002', 'ISS retido a recolher');
+      const ver2 = (...nota: LancamentoDaDefis[]) => { const m = apurarDefis(2026, [mes(1, ...nota), mes(2, l(aPagar, banco, 950), l(iss, banco, 50))]).meses; return [m[0].servicosTomados, m[0].outros, m[1].outros]; };
+      expect(ver2(l(servico, null, 1000), l(aPagar, null, 50), l(null, aPagar, 1000), l(null, iss, 50))).toEqual([1000, 0, 0]);
+      expect(ver2(l(servico, null, 1000), l(null, aPagar, 950), l(null, iss, 50))).toEqual([1000, 0, 0]);
+      // a dívida antiga de outra conta baixada na mesma partida continua baixada
+      const outra = lado(33, '2.1.3.003', 'Outras Contas a Pagar');
+      const m = apurarDefis(2026, [mes(1, l(internet, outra, 300)), mes(2, l(servico, null, 1000), l(outra, null, 300), l(null, fornecedor, 1300)), mes(3, l(brindes, outra, 80), l(outra, banco, 80))]).meses;
+      expect(m[2].outros).toBe(80);
+      // e a da própria conta, na partida que também traz uma nota nova
+      const n = apurarDefis(2026, [mes(1, l(internet, aPagar, 1000)), mes(2, l(brindes, null, 400), l(aPagar, null, 1000), l(null, aPagar, 400), l(null, fornecedor, 1000)), mes(3, l(aPagar, banco, 400))]).meses;
+      expect(n[2].outros).toBe(400);
+    });
     it('o combustível lançado contra ela conta só na duplicata, e a despesa estornada não abate', async () => {
       const a = apurarDefis(2026, [mes(1, l(combustivel, aPagar, 900)), mes(2, l(aPagar, banco, 900))]);
       expect([a.contabil.duplicatas[0].dupUsoPrazo, a.meses[1].outros]).toEqual([900, 0]);
@@ -168,6 +215,14 @@ describe('o Fiscal e o contábil juntos', () => {
   it('três sócios de 33,33% fecham 100%', async () => {
     const v = await montar(contabil, { socios: [['A', 33.33], ['B', 33.33], ['C', 33.33]] });
     expect(['D36', 'H36', 'L36'].reduce((x, c) => x + Number(v('Distribuição de Lucro', c)), 0)).toBeCloseTo(1, 10);
+  });
+  it('a parte digitada arredondada fecha 100%; faltando sócio ou longe de 100%, fica como está', async () => {
+    const S = 'Distribuição de Lucro', cel = (...p: number[]) => Object.fromEntries(p.map((v, k) => [S + '!' + ['D36', 'H36', 'L36'][k], v]));
+    const soma = async (dados: Parameters<typeof montar>[1]) => { const v = await montar(contabil, dados); return ['D36', 'H36', 'L36'].reduce((x, c) => x + Number(v(S, c)), 0); };
+    expect(await soma({ celulas: cel(0.3333, 0.3333, 0.3333) })).toBeCloseTo(1, 10);
+    expect(await soma({ socios: [['A', 33.33], ['B', 33.33], ['C', 33.34]], celulas: cel(0.333) })).toBeCloseTo(1, 10);
+    expect(await soma({ celulas: cel(0.6, 0.3) })).toBeCloseTo(0.9, 10);
+    expect(await soma({ celulas: { ...cel(0.6, 0.3997), [S + '!J36']: 'C' } })).toBeCloseTo(0.9997, 10);
   });
   it('uma nota 1933 não esconde os serviços tomados', async () => {
     const a = comOsTomados(contabil, [['2026-03', 5100, 0]]);

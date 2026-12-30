@@ -175,6 +175,9 @@ export function criarDriveFirestore(): cr.RepoDrive {
     for (const f of ouvintes) f();
   });
 
+  /** a raiz devolvida pelo pastaDoCliente → as pastas de cada ano que estão nela (o "reler a pasta" pede todas) */
+  const pastasJuntas = new Map<string, string[]>();
+
   /** grava o pedido em buscasEmail e espera o robô responder (pronto ou erro), até 2 minutos */
   async function pedidoDeEmail(dados: Record<string, string>, passo?: (t: string) => void): Promise<Record<string, unknown> & { id: string }> {
     const u = auth.currentUser;
@@ -224,15 +227,27 @@ export function criarDriveFirestore(): cr.RepoDrive {
     },
     async sair() { await signOut(auth); },
 
-    async pastaDoCliente(codigo) {
+    async pastaDoCliente(codigo, meses) {
       try {
-        const raiz = await getDoc(doc(db, 'driveIndice', 'raiz'));
-        const clientes = (raiz.exists() ? (raiz.data().clientes as cr.PastaDoCliente[]) : null) || [];
-        const pasta = cr.pastaDoCliente(clientes, codigo);
-        if (!pasta) return null;
-        const partes = await getDocs(collection(db, 'driveIndice', pasta.id, 'partes'));
-        const itens = partes.docs.sort((a, b) => Number(a.id) - Number(b.id)).flatMap(p => (p.data().itens as cr.ItemDrive[]) || []);
-        return { raiz: pasta.id, nome: pasta.nomePasta, itens };
+        const raiz = (await getDoc(doc(db, 'driveIndice', 'raiz'))).data() || {};
+        const daRaiz = String(raiz.pastaNome || '');
+        // cada ano no seu documento (30/12/2026): a raiz, quando é dela o ano (ou não diz), senão raiz-AAAA
+        const dosAnos = await Promise.all(cr.anosParaProcurar(meses).map(async ano => {
+          const id = entregas.documentoDoAno(ano, daRaiz || ano);
+          return id === 'raiz' ? raiz : (await getDoc(doc(db, 'driveIndice', id))).data() || {};
+        }));
+        const doCodigo = (d: Record<string, unknown>) => cr.pastaDoCliente((d.clientes as cr.PastaDoCliente[]) || [], codigo);
+        let achadas = dosAnos.map(doCodigo).filter((p): p is cr.PastaDoCliente => !!p);
+        // sem pasta nesses anos (ou o mapa do ano ainda não existe): a da raiz, como sempre
+        if (!achadas.length) achadas = [doCodigo(raiz)].filter((p): p is cr.PastaDoCliente => !!p);
+        achadas = achadas.filter((p, i) => achadas.findIndex(x => x.id === p.id) === i);
+        const pastas = await Promise.all(achadas.map(async pasta => {
+          const partes = await getDocs(collection(db, 'driveIndice', pasta.id, 'partes'));
+          const itens = [...partes.docs].sort((a, b) => Number(a.id) - Number(b.id)).flatMap(p => (p.data().itens as cr.ItemDrive[]) || []);
+          return { raiz: pasta.id, nome: pasta.nomePasta, itens };
+        }));
+        if (pastas.length) pastasJuntas.set(pastas[0].raiz, pastas.map(p => p.raiz));
+        return cr.juntarPastas(pastas);
       } catch (e) {
         if (semPermissao(e)) throw new Error('Seu usuário do Entregas não pode ver o Arquivo (precisa ser do contábil ou admin).', { cause: e });
         throw e;
@@ -312,15 +327,17 @@ export function criarDriveFirestore(): cr.RepoDrive {
     async atualizarMapaDoCliente(pastaId) {
       const u = auth.currentUser;
       if (!u) return;
-      const ref = await addDoc(collection(db, 'pedidosMapaDrive'), { status: 'pendente', pastaId: pastaId.slice(0, 100), criadoEm: new Date().toISOString(), criadoPor: acesso.quem || 'nads', criadoPorUid: u.uid });
-      // o robô relê a pasta e responde no pedido; no máximo 90 s (depois disso, segue com o mapa que tinha)
-      await new Promise<void>(ok => {
-        const limite = setTimeout(() => { parar(); ok(); }, 90000);
-        const parar = onSnapshot(ref, s => {
-          const st = (s.data() || {}).status;
-          if (st === 'pronto' || st === 'erro') { clearTimeout(limite); parar(); ok(); }
-        }, () => { clearTimeout(limite); ok(); });
-      });
+      await Promise.all((pastasJuntas.get(pastaId) || [pastaId]).map(async id => {
+        const ref = await addDoc(collection(db, 'pedidosMapaDrive'), { status: 'pendente', pastaId: id.slice(0, 100), criadoEm: new Date().toISOString(), criadoPor: acesso.quem || 'nads', criadoPorUid: u.uid });
+        // o robô relê a pasta e responde no pedido; no máximo 90 s (depois disso, segue com o mapa que tinha)
+        await new Promise<void>(ok => {
+          const limite = setTimeout(() => { parar(); ok(); }, 90000);
+          const parar = onSnapshot(ref, s => {
+            const st = (s.data() || {}).status;
+            if (st === 'pronto' || st === 'erro') { clearTimeout(limite); parar(); ok(); }
+          }, () => { clearTimeout(limite); ok(); });
+        });
+      }));
     },
     async buscarNoEmail(filtro, passo) {
       const r = await pedidoDeEmail({ tipo: 'buscar', remetente: filtro.remetente.trim().slice(0, 120), de: filtro.de, ate: filtro.ate }, passo);

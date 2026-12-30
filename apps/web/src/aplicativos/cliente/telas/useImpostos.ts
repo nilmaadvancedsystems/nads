@@ -15,8 +15,15 @@ const porcento = (n: number | null) => (n == null ? null : (n * 100).toFixed(1).
 export function useImpostos({ area, hoje }: DaCasca) {
   const { toast } = useRetorno();
   const anos = [hoje.getFullYear(), hoje.getFullYear() - 1];
-  const [ano, setAno] = useState(anos[0]);
-  const q = ac.quadroDosImpostos({ ano, hoje, faturamento: area.faturamento?.empresas ?? [], folha: area.pessoal?.historico ?? [], guias: area.emitidas });
+  // só o ano que a pessoa escolheu; sem escolha, o de hoje ou, enquanto ele não tem guia (janeiro), o anterior
+  const [escolhido, setAno] = useState<number | null>(null);
+  const quadroDe = (ano: number) => ac.quadroDosImpostos({ ano, hoje, faturamento: area.faturamento?.empresas ?? [], folha: area.pessoal?.historico ?? [], guias: area.emitidas });
+  let q = quadroDe(escolhido ?? anos[0]);
+  if (escolhido == null && !q.totais.total) {
+    const anterior = quadroDe(anos[1]);
+    if (anterior.totais.total) q = anterior;
+  }
+  const ano = q.ano;
   const nome = area.resumo?.empresas.map(e => e.nome).join(' · ') || 'Empresa';
   // a parte do faturado só nos meses com guia e nota (a mesma conta do Início): com a guia de um mês e a nota de onze, sairia baixa demais
   const comOsDois = q.meses.filter(m => m.total > 0 && m.faturamento), fechaAConta = comOsDois.length === q.meses.filter(m => m.faturamento).length;

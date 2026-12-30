@@ -582,9 +582,9 @@ async function dispararLote(db, ref, lote, deps) {
       if (itens[k].driveId) { salvos.push({ nome: v.nome, pasta: (itens[k].origem && itens[k].origem.pasta) || '', jaEstava: true, id: itens[k].driveId }); continue; }
       if (!v.destino.length) { salvos.push({ nome: v.nome, erro: 'sem a pasta no Drive (o tipo da guia não tem pasta na árvore do Fiscal ou o cadastro não deu o destino)' }); continue; }
       try {
-        const pastaId = await DA.garantirCaminho(drive, v.destino.map(p => String(p).normalize('NFC')));
-        const salvo = await DA.salvarArquivoComId(drive, pastaId, v.nome, buffers[k]);
-        salvos.push({ nome: salvo.nome || v.nome, pasta: v.destino.join('/'), jaEstava: salvo.jaEstava, id: salvo.id || '' });
+        const p = await DA.garantirCaminhoDoCliente(drive, v.destino.map(x => String(x).normalize('NFC')));
+        const salvo = await DA.salvarArquivoComId(drive, p.id, v.nome, buffers[k]);
+        salvos.push({ nome: salvo.nome || v.nome, pasta: p.caminho.join('/'), jaEstava: salvo.jaEstava, id: salvo.id || '' });
       } catch (err) { salvos.push({ nome: v.nome, erro: String(err.message || err).slice(0, 200) }); }
     }
     return salvos;
