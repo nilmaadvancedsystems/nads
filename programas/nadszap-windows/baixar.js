@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const GUARDA = 40, JUNTOS_MS = 400, SOME_MS = 6000;
+const GUARDA = 40, /** em volta da caixa, para a sombra (o padding do body no baixados.css) */ FOLGA = { cima: 4, lado: 16, baixo: 24 }, JUNTOS_MS = 400, SOME_MS = 6000;
 
 /** O nome que o Windows aceita, sem caminho escondido dentro. */
 function nomeSeguro(nome) {
@@ -88,13 +88,16 @@ function ligarDownloads(o) {
   // o que ficou pela metade quando o aplicativo fechou não serve
   try { fs.rmSync(PARCIAL, { recursive: true, force: true }); fs.mkdirSync(PARCIAL, { recursive: true }); } catch { /* o download diz o erro */ }
   const itens = new Map(), vivos = new Set(), icones = new Map();
+  // o ícone do Windows vai junto no arrastar; ele não espera, então fica pronto antes
+  const guardarIcone = async x => { const ext = path.extname(x.caminho).toLowerCase(); if (!icones.has(ext)) try { icones.set(ext, await app.getFileIcon(x.caminho, { size: 'normal' })); } catch { /* vai o do nads */ } };
+  for (const x of lista.itens) void guardarIcone(x);
   let painel = null, aberto = false, aMao = false, emCima = false, sumir = 0, altura = 200, fechouEm = 0, comDialogo = false;
 
   // ---------- a lista na tela ----------
   function arrumar() {
     if (!painel || o.janela().isMinimized()) return;
-    const { width, height } = o.janela().getContentBounds(), largura = Math.min(400, width - 16), y = o.alto() + 4;
-    painel.setBounds({ x: width - largura - 8, y, width: largura, height: Math.max(80, Math.min(altura, height - y - 8)) });
+    const { width, height } = o.janela().getContentBounds(), largura = Math.min(420 + 2 * FOLGA.lado, width), y = o.alto() + 2;
+    painel.setBounds({ x: width - largura + 6, y, width: largura, height: Math.max(80, Math.min(altura + FOLGA.cima + FOLGA.baixo, height - y)) });
   }
   function criar() {
     painel = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'baixados-ponte.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
@@ -111,10 +114,12 @@ function ligarDownloads(o) {
   function abrir(mao) {
     if (!painel) criar();
     clearTimeout(sumir);
+    const antes = aberto;
     aberto = true; aMao = aMao || mao;
     // por cima do nads
     o.janela().contentView.addChildView(painel);
     arrumar(); painel.setVisible(true); desenhar();
+    if (!antes) painel.webContents.send('abriu');
     if (mao) painel.webContents.focus();
   }
   function fechar() {
@@ -187,6 +192,7 @@ function ligarDownloads(o) {
           let para = r.arquivo;
           if (para) para = trocar(parcial, para); else { para = lugarLivre(r.pasta, x.nome); mover(parcial, para); }
           Object.assign(x, { estado: 'pronto', caminho: para, nome: path.basename(para), total: x.recebido, recebido: x.recebido, em: Date.now() });
+          void guardarIcone(x);
         } catch { Object.assign(x, { estado: 'falhou', erro: 'Não consegui salvar nessa pasta.' }); fs.rmSync(parcial, { force: true }); }
       } else { Object.assign(x, estado === 'cancelled' && !caiu ? { estado: 'cancelado' } : { estado: 'falhou', erro: 'A internet caiu no meio.' }); fs.rmSync(parcial, { force: true }); }
       lista.guardar(); desenhar(); someSozinha();
@@ -250,14 +256,6 @@ function ligarDownloads(o) {
     if (!quais.length) return;
     const icone = icones.get(path.extname(quais[0].caminho).toLowerCase()) || nativeImage.createFromPath(o.icone).resize({ width: 32, height: 32 });
     try { e.sender.startDrag({ file: quais[0].caminho, files: quais.map(x => x.caminho), icon: icone }); } catch { /* sumiu no meio */ }
-  });
-  /** o ícone do Windows para o tipo do arquivo */
-  ipcMain.handle('baixados-icone', async (e, id) => {
-    const x = daLista(e) && lista.achar(String(id));
-    if (!x) return '';
-    const ext = path.extname(x.nome).toLowerCase();
-    if (!icones.has(ext) && x.estado === 'pronto') { try { icones.set(ext, await app.getFileIcon(x.caminho, { size: 'normal' })); } catch { return ''; } }
-    return icones.get(ext)?.toDataURL() || '';
   });
   return { baixar, abrir: () => abrir(true), alternar, fechar, arrumar, desenhar, resumo, ativos: () => lista.baixando().length, salvarComo: url => { comoVezes++; o.nads().webContents.downloadURL(url); } };
 }
