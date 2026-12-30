@@ -13,7 +13,9 @@ const gravar = (fim, dados) => { const f = arq + fim; fs.writeFileSync(f + '.tmp
 
 const pedido = pedidoDeAgora();
 if (pedido.id !== id) process.exit(0);
-const ponto = () => { try { gravar('.vivo', { id, pid: process.pid, em: Date.now() }); } catch (e) { /* o disco ocupado: no próximo */ } };
+// por cima, sem trocar o arquivo: o Windows recusa a troca enquanto o robô está com ele aberto para ler, e com o robô cheio de trabalho isso é
+// quase sempre (30/12/2026, 17h: o ponto não passava). Lido pela metade não vale, e o robô lê de novo
+const ponto = () => { try { fs.writeFileSync(arq + '.vivo', JSON.stringify({ id, pid: process.pid, em: Date.now() })); } catch (e) { /* o disco ocupado: no próximo */ } };
 ponto();
 let erro = '', motivo = '', largado = false, sumiu = 0, acabou = false;
 const p = spawn(pedido.programa, pedido.args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
