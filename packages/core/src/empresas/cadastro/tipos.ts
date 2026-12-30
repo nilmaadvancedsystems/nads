@@ -259,8 +259,8 @@ export interface CadastroDaEmpresa {
   /** o que a equipe conferiu na mão em Área do Cliente › Documentos (o documento pode ter chegado por fora): '2026-11:entradas' */
   relacaoConferidos?: string[];
   /**
-   * O checklist do mês ligado na Área do Cliente desta empresa (29/12/2026, a integração com o nads): só com ele o robô leva a
-   * relação ao espelho e o "Enviar documento" do cliente vira o checklist; sem ele, o cliente segue na janela de sempre.
+   * O checklist do mês na Área do Cliente desta empresa (29/12/2026): o "Enviar documento" do cliente é o passo a passo. Desde
+   * 30/12/2026 vale para todas; false = o escritório desligou, e o cliente segue na janela de sempre (relacaoLigada).
    */
   relacaoNaArea?: boolean;
   /**

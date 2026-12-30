@@ -263,7 +263,7 @@ export function useDadosDaEmpresa(rota: string) {
       ? areaCliente.opcoesDaRelacao({ segmentos: fiscal.valores.segmentos || [], prestaServico: c.cadastro.prestaServico === true, bancos: c.bancos || [], extras: c.cadastro.relacaoExtras }, c.cadastro.relacaoDesmarcados || [], competenciaDeHoje())
       : null,
     /** o checklist do mês ligado na Área do Cliente desta empresa: só então o robô leva a relação ao cliente */
-    relacaoNaArea: c.cadastro.relacaoNaArea === true,
+    relacaoNaArea: empresas.cadastro.relacaoLigada(c.cadastro),
     ligarRelacaoNaArea(ligada: boolean) {
       if (c.carregando) return;
       const novo = empresas.cadastro.ligarRelacaoNaArea(c.cadastro, ligada, c.bancos || [], c.por, new Date());

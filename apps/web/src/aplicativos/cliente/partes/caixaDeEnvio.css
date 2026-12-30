@@ -8,7 +8,7 @@
 .cli-app .cli-envio-caixa-botao{flex:none;border-radius:999px;pointer-events:none;}
 @media (max-width:560px){
   .cli-app .cli-envio-caixa{gap:12px;padding:14px;}
-  .cli-app .cli-envio-caixa-botao{display:none;}
+  .cli-app .cli-envio-caixa:not(.com-andamento) .cli-envio-caixa-botao{display:none;}
 }
 .cli-app .cli-envio-caixa.com-andamento{flex-direction:column;align-items:stretch;gap:14px;}
 .cli-app .cli-envio-topo{display:flex;align-items:center;gap:16px;}

@@ -22,7 +22,7 @@
 //      o acumulado do ano comparar com o ano passado) e o regime (o limite do Simples/MEI); e o painel do mês, pelo
 //      resumo das notas (siegNotas) das empresas com link: a venda por dia, os maiores clientes e as operações.
 //   8. a relação de documentos do mês (29/12/2026): resumo/relacao, do cadastro do nads (o segmento, os bancos, o que a
-//      empresa não manda e o visto da equipe), só para a empresa com o checklist ligado no cadastro (relacaoNaArea).
+//      empresa não manda e o visto da equipe); não sai para a empresa com o checklist desligado no cadastro (relacaoNaArea: false).
 //
 // As guias de DAS/DAE do espelho são do envios-do-nads.js (ids das-/dae-…): este robô nunca as apaga nem regrava; só
 // mexe nas guias com tipo 'FGTS'.
@@ -220,12 +220,18 @@ function iniciarAreaDoCliente(db, log) {
     return clientes.mapa;
   }
 
+  /** O cadastro do código; a filial com o nome da matriz usa o mesmo, achado pelo nome. */
+  function cadastroDoCodigo(cod) {
+    const li = core.lista.get(cod) || null;
+    return cadastroPorCodigo.get(cod) || (li ? cadastroPorSlug.get(R.slug(li.nome)) : null) || null;
+  }
+
   /** A empresa do código: nome e CNPJ (Entregas → cadastro do nads → lista), o regime que vale e o cliente do DP. */
   function empresaDoCodigo(codigo, mapaClientes, link) {
     const cod = Number(codigo);
     const cl = mapaClientes.get(String(cod)) || null;
     const li = core.lista.get(cod) || null;
-    const cad = cadastroPorCodigo.get(cod) || (li ? cadastroPorSlug.get(R.slug(li.nome)) : null) || null;
+    const cad = cadastroDoCodigo(cod);
     return {
       codigo: cod,
       nome: (cl && cl.nome) || (cad && cad.nome) || (li && li.nome) || (link && link.codigos.length === 1 && link.nome) || 'Empresa ' + cod,
@@ -898,12 +904,12 @@ function iniciarAreaDoCliente(db, log) {
     } catch (e) { log('Ficha: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
     try { await impostosAntigos(token); } catch (e) { log('Impostos antigos: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
     // a relação de documentos do mês (29/12/2026, a integração com o nads): a da primeira empresa do link (a que recebe os
-    // envios), tirada do cadastro do nads. Só sai para a empresa que o escritório ligou no cadastro (relacaoNaArea) e que tem
-    // os bancos gravados; sem isso o resumo sai e o cliente segue na janela de sempre. O visto da equipe (relacaoConferidos)
+    // envios), tirada do cadastro do nads. Desde 30/12/2026 vai para todas; a que o escritório desligou no cadastro
+    // (relacaoNaArea: false) segue na janela de sempre. Sem os bancos no cadastro, valem os do Entregas. O visto da equipe (relacaoConferidos)
     // volta para o cliente por aqui: o ouvinte do cadastro põe o link na fila a cada mudança.
     try {
       const e0 = empresas[0];
-      const relacao = e0 ? doCore().relacaoDoDocumentoDoCadastro(Number(e0.codigo), cadastroPorCodigo.get(Number(e0.codigo)) || null, hoje) : null;
+      const relacao = e0 ? doCore().relacaoDoDocumentoDoCadastro(Number(e0.codigo), cadastroDoCodigo(Number(e0.codigo)), hoje, mapaClientes.get(String(e0.codigo)) || null) : null;
       const ref = espelhoDe(token).collection('resumo').doc('relacao');
       if (relacao) { if (await gravar(token, 'resumo/relacao', Object.assign({}, relacao, { atualizadoEm: agora }), 'relacao')) gravados++; }
       else if (await hashAtual(ref, token + '/resumo/relacao')) { await ref.delete(); hashes.set(token + '/resumo/relacao', ''); }
@@ -1728,7 +1734,7 @@ function iniciarAreaDoCliente(db, log) {
       // a empresa com o checklist do mês ligado (a primeira do link, a que recebe os envios) tem o teto maior do dia
       const primeira = Number((((linkSnap && linkSnap.exists && linkSnap.data().codigos) || [])[0]));
       let comRelacao = false;
-      try { comRelacao = prontos.cadastro && !!doCore().relacaoDoDocumentoDoCadastro(primeira, cadastroPorCodigo.get(primeira) || null, new Date()); } catch (e) { log('Área do Cliente: a relação da empresa não foi lida -', e.message); }
+      try { comRelacao = prontos.cadastro && !!doCore().relacaoDoDocumentoDoCadastro(primeira, cadastroDoCodigo(primeira), new Date()); } catch (e) { log('Área do Cliente: a relação da empresa não foi lida -', e.message); }
       const d = R.decidirEnvio(v, { linkExiste: !!(linkSnap && linkSnap.exists), contagem: limites.envios, dia: hojeIso(), comRelacao });
       // o cadastro ainda não carregou e o envio passaria do teto comum: espera (a caixa é relida), em vez de jogar fora
       if (d.acao === 'descartar' && !v.erro && linkSnap && linkSnap.exists && !prontos.cadastro) return;

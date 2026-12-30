@@ -486,9 +486,9 @@ if (modulo) {
   igual('a relação passa na lista branca', joga(() => R.conferirListaBranca('relacao', Object.assign({}, relacao, { atualizadoEm: 'x' }))), '');
   igual('a lista branca recusa a conta contábil do banco', joga(() => R.conferirListaBranca('relacao', Object.assign({}, relacao, { bancos: [{ id: 'a', nome: 'A', contaContabil: '10201' }] }))), 'espelho: campo contaContabil não pode sair em bancoDaRelacao');
   igual('a lista branca recusa o histórico do cadastro', joga(() => R.conferirListaBranca('relacao', Object.assign({}, relacao, { historico: [] }))), 'espelho: campo historico não pode sair em relacao');
-  igual('empresa sem o checklist ligado: não sai nada', G.relacaoDoDocumentoDoCadastro(9999, Object.assign({}, cadastro, { relacaoNaArea: false }), HOJE_R), null);
-  igual('ligada, mas sem os bancos gravados no cadastro: não sai nada', G.relacaoDoDocumentoDoCadastro(9999, Object.assign({}, cadastro, { bancos: undefined }), HOJE_R), null);
-  igual('empresa sem cadastro: não sai nada', G.relacaoDoDocumentoDoCadastro(9999, null, HOJE_R), null);
+  igual('empresa com o checklist desligado: não sai nada', G.relacaoDoDocumentoDoCadastro(9999, Object.assign({}, cadastro, { relacaoNaArea: false }), HOJE_R), null);
+  igual('sem os bancos gravados no cadastro: vai com os que o nads conhece', G.relacaoDoDocumentoDoCadastro(9999, Object.assign({}, cadastro, { bancos: undefined }), HOJE_R).bancos, []);
+  igual('empresa sem cadastro: vai a lista de sempre', G.relacaoDoDocumentoDoCadastro(9999, null, HOJE_R).desmarcados, []);
   // o teto do dia: a empresa com o checklist manda o mês inteiro em pacotes
   const cheio = { dia: '2026-12-29', porToken: { [TOKEN]: 50 } };
   const pedidoBom = { envio: { token: TOKEN } };

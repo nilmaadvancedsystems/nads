@@ -54,7 +54,7 @@ export function Documentos(props: DaCasca & { onWhatsapp?: (mensagem: string) =>
       </nav>}
 
       <div className="cli-doc-lados cli-menu-fio">
-        <Segmentado valor={vm.lado} onMudar={vm.mudarLado} opcoes={[{ valor: 'enviados', rotulo: 'Enviados' }, { valor: 'recebidos', rotulo: 'Recebidos' }]} />
+        <Segmentado valor={vm.lado} onMudar={vm.mudarLado} opcoes={[{ valor: 'recebidos', rotulo: 'Recebidos' }, { valor: 'enviados', rotulo: 'Enviados' }]} />
       </div>
 
       <ListaDeArquivos vm={vm} onWhatsapp={props.onWhatsapp} vazio={vm.lado === 'enviados'

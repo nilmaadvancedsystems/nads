@@ -45,7 +45,7 @@ export function useGestaoDeDocumentos() {
       const blocos = [...new Map(opcoes.map(o => [o.grupo?.id ?? o.id, { id: o.grupo?.id ?? o.id, nome: o.grupo?.nome ?? o.rotulo, marca: o.grupo?.marca }])).values()]
         .map(b => ({ ...b, opcoes: opcoes.filter(o => (o.grupo?.id ?? o.id) === b.id) }));
       return [{
-        codigo, nome: x.nome, regime: x.regime, nomeNaTela: em.nomeParaMostrar(x), rota: em.rotaDaEmpresa(x), ligado: c?.relacaoNaArea === true, bancos, segmentos, blocos,
+        codigo, nome: x.nome, regime: x.regime, nomeNaTela: em.nomeParaMostrar(x), rota: em.rotaDaEmpresa(x), ligado: cad.relacaoLigada(c), bancos, segmentos, blocos,
         semBanco: !blocos.some(b => b.id.startsWith('banco-')),
         resumo: quantos + (quantos === 1 ? ' documento' : ' documentos'),
       }];

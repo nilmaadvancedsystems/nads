@@ -320,7 +320,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...(Array.isArray(doc.relacaoDesmarcados) && doc.relacaoDesmarcados.length ? { relacaoDesmarcados: doc.relacaoDesmarcados.map(texto).filter(Boolean) } : {}),
     ...(Array.isArray(doc.relacaoExtras) && doc.relacaoExtras.length ? { relacaoExtras: doc.relacaoExtras.map(texto).filter(Boolean) } : {}),
     ...(Array.isArray(doc.relacaoConferidos) && doc.relacaoConferidos.length ? { relacaoConferidos: doc.relacaoConferidos.map(texto).filter(Boolean) } : {}),
-    ...(doc.relacaoNaArea === true ? { relacaoNaArea: true } : {}),
+    ...(typeof doc.relacaoNaArea === 'boolean' ? { relacaoNaArea: doc.relacaoNaArea } : {}),
     ...contasDoCartaoDoDocumento(doc.contasDoCartao),
     ...(typeof doc.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: doc.emiteNotaHonorario } : {}),
     ...(doc.noSci === true ? { noSci: true, ...(planoSciValido(doc.planoSci) ? { planoSci: doc.planoSci } : {}),
@@ -365,7 +365,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.relacaoDesmarcados ? { relacaoDesmarcados: c.relacaoDesmarcados } : {}),
     ...(c.relacaoExtras ? { relacaoExtras: c.relacaoExtras } : {}),
     ...(c.relacaoConferidos ? { relacaoConferidos: c.relacaoConferidos } : {}),
-    ...(c.relacaoNaArea ? { relacaoNaArea: true } : {}),
+    ...(typeof c.relacaoNaArea === 'boolean' ? { relacaoNaArea: c.relacaoNaArea } : {}),
     ...(c.contasDoCartao ? { contasDoCartao: c.contasDoCartao } : {}),
     ...(typeof c.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: c.emiteNotaHonorario } : {}),
     ...(c.noSci ? { noSci: true, ...(c.planoSci ? { planoSci: c.planoSci } : {}), ...(c.sciDesde ? { sciDesde: c.sciDesde } : {}) } : {}),
@@ -1292,16 +1292,17 @@ export function conferirNaRelacao(c: CadastroDaEmpresa, competencia: string, ite
   return registrar({ ...c, relacaoConferidos: depois }, por, agora, 'Relação de documentos', competencia.slice(5, 7) + '/' + competencia.slice(0, 4) + ' ' + item.rotulo + ': ' + (conferido ? 'conferido' : 'visto tirado'));
 }
 
+/** O checklist do mês vale para todas as empresas (30/12/2026); só o false, gravado pelo escritório, desliga. */
+export const relacaoLigada = (c: Pick<CadastroDaEmpresa, 'relacaoNaArea'> | null | undefined): boolean => c?.relacaoNaArea !== false;
+
 /**
- * Liga ou desliga o checklist do mês na Área do Cliente da empresa (29/12/2026). Ao ligar, os bancos que a tela mostra ficam
+ * Liga ou desliga o checklist do mês na Área do Cliente da empresa (29/12/2026). Ao ligar de novo, os bancos que a tela mostra ficam
  * gravados no cadastro (quem ainda não tinha a lista salva usava a do Entregas): é deles que saem os itens "Extrato" e
  * "Comprovantes" de cada banco, e o cliente e a equipe precisam ver a mesma lista. Registra no histórico.
  */
 export function ligarRelacaoNaArea(c: CadastroDaEmpresa, ligada: boolean, bancosDaTela: readonly ContaBancaria[], por: string, agora: Date): CadastroDaEmpresa {
-  if ((c.relacaoNaArea === true) === ligada) return c;
-  const resto = { ...c };
-  delete resto.relacaoNaArea;
-  const novo: CadastroDaEmpresa = ligada ? { ...resto, relacaoNaArea: true, bancos: c.bancos ?? [...bancosDaTela] } : resto;
+  if (relacaoLigada(c) === ligada) return c;
+  const novo: CadastroDaEmpresa = ligada ? { ...c, relacaoNaArea: true, bancos: c.bancos ?? [...bancosDaTela] } : { ...c, relacaoNaArea: false };
   return registrar(novo, por, agora, 'Relação de documentos', 'Checklist na Área do Cliente: ' + (ligada ? 'ligado' : 'desligado'));
 }
 

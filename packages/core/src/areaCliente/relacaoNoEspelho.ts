@@ -2,10 +2,12 @@
 // A relação de cada empresa mora no cadastro do nads (o segmento, os bancos, o que foi desmarcado e o visto da equipe). O robô
 // da Área do Cliente leva ao espelho, em areasCliente/{token}/resumo/relacao, só o que o checklist precisa; a tela do cliente lê
 // de lá. As duas pontas usam estas funções, para o cliente e a equipe nunca verem listas diferentes.
-// Só chega ao cliente a empresa que o escritório ligou no cadastro (relacaoNaArea) e que já tem os bancos gravados: sem isso
-// não sai nada (null) e o "Enviar documento" dele continua a janela de sempre.
-import { SEGMENTOS_FISCAIS, type CadastroDaEmpresa, type SegmentoFiscal } from '../empresas/cadastro/tipos';
-import { cadastroDoDocumento } from '../empresas/cadastro/regras';
+// Desde 30/12/2026 vale para todas ("cade o passo a passo do envio dos documentos area do cliente? publica na final"): só não chega
+// à empresa que o escritório desligou (relacaoNaArea: false), que segue na janela de sempre. Sem os bancos gravados no cadastro,
+// valem os que o nads já conhece (a planilha e o Entregas), os mesmos que as telas da equipe mostram.
+import { SEGMENTOS_FISCAIS, type CadastroDaEmpresa, type ContaBancaria, type SegmentoFiscal } from '../empresas/cadastro/tipos';
+import { bancosDoEntregasDoDocumento, juntarComEntregas } from '../empresas/cadastro/entregas';
+import { cadastroDoDocumento, pontoDePartida, relacaoLigada } from '../empresas/cadastro/regras';
 import { parametrosFiscaisQueValem } from '../empresas/fiscal';
 import { ehExtraDaRelacao, type BancoDaRelacao } from './relacaoDeDocumentos';
 
@@ -29,13 +31,11 @@ const MAX_BANCOS = 60, MAX_ITENS = 200, MAX_VISTOS = 2000;
 
 type DoCadastro = Pick<CadastroDaEmpresa, 'codigo' | 'bancos' | 'fiscal' | 'prestaServico' | 'relacaoNaArea' | 'relacaoDesmarcados' | 'relacaoExtras' | 'relacaoConferidos'>;
 
-/** A relação está pronta para o cliente? O escritório ligou no cadastro e os bancos estão gravados nele. */
-export const relacaoPronta = (c: DoCadastro | null | undefined): boolean => !!c && c.relacaoNaArea === true && Array.isArray(c.bancos);
-
-/** Do cadastro do nads para o espelho; null = a empresa não tem a relação pronta (o cliente segue na janela de sempre). */
-export function relacaoDoCadastro(c: DoCadastro | null | undefined, hoje: Date): RelacaoNoEspelho | null {
-  if (!c || !relacaoPronta(c)) return null;
-  const todos = c.bancos || [];
+/** Do cadastro do nads para o espelho; null = desligada no cadastro (o cliente segue na janela de sempre). `conhecidos`: os
+ *  bancos de quem ainda não tem a lista gravada no cadastro. */
+export function relacaoDoCadastro(c: DoCadastro | null | undefined, hoje: Date, conhecidos?: readonly ContaBancaria[]): RelacaoNoEspelho | null {
+  if (!c || !relacaoLigada(c)) return null;
+  const todos = c.bancos ?? conhecidos ?? pontoDePartida(c.codigo);
   const bancos = todos.slice(0, MAX_BANCOS).map((b): BancoDaRelacao => ({
     id: b.id, nome: b.nome, marca: b.marca || b.id,
     ...(b.tipo ? { tipo: b.tipo } : {}), ...(b.desde ? { desde: b.desde } : {}), ...(b.ate ? { ate: b.ate } : {}),
@@ -53,10 +53,12 @@ export function relacaoDoCadastro(c: DoCadastro | null | undefined, hoje: Date):
   };
 }
 
-/** O mesmo, a partir do documento cru do banco (cadastro/{slug}): é o que o robô da Área do Cliente chama. */
-export function relacaoDoDocumentoDoCadastro(codigo: number, doc: Record<string, unknown> | null | undefined, hoje: Date): RelacaoNoEspelho | null {
-  if (!doc) return null;
-  return relacaoDoCadastro(cadastroDoDocumento(typeof doc.nome === 'string' ? doc.nome : '', codigo, doc), hoje);
+/** O mesmo, a partir dos documentos crus do banco (cadastro/{slug}, se houver, e clientes/{id} do Entregas): é o que o robô da
+ *  Área do Cliente chama. */
+export function relacaoDoDocumentoDoCadastro(codigo: number, doc: Record<string, unknown> | null | undefined, hoje: Date, doEntregas?: Record<string, unknown> | null): RelacaoNoEspelho | null {
+  if (!Number.isInteger(codigo)) return null;
+  const c = cadastroDoDocumento(typeof doc?.nome === 'string' ? doc.nome : '', codigo, doc ?? {});
+  return relacaoDoCadastro(c, hoje, juntarComEntregas(pontoDePartida(codigo), bancosDoEntregasDoDocumento(doEntregas)));
 }
 
 const texto = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');

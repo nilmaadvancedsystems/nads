@@ -64,9 +64,9 @@ export function useRelacaoDoMes(recebidos: readonly RecebidoDoCliente[], empresa
     const aConferir = conta('enviado');
     // o que ainda não chegou (o recusado volta a faltar): a equipe vê na linha da empresa, sem abrir
     const faltam = conta('falta') + conta('recusado');
-    // sem o checklist ligado no cadastro, o cliente manda pela janela de sempre e nada chega item a item: a linha diz isso, em
+    // com o checklist desligado no cadastro, o cliente manda pela janela de sempre e nada chega item a item: a linha diz isso, em
     // vez de contar tudo como "falta"
-    const comChecklist = ac.relacaoPronta(c ?? null);
+    const comChecklist = em.cadastro.relacaoLigada(c);
     return {
       codigo: String(e.codigo), nome: e.nome, itens: linhas, aConferir, comChecklist,
       completa: linhas.length > 0 && conferidos === linhas.length,
