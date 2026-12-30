@@ -1587,6 +1587,26 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     }
   }
 
+  // ---------- o anexo da equipe também fica no Drive da empresa (30/12/2026) ----------
+  {
+    const pronto = () => new Promise(ok => setTimeout(ok, 250));
+    const anexo = { ler: async () => ({ nome: 'recibo_socio.pdf', mime: 'application/pdf', buffer: Buffer.from('%PDF-recibo') }), apagar: async () => {} };
+    const pedido = (numero, mais) => Z.atenderPedido(Object.assign({ origem: 'conversa', conversa: W.idDaConversa(numero), para: numero, texto: 'segue', anexo: true, criadoPorUid: 'u9', criadoPor: 'Dora' }, mais), null, anexo);
+    const com = chaves => { const guardados = []; const x = cenario(Object.assign({ conversas: true, liberado: true }, chaves), { guardarEnviadoFalso: async (codigo, a) => { guardados.push([String(codigo), a.nome, a.buffer.length]); return { pasta: 'p', nomeFinal: a.nome, jaEstava: false }; } }); return Object.assign(x, { guardados }); };
+    {
+      const { guardados } = com();
+      await Z.receber(texto(CLIENTE_FONE, 'oi'));
+      await pedido(CLIENTE_FONE); await pronto();
+      igual('o anexo mandado pela tela vai para a pasta da empresa do número', guardados, [['123', 'recibo_socio.pdf', 11]]);
+    }
+    {
+      const { guardados } = com({ liberado: false });
+      await Z.receber(texto(CLIENTE_FONE, 'oi'));
+      await pedido(CLIENTE_FONE).catch(() => {}); await pronto();
+      igual('com a trava fechada, nada vai para o Drive', guardados, []);
+    }
+  }
+
   // ---------- 6j0d1a. a empresa e a pessoa certas (22/12/2026, as provas da Sona) ----------
   {
     const pronto = () => new Promise(ok => setTimeout(ok, 30));

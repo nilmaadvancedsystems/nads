@@ -490,6 +490,45 @@ async function gravarParaOCliente(db, drive, envio, c, area, guia = false) {
   return { pasta: cli.nomePasta + '/' + cam.caminho, nomeFinal: salvo || c.nome, jaEstava: !salvo, codigo, cliente: String(cli.nome || cli.nomePasta || ''), subpasta: cam.caminho };
 }
 
+/** O caminho de uma pasta dentro da do cliente pelo mapa: o que já existe e o que falta criar. */
+function caminhoNaPastaDoCliente(itens, clienteId, alvo) {
+  const k = require('./drive-indice').chaveDeNome;
+  let pai = clienteId;
+  let i = 0;
+  for (; i < alvo.length; i++) {
+    const filho = itens.find(it => it.t === 'd' && it.p === pai && k(it.n) === k(alvo[i]));
+    if (!filho) break;
+    pai = filho.i;
+  }
+  return { existente: pai, faltam: alvo.slice(i), caminho: alvo.join('/') };
+}
+
+/** Onde fica o que a equipe anexa na conversa do WhatsApp, dentro da pasta da empresa. */
+const PASTA_DO_ENVIADO_PELO_WHATSAPP = ['WHATSAPP', 'ENVIADOS'];
+
+/**
+ * O arquivo que a equipe anexou na conversa do WhatsApp fica na pasta da empresa, em WHATSAPP/ENVIADOS (30/12/2026, o dono:
+ * "o que ta sendo enviado por aqui, nao ta sendo salvo no drive ne?"): antes ficava só no WhatsApp (e, sendo documento, na
+ * Área do Cliente). Nunca sobrescreve: o mesmo arquivo de novo não é gravado outra vez (jaEstava). Erro em português.
+ */
+async function guardarEnviadoPeloWhatsApp(db, drive, codigo, c) {
+  const cod = String(codigo == null ? '' : codigo).trim();
+  if (!cod) throw new Error('sem a empresa');
+  const raiz = (await db.collection('driveIndice').doc('raiz').get()).data() || {};
+  const cli = (raiz.clientes || []).find(x => String(x.codigo == null ? '' : x.codigo).trim() === cod);
+  if (!cli) throw new Error('a empresa ' + cod + ' não tem pasta no Drive de ' + (raiz.pastaNome || 'este ano'));
+  const ref = db.collection('driveIndice').doc(cli.id);
+  const partes = Number(((await ref.get()).data() || {}).partes || 0);
+  const itens = [];
+  for (let n = 0; n < partes; n++) itens.push(...((((await ref.collection('partes').doc(String(n)).get()).data()) || {}).itens || []));
+  const cam = caminhoNaPastaDoCliente(itens, cli.id, PASTA_DO_ENVIADO_PELO_WHATSAPP);
+  let pastaId = cam.existente;
+  for (const nome of cam.faltam) pastaId = await driveArquivos.garantirPasta(drive, pastaId, nome);
+  const nome = String(c.nome || 'arquivo').split(/[\\/]/).pop().trim() || 'arquivo';
+  const salvo = await driveArquivos.salvarArquivo(drive, pastaId, nome, c.buffer);
+  return { pasta: cli.nomePasta + '/' + cam.caminho, nomeFinal: salvo || nome, jaEstava: !salvo };
+}
+
 /**
  * Tira o extrato antigo do caminho (Vitor, 06/11/2026: "deixa o último fora dessa pasta de substituídos e deixa os antigos
  * nela"): o arquivo vai para SUBSTITUÍDOS, dentro da pasta onde estava; nada é apagado. Só arquivo da pasta da empresa (pelo
@@ -845,4 +884,4 @@ function iniciarDestinoDosEnvios(db, log) {
 }
 
 module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
-  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente };
+  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, caminhoNaPastaDoCliente, guardarEnviadoPeloWhatsApp, PASTA_DO_ENVIADO_PELO_WHATSAPP, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente };

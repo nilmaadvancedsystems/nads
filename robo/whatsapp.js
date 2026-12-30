@@ -884,6 +884,26 @@ async function naAreaDoCliente(numero, codigo, arquivo) {
   } catch (err) { st.log('whatsapp: o arquivo não foi para a Área do Cliente:', err.message); }
 }
 
+/** Grava no Drive o que a equipe anexou (o teste troca por um de mentira; sem a API do Drive, nada). */
+let guardarEnviado = async (codigo, arquivo) => {
+  if (process.env.USAR_DRIVE_API !== '1') return null;
+  return require('./envios-do-nads').guardarEnviadoPeloWhatsApp(st.db, require('./drive-arquivos.js').getDrive(), codigo, arquivo);
+};
+
+/**
+ * O arquivo que a equipe anexou na conversa também fica no Drive, em WHATSAPP/ENVIADOS da pasta da empresa (30/12/2026: "o
+ * que ta sendo enviado por aqui, nao ta sendo salvo no drive ne?"). Só com a empresa certa: a do pedido, ou a única do
+ * número. Com mais de uma, não vai para a pasta errada: fica só no WhatsApp, e o log diz. Nada daqui derruba o envio.
+ */
+async function noDriveDaEmpresa(numero, codigo, arquivo) {
+  try {
+    const empresas = codigo ? [{ codigo: String(codigo) }] : await empresasDoNumero(numero, false);
+    if (empresas.length !== 1) { if (empresas.length > 1) st.log('whatsapp: o arquivo ' + arquivo.nome + ' não foi para o Drive: o número está em mais de uma empresa'); return; }
+    const r = await guardarEnviado(empresas[0].codigo, arquivo);
+    if (r) st.log('whatsapp: arquivo enviado pela equipe ' + (r.jaEstava ? 'já estava no' : 'guardado no') + ' Drive: ' + r.pasta + '/' + r.nomeFinal);
+  } catch (err) { st.log('whatsapp: o arquivo enviado não foi para o Drive:', err.message); }
+}
+
 /**
  * Um pedido da fila (tipo 'whatsapp'). Devolve o que vai no próprio pedido; erro vira exceção com o motivo. `ref`: o pedido
  * no banco (para os tiques e as respostas); `anexo`: { ler, apagar } do PDF que a tela subiu em partes (o mesmo do disparo).
@@ -959,6 +979,8 @@ async function atenderPedido(p, ref, anexo) {
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});
   // os envios do robô (guias, boleto, DP) já põem o deles na Área; aqui, o que a pessoa mandou
   if (arquivo && daEquipe && !grupo && podeIrParaAArea(numero)) void naAreaDoCliente(numero, p.codigo, { nome: arquivo.nome, buffer: arquivo.buffer });
+  // e o que a pessoa anexou do computador, no Drive da empresa (o que veio do Drive já está lá; o encaminhado e o boleto não são anexo)
+  if (arquivo && p.anexo && anexo && !p.boleto && !encaminhada && daEquipe && !grupo && podeIrParaAArea(numero)) void noDriveDaEmpresa(numero, p.codigo, { nome: arquivo.nome, buffer: arquivo.buffer });
   st.log('whatsapp: mandou para', p.clienteNome || R.numeroFormatado(numero));
   return { status: 'enviado', enviadoEm: agoraIso(), whatsappId: idDaMensagem, de: estado.numero, ...(arquivo ? { anexoEnviado: arquivo.nome } : {}) };
 }
@@ -3972,7 +3994,7 @@ async function atenderComando(p) {
  * Só para o teste (robo/teste-whatsapp.js): um banco e um socket de mentira, as chaves do teste, os arquivos numa pasta
  * temporária e sem a espera entre as mensagens. Nunca chamado pelo vigia.
  */
-function prepararParaOTeste({ pixFalso, nadszapFechado, db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, contatosDoTeste, saberDoTeste, consultoriaDoTeste, legislacaoDoTeste }) {
+function prepararParaOTeste({ pixFalso, nadszapFechado, db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, guardarEnviadoFalso, contatosDoTeste, saberDoTeste, consultoriaDoTeste, legislacaoDoTeste }) {
   ultimoNome.clear();
   // a base de conhecimento (21/12/2026): sem nada, o rascunho do core (só a carta de balanço aprovada) e a legislação do core
   saber = W.lerSaber(saberDoTeste || null);
@@ -4024,6 +4046,7 @@ function prepararParaOTeste({ pixFalso, nadszapFechado, db, sockFalso, driveFals
   enviados = []; respostasEnviadas = []; ultimoEnvio = 0; rastreio = {}; conversas = {}; atendimentos = {}; simulacoes.clear();
   esperar = esperarFalso || (async () => {});
   if (driveFalso) drive = () => driveFalso;
+  guardarEnviado = guardarEnviadoFalso || (async () => null);
 }
 
 /**
