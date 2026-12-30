@@ -24,6 +24,15 @@ process.env.ALTERDATA_PEDIDOS = process.env.ALTERDATA_PEDIDOS || path.join(proce
 process.env.ALTERDATA_SO_DONO = '1';
 // as fotos da tela (o erro de janela) ficam fora do Downloads
 process.env.ALTERDATA_TELA = process.env.ALTERDATA_TELA || path.join(process.env.LOCALAPPDATA || __dirname, 'nads-alterdata', 'tela');
+// a marca da faxina dos razões também (30/12/2026): sem ela, ligar relê uns 3 mil pedidos, e os Downloads a pessoa limpa. A que já
+// estava lá vem junto, para a mudança de lugar não custar mais uma leitura
+if (!process.env.ALTERDATA_MARCA_RAZOES) {
+  process.env.ALTERDATA_MARCA_RAZOES = path.join(process.env.LOCALAPPDATA || __dirname, 'nads-alterdata', 'razoes-limpos.json');
+  try {
+    fs.mkdirSync(path.dirname(process.env.ALTERDATA_MARCA_RAZOES), { recursive: true });
+    fs.copyFileSync(path.join(path.dirname(process.env.ALTERDATA_PEDIDOS), 'razoes-limpos.json'), process.env.ALTERDATA_MARCA_RAZOES, fs.constants.COPYFILE_EXCL);
+  } catch (e) { /* não havia marca nos Downloads, ou a daqui já existe */ }
+}
 
 const log = (...m) => console.log(new Date().toLocaleString('pt-BR'), '[alterdata-pc]', ...m);
 
@@ -160,25 +169,20 @@ if (controle && process.platform === 'win32') setTimeout(() => {
 const RAIZ = path.dirname(__dirname);
 const GIT = process.env.GIT_EXE || 'git';
 const git = args => new Promise(resolve => execFile(GIT, ['-C', RAIZ, ...args], { windowsHide: true, timeout: 120 * 1000 }, (err, out) => resolve(err ? null : String(out || '').trim())));
-// o commit com que este robô ligou (30/12/2026): comparar com o HEAD não bastava. Se outro programa do PC puxava o código antes, a
-// pasta já estava em dia, a diferença sumia e o robô seguia a tarde inteira com o código velho na memória
-let ligouCom = '';
-void git(['rev-parse', 'HEAD']).then(h => { if (/^[0-9a-f]{40}$/.test(h || '')) { ligouCom = h; log('ligou com o código ' + h.slice(0, 9)); } });
-async function olharAtualizacao() {
-  if (ocupado.parando()) return;
-  // pausado no meio de um pedido: a atualização espera (senão, em 10 min o robô sairia e largaria a tela no meio)
-  const e = controle && controle.estado();
-  if (e && e.pausado && e.rodando) return;
-  if (await git(['fetch', '-q', 'origin', 'desenvolvimento']) === null) return;
-  const mudou = await git(['diff', '--name-only', ligouCom || 'HEAD', 'origin/desenvolvimento', '--', 'robo', 'packages/core/src/robos']);
-  if (!mudou) return;
-  // só o que é deste robô (22/12/2026): a mudança na Sona ou em outro robô fica para a próxima vez que ele ligar
-  const { usados, mudouParaMim } = require('./mudou-para-mim');
-  const meus = mudouParaMim(mudou.split('\n').map(f => f.trim()).filter(Boolean), usados('robo/alterdata-no-pc.js'));
-  if (!meus.length) return;
-  log('chegou código novo do robô (' + meus.slice(0, 6).join(', ') + '): saio com calma para o iniciar.cmd atualizar');
-  void ocupado.pedirParada('atualização do GitHub');
-}
+const { usados, mudouParaMim } = require('./mudou-para-mim');
+const atualizacao = require('./alterdata-atualizar-pc').criarAtualizacaoDoPc({
+  git, log,
+  // ao lado do registro, só neste PC (fora do git): o commit pelo qual saiu da última vez
+  arquivo: path.join(__dirname, 'alterdata-no-pc.saiu.json'),
+  meus: arquivos => mudouParaMim(arquivos, usados('robo/alterdata-no-pc.js')),
+  podeOlhar: () => {
+    if (ocupado.parando()) return false;
+    // pausado no meio de um pedido: a atualização espera (senão, em 10 min o robô sairia e largaria a tela no meio)
+    const e = controle && controle.estado();
+    return !(e && e.pausado && e.rodando);
+  },
+  sair: motivo => { void ocupado.pedirParada(motivo); },
+});
 // a cada 15 s (03/12/2026, Vitor: "fazer em tempo real ... tira esse delay"; antes, a cada minuto): o git fetch é barato
-if (!process.env.ALTERDATA_SEM_ATUALIZAR) setInterval(() => { void olharAtualizacao(); }, 15 * 1000).unref();
-setTimeout(() => { void olharAtualizacao(); }, 8 * 1000).unref();
+if (!process.env.ALTERDATA_SEM_ATUALIZAR) setInterval(() => { void atualizacao.olhar(); }, 15 * 1000).unref();
+setTimeout(() => { void atualizacao.olhar(); }, 8 * 1000).unref();
