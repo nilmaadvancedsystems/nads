@@ -81,4 +81,16 @@ function criar(o) {
   return { mover, tirar, contar, _limite: vez.limite };
 }
 
-module.exports = { criar };
+/** O mesmo, ligado sem religar o robô: olha de minuto em minuto se o acesso já foi liberado; até lá, tudo pelo G:. o: { tem(), criar(), log, aCadaMs } */
+function quandoLiberar(o) {
+  let m = null, olheiEm = -Infinity;
+  const pronto = () => {
+    if (m || Date.now() - olheiEm < (o.aCadaMs || 60000)) return m;
+    olheiEm = Date.now();
+    try { if (o.tem()) { m = o.criar(); o.log('acesso ao Drive liberado: movo direto pelo Google'); } } catch (e) { o.log('mover pelo Google: não liguei (' + e.message + ')'); }
+    return m;
+  };
+  return { mover: async (de, para) => (pronto() ? m.mover(de, para) : false), tirar: async de => (pronto() ? m.tirar(de) : false), contar: () => (m ? m.contar() : null) };
+}
+
+module.exports = { criar, quandoLiberar };

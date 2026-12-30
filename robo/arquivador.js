@@ -695,13 +695,12 @@ function peloGoogle() {
     const D = require('./drive-arquivos'), drive = D.getDrive();
     r.leitor = require('./leitura-pelo-google').criar({ raiz: origem, drive, raizId: () => D.pastaRaiz(drive), log: diz });
   } catch (err) { log('leitura pelo Google: não liguei (' + (err && err.message || err) + '); leio pelo G:'); return r; }
-  try {
-    const G = require('./gmail-client');
-    if (process.env.ARQUIVADOR_MOVER_GOOGLE === '0' || !G.temCaixa('drive')) return r;
+  if (process.env.ARQUIVADOR_MOVER_GOOGLE === '0') return r;
+  const G = require('./gmail-client');
+  r.mover = require('./mover-pelo-google').quandoLiberar({ log: diz, tem: () => G.temCaixa('drive'), criar: () => {
     const { google } = require('googleapis');
-    r.mover = require('./mover-pelo-google').criar({ drive: google.drive({ version: 'v3', auth: G.getAuth('drive') }), leitor: r.leitor, origem, raiz: path.dirname(origem), log: diz });
-    diz('movo direto pelo Google');
-  } catch (err) { log('mover pelo Google: não liguei (' + (err && err.message || err) + '); movo pelo G:'); }
+    return require('./mover-pelo-google').criar({ drive: google.drive({ version: 'v3', auth: G.getAuth('drive') }), leitor: r.leitor, origem, raiz: path.dirname(origem), log: diz });
+  } });
   return r;
 }
 

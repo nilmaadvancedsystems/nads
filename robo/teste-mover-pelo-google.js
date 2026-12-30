@@ -75,6 +75,9 @@ function driveDe(raizG, x = {}) {
       igual('sem resposta e não moveu: pelo G:', [await t.m.mover(t.a, path.join(t.cli, 'a.xml')), t.onde('nota.xml')], [false, 'SUB']); }
     { const t = await montar({ antes: () => { throw new Error('timeout'); }, get: () => { throw new Error('timeout'); } });
       igual('sem resposta e sem saber: erro, para tentar depois', await erro(t.m.mover(t.a, path.join(t.cli, 'a.xml'))), 'ERRO o Google não confirmou a mudan'); }
+    { let tem = false, criou = 0; const logs = [], q = M.quandoLiberar({ log: t => logs.push(t), tem: () => tem, aCadaMs: 20, criar: () => { criou++; return { mover: async () => true, tirar: async () => true, contar: () => ({ google: 1, g: 0 }) }; } });
+      const antes = [await q.mover('a', 'b'), await q.tirar('a'), q.contar()]; tem = true; await new Promise(r => setTimeout(r, 30));
+      igual('liga sozinho quando o acesso chega', [antes, await q.mover('a', 'b'), await q.tirar('a'), q.contar(), criou, logs.length], [[false, false, null], true, true, { google: 1, g: 0 }, 1, 1]); }
     // a passada inteira, com o G: atrasado: o mesmo resultado, cada arquivo mudado uma vez só, nada na lixeira além dos repetidos
     { const raiz = path.join(sb, 'p'), origem = path.join(raiz, 'Entrada'), controle = path.join(sb, 'ctl'), velho = new Date(Date.now() - 3600000);
       fs.mkdirSync(path.join(origem, 'EMPRESA'), { recursive: true }); fs.mkdirSync(controle);

@@ -90,7 +90,7 @@ const server = http.createServer(async (req, res) => {
         : (await google.gmail({ version: 'v1', auth: oAuth2Client }).users.getProfile({ userId: 'me' })).data.emailAddress;
       console.log('CONTA: ' + email);
     } catch (e) { console.log('CONTA: (não consegui ler: ' + e.message + ')'); }
-    if (CAIXA === 'drive') { console.log('PRONTO: o arquivador passa a mover pelo Google na próxima vez que ligar.'); process.exit(0); }   // não vai para a nuvem
+    if (CAIXA === 'drive') { console.log('PRONTO: o arquivador passa a mover pelo Google em até 1 minuto, sem religar.'); process.exit(0); }   // não vai para a nuvem
     // Robô na nuvem: o token novo vai pro metadado "gmail-token-novo" da
     // máquina (Compute Engine › robo-nilma › Editar › Metadados); o robô troca
     // sozinho em até 5 minutos (scripts/token-novo.js).
