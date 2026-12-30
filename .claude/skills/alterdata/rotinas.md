@@ -167,3 +167,10 @@ No F7 linha a linha, procurar pelo valor engana: "192,40" achou também a nota d
 ## O robô "pc-vitor" roda na área de trabalho remota
 
 Para reiniciar à mão, tem de ser dentro da área de trabalho remota, onde o Alterdata está aberto. O `node.exe` do outro PC não é ele. No Mac do Vitor, é a janela do **Windows App** com o Contábil aberto. Para saber se o comando foi dado na tela certa, peça `{ tipo: 'olhar' }`: a primeira linha da árvore lista as janelas abertas lá.
+
+**Quando o robô de um PC fica no código velho** (30/12/2026, o vitor-office ficou parado desde 25/12, 467 versões atrás): o sinal é o pedido recusado por uma trava que já mudou no código. Nessa pasta (`C:\nads`), rode `git fetch origin`, que mostra o motivo:
+
+- `cannot spawn C:/Program`: o `core.sshCommand` foi gravado cortado pelo `chave-do-github.ps1` antigo. Grave de novo com aspas simples em volta de cada caminho.
+- `Permission denied (publickey)`: a chave do PC (`%USERPROFILE%\.nads\github-leitura.pub`) não está nas Deploy keys do repositório. Cadastrar só com o sim do Vitor e só de leitura.
+
+Consertado o acesso, não rode `git pull` à mão com o robô antigo ligado: ele compara o HEAD com o GitHub e deixa de perceber que precisa reiniciar. Ele sai sozinho em até 10 minutos.
