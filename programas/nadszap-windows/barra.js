@@ -10,6 +10,7 @@ window.barra.aoMudar(e => {
   document.getElementById('recado').textContent = e.semInternet ? 'Não consegui abrir o NADS. Confira a internet: tento de novo sozinho.' : 'Abrindo o NADS';
   document.getElementById('tentar').hidden = !e.semInternet;
 });
+window.barra.aoBaixar(r => { document.getElementById('downloads').hidden = !r.tem; });
 // a bolinha com o número, em cima do ícone na barra de tarefas (o Windows só aceita imagem)
 window.barra.aoContar(n => {
   if (!n) { window.barra.selo(''); return; }

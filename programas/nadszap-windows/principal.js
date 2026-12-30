@@ -1,10 +1,13 @@
 // O NADS no Windows (22/12/2026, o dono: "gostei, da pra melhorar mais? pode ate ser um app externo"): o nads publicado numa
 // janela própria, que fica perto do relógio, e a notificação desenhada por nós (cartoes.html), que não some sozinha e responde ali
 // mesmo. Nada de banco aqui: quem lê, avisa e manda é o próprio site, pela ponte (ponte.js; no site, suporte/avisoDoComputador.ts).
-const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, Notification, screen, session, shell, Tray, WebContentsView } = require('electron');
+const electron = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, screen, session, shell, Tray, WebContentsView } = electron;
 const fs = require('fs');
 const path = require('path');
 const { ligarAtualizacao, voltarEscondido } = require('./atualizar');
+const { ligarDownloads } = require('./baixar');
+const { ligarPrevia } = require('./previa');
 const { claroOuEscuro, Fila, Calado, enderecoNosso, externoSeguro, lerAviso, textoDaFalha, LARGURA, lugarNaTela } = require('./fila');
 
 const TESTE = !app.isPackaged && process.env.NADSZAP_ENDERECO;
@@ -45,7 +48,7 @@ function guardarLugar() {
   clearTimeout(relogioDoLugar);
   relogioDoLugar = setTimeout(() => { if (!janela || janela.isDestroyed() || janela.isMinimized()) return; try { fs.writeFileSync(ONDE(), JSON.stringify({ ...janela.getNormalBounds(), maximizada: janela.isMaximized() })); } catch { /* na próxima */ } }, 500);
 }
-function arrumarNads() { const { width, height } = janela.getContentBounds(); const y = topo && !semInternet ? 0 : BARRA; nads.setBounds({ x: 0, y, width, height: Math.max(0, height - y) }); }
+function arrumarNads() { const { width, height } = janela.getContentBounds(); const y = topo && !semInternet ? 0 : BARRA; nads.setBounds({ x: 0, y, width, height: Math.max(0, height - y) }); previa?.arrumar(); downloads?.arrumar(); }
 function mudarBarra() {
   const texto = claroOuEscuro(fundo) === 'claro' ? '#1b1b1d' : '#f3f3f4', h = nads.webContents.navigationHistory;
   if (topo && !semInternet) janela.setTitleBarOverlay({ color: '#00000000', symbolColor: topo.claro ? '#f3f3f4' : '#1b1b1d', height: topo.altura });
@@ -53,6 +56,7 @@ function mudarBarra() {
   janela.webContents.send('estado', { fundo, texto, semInternet, escondida: !!topo && !semInternet, voltar: h.canGoBack(), avancar: h.canGoForward() });
 }
 function mudarTopo(t) { clearTimeout(relogioDoTopo); topo = t; arrumarNads(); mudarBarra(); }
+const alto = () => (topo && !semInternet ? topo.altura : BARRA);
 /**
  * Qualquer enfeite se mexendo faz a placa de vídeo redesenhar a janela inteira a cada quadro (120 por segundo), e com o vidro
  * embaçado do cabeçalho por cima, mais de um núcleo do processador com a janela parada. Aqui o cabeçalho é liso e os enfeites
@@ -63,6 +67,7 @@ const LEVE = '.gh-header::before{-webkit-backdrop-filter:none!important;backdrop
   + ':is(.gh-header,.main,.drawer) [class*="natal-"],:is(.ini-cartao,.card)::before,:is(.ini-cartao,.card)::after{animation-iteration-count:1!important;}';
 const NAVEGAR = {
   voltar: w => w.navigationHistory.goBack(), avancar: w => w.navigationHistory.goForward(),
+  downloads: () => downloads?.alternar(),
   recarregar: w => { if (semInternet || !nosso(w.getURL())) void w.loadURL(INICIO).catch(() => {}); else w.reload(); },
 };
 
@@ -92,7 +97,9 @@ function criarJanela(aparecer) {
   const w = nads.webContents;
   // só o nads abre aqui dentro; o resto vai para o navegador da pessoa
   w.on('will-navigate', (e, url) => { if (!nosso(url)) { e.preventDefault(); if (externoSeguro(url)) void shell.openExternal(url); } });
-  w.setWindowOpenHandler(({ url }) => {
+  w.setWindowOpenHandler(({ url, features }) => {
+    // o arquivo abre aqui dentro (previa.js)
+    if (previa.cabe(url, features)) return { action: 'allow', createWindow: previa.criar };
     if (nosso(url) || url === 'about:blank' || url.startsWith('blob:' + SITE)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: ICONE, webPreferences: { preload: undefined, contextIsolation: true, sandbox: true, nodeIntegration: false } } };
     if (externoSeguro(url)) void shell.openExternal(url);
     return { action: 'deny' };
@@ -100,7 +107,7 @@ function criarJanela(aparecer) {
   w.on('before-input-event', (e, t) => {
     if (t.type !== 'keyDown') return;
     const k = t.key, zoom = t.control && !t.alt && { '+': 0.5, '=': 0.5, '-': -0.5, 0: 0 }[k];
-    const fazer = k === 'F5' || (t.control && k.toLowerCase() === 'r') ? 'recarregar' : t.alt && k === 'ArrowLeft' ? 'voltar' : t.alt && k === 'ArrowRight' ? 'avancar' : '';
+    const fazer = k === 'F5' || (t.control && k.toLowerCase() === 'r') ? 'recarregar' : t.alt && k === 'ArrowLeft' ? 'voltar' : t.alt && k === 'ArrowRight' ? 'avancar' : t.control && !t.alt && !t.shift && k.toLowerCase() === 'j' ? 'downloads' : '';
     if (fazer) { e.preventDefault(); NAVEGAR[fazer](w); } else if (typeof zoom === 'number') { e.preventDefault(); w.setZoomLevel(zoom ? Math.max(-3, Math.min(3, w.getZoomLevel() + zoom)) : 0); }
   });
   // o botão direito: onde se escreve, corrigir, recortar, copiar e colar; no texto e no link, copiar
@@ -111,6 +118,7 @@ function criarJanela(aparecer) {
       if (m.misspelledWord) itens.push({ label: 'Adicionar ao dicionário', click: () => w.session.addWordToSpellCheckerDictionary(m.misspelledWord) }, { type: 'separator' });
       itens.push({ label: 'Recortar', role: 'cut', enabled: m.editFlags.canCut }, { label: 'Copiar', role: 'copy', enabled: m.editFlags.canCopy }, { label: 'Colar', role: 'paste', enabled: m.editFlags.canPaste }, { label: 'Selecionar tudo', role: 'selectAll' });
     } else if (m.selectionText.trim()) itens.push({ label: 'Copiar', role: 'copy' });
+    if (m.mediaType === 'image' && /^(https?|blob|data):/.test(m.srcURL)) itens.push({ label: 'Salvar a imagem como…', click: () => downloads?.salvarComo(m.srcURL) }, { label: 'Copiar a imagem', click: () => w.copyImageAt(m.x, m.y) });
     if (m.linkURL) itens.push({ label: 'Copiar o link', click: () => clipboard.writeText(m.linkURL) });
     if (itens.length) Menu.buildFromTemplate(itens).popup({ window: janela });
   });
@@ -125,12 +133,12 @@ function criarJanela(aparecer) {
     clearTimeout(relogioDoTopo); relogioDoTopo = setTimeout(() => mudarTopo(null), 6000);
     arrumarNads(); mudarBarra();
   });
-  w.on('did-navigate-in-page', mudarBarra);
+  w.on('did-navigate-in-page', (_e, _u, principal) => { if (principal) previa.fechar(); mudarBarra(); });
   // o que pesa sai (o dono, 22/12/2026: "ta travando mto"): ver LEVE
   w.on('dom-ready', () => { void w.insertCSS(LEVE, { cssOrigin: 'user' }).catch(() => {}); avisarOSite(); });
   w.on('render-process-gone', () => setTimeout(() => w.reload(), 3000));
   // a página nova não conhece os avisos da anterior: ela manda os dela
-  w.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { fila.limpar(); contar(0); } });
+  w.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { fila.limpar(); contar(0); previa.fechar(); } });
   void w.loadURL(INICIO).catch(() => { /* did-fail-load tenta de novo */ });
 }
 /** quantas conversas esperam a pessoa: no ícone da barra de tarefas e no do lado do relógio */
@@ -172,12 +180,13 @@ const daBarra = e => janela && e.sender === janela.webContents;
 const dosCartoes = e => cartoes && e.sender === cartoes.webContents;
 ipcMain.on('mostrar', (e, bruto) => { const a = doSite(e) && lerAviso(bruto); if (!a) return; fila.mostrar(a); if (!janela.isFocused() && janela.isVisible() && !calado.ligado()) janela.flashFrame(true); });
 ipcMain.on('pendentes', (e, ids) => { if (doSite(e) && Array.isArray(ids)) { fila.soEstas(ids.map(String)); contar(ids.length); } });
-ipcMain.on('cor', (e, c) => { if (doSite(e) && claroOuEscuro(c)) { fundo = c; mudarBarra(); } });
+ipcMain.on('cor', (e, c) => { if (doSite(e) && claroOuEscuro(c)) { fundo = c; mudarBarra(); downloads?.desenhar(); previa?.desenhar(); } });
 ipcMain.on('topo', (e, t) => {
   if (!doSite(e)) return;
   const tom = t && claroOuEscuro(String(t.texto));
   mudarTopo(tom && t.altura >= 28 && t.altura <= 160 ? { altura: t.altura, claro: tom === 'claro' } : null);
 });
+ipcMain.on('downloads', e => { if (doSite(e)) downloads?.alternar(); });
 ipcMain.on('atualizar', e => { if (doSite(e)) atualizacao?.instalar(false); });
 ipcMain.on('barra', (e, acao) => { if (daBarra(e) && Object.hasOwn(NAVEGAR, acao)) NAVEGAR[acao](nads.webContents); });
 ipcMain.on('selo', (e, url) => { if (daBarra(e) && (url === '' || /^data:image\/png;base64,/.test(url))) janela.setOverlayIcon(url ? nativeImage.createFromDataURL(url) : null, url ? esperandoN + ' esperando' : ''); });
@@ -217,26 +226,9 @@ ipcMain.handle('agir', async (e, p) => {
   return pedirAoSite({ acao: p.acao, conversa });
 });
 
-// ---------- o que se baixa ----------
-/** Vai direto para Downloads, com o andamento no ícone da barra de tarefas e um aviso no fim que abre a pasta. */
-function baixou(_e, item) {
-  const pasta = app.getPath('downloads'), { name, ext } = path.parse(path.basename(item.getFilename()) || 'arquivo');
-  let onde = path.join(pasta, name + ext);
-  for (let n = 1; fs.existsSync(onde) || baixando.has(onde); n++) onde = path.join(pasta, name + ' (' + n + ')' + ext);
-  baixando.add(onde);
-  item.setSavePath(onde);
-  item.on('updated', () => { const t = item.getTotalBytes(); janela.setProgressBar(t ? item.getReceivedBytes() / t : 2); });
-  item.once('done', (_x, estado) => {
-    baixando.delete(onde);
-    if (!baixando.size) janela.setProgressBar(-1);
-    if (estado === 'cancelled') return;
-    const deu = estado === 'completed', aviso = new Notification({ title: deu ? path.basename(onde) : 'Não consegui baixar ' + path.basename(onde), body: deu ? 'Baixado. Clique para ver na pasta.' : 'Tente de novo pelo nads.', icon: ICONE, silent: true });
-    if (deu) aviso.on('click', () => shell.showItemInFolder(onde));
-    vivos.add(aviso); aviso.on('close', () => vivos.delete(aviso));
-    aviso.show();
-  });
-}
-const baixando = new Set(), vivos = new Set();
+// ---------- o que se baixa (baixar.js) ----------
+let downloads = null, previa = null;
+const mandarDownloads = r => { if (nads && !nads.webContents.isDestroyed()) nads.webContents.send('downloads', r); if (janela && !janela.isDestroyed()) janela.webContents.send('downloads', r); };
 
 // ---------- o ícone perto do relógio ----------
 const comOWindows = () => app.getLoginItemSettings({ args: ['--escondido'] }).openAtLogin;
@@ -245,12 +237,14 @@ const avisarOSite = () => {
   if (!nads || nads.webContents.isDestroyed()) return;
   nads.webContents.send('calado', calado.ate);
   nads.webContents.send('versao', atualizacao?.pronta() || '');
+  if (downloads) mandarDownloads(downloads.resumo());
 };
 /** ligou, desligou ou a hora acabou: os cartões (guardados enquanto calado), o menu e o site */
 function mudouOCalado() { desenhar(); menuDaBandeja(); avisarOSite(); }
 function menuDaBandeja() {
   bandeja.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir o NADS', click: abrirJanela },
+    { label: 'Downloads', accelerator: 'Ctrl+J', registerAccelerator: false, click: () => { abrirJanela(); downloads?.abrir(); } },
     { label: 'Recarregar', click: () => { NAVEGAR.recarregar(nads.webContents); abrirJanela(); } },
     { type: 'separator' },
     { label: 'Não avisar por 1 hora', type: 'checkbox', checked: calado.ligado(), click: () => { calado.alternar(); mudouOCalado(); } },
@@ -275,7 +269,7 @@ async function conferirVersao() {
   try {
     const nova = String((await (await net.fetch(SITE + '/versao.json?' + Date.now(), { cache: 'no-store' })).json()).versao || '');
     if (!versao) { versao = nova; return; }
-    if (nova && nova !== versao && !janela.isVisible() && !fila.quantos() && Date.now() - escondidaDesde > 1800000) { versao = nova; nads.webContents.reloadIgnoringCache(); }
+    if (nova && nova !== versao && !janela.isVisible() && !fila.quantos() && !downloads.ativos() && Date.now() - escondidaDesde > 1800000) { versao = nova; nads.webContents.reloadIgnoringCache(); }
   } catch { /* sem internet: na próxima */ }
 }
 
@@ -290,7 +284,9 @@ else {
     session.defaultSession.setPermissionRequestHandler((_w, p, ok, d) => ok(PODE.has(p) && nosso(d.requestingUrl)));
     session.defaultSession.setPermissionCheckHandler((_w, p, origem) => PODE.has(p) && nosso(origem));
     try { session.defaultSession.setSpellCheckerLanguages(['pt-BR']); } catch { /* sem corretor */ }
-    session.defaultSession.on('will-download', baixou);
+    downloads = ligarDownloads({ electron, dados: app.getPath('userData'), icone: ICONE, janela: () => janela, nads: () => nads, alto, claro: () => claroOuEscuro(fundo) === 'claro', mudou: mandarDownloads });
+    session.defaultSession.on('will-download', (e, item, w) => { downloads.baixar(e, item, previa.nomeDe(w)); previa.virouDownload(w); });
+    previa = ligarPrevia({ electron, site: SITE, teste: !app.isPackaged, janela: () => janela, nads: () => nads, alto, claro: () => claroOuEscuro(fundo) === 'claro', nosso, fora: url => { if (externoSeguro(url)) void shell.openExternal(url); } });
     criarCartoes();
     // depois de se atualizar escondido, volta escondido
     const escondido = voltarEscondido(app.getPath('userData')) || process.argv.includes('--escondido');
@@ -300,7 +296,7 @@ else {
     setInterval(() => { fila.acordar(); if (calado.acabou()) mudouOCalado(); }, 15000);
     if (app.isPackaged) atualizacao = ligarAtualizacao({
       atualizador: require('electron-updater').autoUpdater, pasta: app.getPath('userData'), mudou: () => { menuDaBandeja(); avisarOSite(); }, saindo: () => { saindo = true; },
-      ocioso: () => ({ visivel: janela.isVisible(), cartoes: fila.quantos(), escondidaHa: Date.now() - escondidaDesde }),
+      ocioso: () => ({ visivel: janela.isVisible(), cartoes: fila.quantos() + downloads.ativos(), escondidaHa: Date.now() - escondidaDesde }),
     });
     if (!TESTE) { void conferirVersao(); setInterval(() => void conferirVersao(), 1800000); }
   });

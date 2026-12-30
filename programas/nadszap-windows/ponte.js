@@ -12,7 +12,13 @@ ipcRenderer.on('calado', (_e, ate) => { caladoAte = Number(ate) || 0; });
 // a versão nova do aplicativo já baixada ('' = nenhuma): o botão Atualizar no cabeçalho do nads
 let versaoNova = '', mudouAVersao = null;
 ipcRenderer.on('versao', (_e, v) => { versaoNova = String(v || ''); if (mudouAVersao) mudouAVersao(); });
+// os downloads: o site mostra o botão no cabeçalho; a lista é do aplicativo
+let baixando = { baixando: 0, andamento: -1, tem: 0 }, mudouODownload = null;
+ipcRenderer.on('downloads', (_e, r) => { baixando = r; if (mudouODownload) mudouODownload(); });
 contextBridge.exposeInMainWorld('nadszapApp', {
+  downloads: () => baixando,
+  aoMudarDownloads: f => { mudouODownload = f; },
+  abrirDownloads: () => ipcRenderer.send('downloads'),
   versaoNova: () => versaoNova,
   aoMudarVersao: f => { mudouAVersao = f; },
   atualizar: () => ipcRenderer.send('atualizar'),
