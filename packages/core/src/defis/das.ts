@@ -53,12 +53,14 @@ export function irpjDoDas(ano: number, das: readonly LinhaDoDas[], faturamento: 
   };
 }
 
-/** Sem DAS nenhum no contábil do ano, vale o apurado no Alterdata, no mês seguinte ao da competência (em laranja). */
+/** O DAS apurado no Alterdata, no mês seguinte ao da competência (em laranja): o ano todo, se o contábil não tem DAS nenhum;
+ *  se tem, só os meses sem lançamento (o contábil atrasado deixava os últimos em branco, 30/12/2026). */
 export function comODas(a: ApuracaoDaDefis, das: readonly LinhaDoDas[]): ApuracaoDaDefis {
-  if (a.meses.some(m => m.das)) return a;
+  const temNoContabil = a.meses.some(m => m.das);
   const previstos = [...a.previstos];
   const comDas = new Set<string>();
   const meses = a.meses.map((m, i) => {
+    if (temNoContabil && (m.das || !a.mesesSemLancamento.includes(a.ano + '-' + String(i + 1).padStart(2, '0')))) return m;
     const competencia = i ? a.ano + '-' + String(i).padStart(2, '0') : a.ano - 1 + '-12';
     const valor = centavos(das.filter(l => l[0] === competencia).reduce((s, l) => s + l[1], 0));
     if (!valor) return m;
@@ -66,5 +68,5 @@ export function comODas(a: ApuracaoDaDefis, das: readonly LinhaDoDas[]): Apuraca
     comDas.add(a.ano + '-' + String(i + 1).padStart(2, '0'));
     return { ...m, das: valor };
   });
-  return { ...a, meses, previstos, mesesSemDados: a.mesesSemDados.filter(m => !comDas.has(m)) };
+  return comDas.size ? { ...a, meses, previstos, mesesSemDados: a.mesesSemDados.filter(m => !comDas.has(m)) } : a;
 }
