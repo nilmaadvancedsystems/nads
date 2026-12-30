@@ -611,18 +611,23 @@ export function criarEntregasDeDocumentosFirestore(pessoa: () => { nome: string;
         l.forEach(id => lote.update(doc(db, 'entregas', id), { ordemRota: ids.indexOf(id) }));
         return lote.commit();
       };
-      try {
-        await gravar(ids);
-        return { soAsMinhas: false };
-      } catch (err) {
-        // a regra antiga só deixava mexer no que era seu: grava ao menos as da pessoa
-        if (codigo(err) !== 'permission-denied' || temPapel('admin')) throw err;
-        const email = quem()?.email;
-        const minhas = ids.filter(id => naRota?.lista.find(p => p.id === id)?.entregadoPor === email);
-        if (!minhas.length || minhas.length === ids.length) throw err;
-        await gravar(minhas);
-        return { soAsMinhas: true };
-      }
+      let soAsMinhas = false;
+      const tudo = async () => {
+        try {
+          await gravar(ids);
+        } catch (err) {
+          // a regra antiga só deixava mexer no que era seu: grava ao menos as da pessoa
+          if (codigo(err) !== 'permission-denied' || temPapel('admin')) throw err;
+          const email = quem()?.email;
+          const minhas = ids.filter(id => naRota?.lista.find(p => p.id === id)?.entregadoPor === email);
+          if (!minhas.length || minhas.length === ids.length) throw err;
+          await gravar(minhas);
+          soAsMinhas = true;
+        }
+      };
+      // sem sinal, a ordem já vale no aparelho e sobe depois (a segunda gravação também espera aqui dentro)
+      await naoTrava(tudo(), 'a ordem da rota');
+      return { soAsMinhas };
     },
     async editar(e, competencia, zona, itens) {
       const p = updateDoc(doc(db, 'entregas', e.id), entregas.dadosDaEdicao(competencia, zona, itens)).then(() => linkMudou(e.clienteId));

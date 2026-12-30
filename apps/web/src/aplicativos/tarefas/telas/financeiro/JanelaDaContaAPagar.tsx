@@ -116,7 +116,7 @@ function TopicoPagamento({ vm }: { vm: VmJanelaDaContaAPagar }) {
   return (
     <Cartao titulo="Pagamento">
       <Linha rotulo="Data do pagamento"><CampoData valor={vm.dataPg} onMudar={vm.setDataPg} rotulo="Data do pagamento" /></Linha>
-      <Linha rotulo="Valor da conta"><span className="num">{formatos.reais(vm.existente.valor)}</span></Linha>
+      <Linha rotulo="Valor da conta"><span className="num">{formatos.reais(vm.valorDaConta)}</span></Linha>
       <Linha rotulo="Juros"><input className="usuario-campo cp-campo-curto" type="text" inputMode="decimal" value={vm.juros} onChange={e => vm.setJuros(e.target.value)} placeholder="0,00" aria-label="Juros" /></Linha>
       <Linha rotulo="Desconto"><input className="usuario-campo cp-campo-curto" type="text" inputMode="decimal" value={vm.desconto} onChange={e => vm.setDesconto(e.target.value)} placeholder="0,00" aria-label="Desconto" /></Linha>
       <Linha rotulo="Valor pago">

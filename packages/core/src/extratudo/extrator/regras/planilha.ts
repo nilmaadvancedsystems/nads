@@ -4,7 +4,7 @@
 // Origem: protótipo do Extrator (leitura.js: lerPlanilha).
 import { normalizarTexto } from '../../../formatos';
 import type { Lado, Lancamento } from '../tipos';
-import { centavos, lerData } from './texto';
+import { centavos, lerData, lerDataPassada } from './texto';
 
 export type Celula = unknown;
 
@@ -109,7 +109,8 @@ export function lancamentosDaPlanilha(linhas: Celula[][], lado: Lado, anoPadrao 
   const saida: Lancamento[] = [];
   let ultimo: Lancamento | null = null;
   for (const l of linhas.slice(inicio)) {
-    const data = k.data != null ? dataDaCelula(l[k.data], anoPadrao) : null;
+    // (a detecção das colunas segue com a data como está; só o lançamento volta para o ano passado)
+    const data = k.data != null && dataDaCelula(l[k.data], anoPadrao) ? lerDataPassada(l[k.data], anoPadrao) : null;
     const hist = k.hist != null ? texto(l[k.hist]) : '';
     if (!data) {
       // linha de continuação do histórico

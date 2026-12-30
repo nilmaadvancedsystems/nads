@@ -65,6 +65,8 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
   const [vencimento, setVencimento] = useState(dataBr(existente?.vencimento ?? ''));
   const [valor, setValor] = useState(valorNoCampo(existente?.valor ?? 0));
   const [linha, setLinha] = useState(existente?.linhaDigitavel ? financeiro.linhaFormatada(existente.linhaDigitavel) : '');
+  // como os campos abriram: só o que a pessoa mudou aqui é "não salvo" (a conta pode mudar no banco com a janela aberta)
+  const [aoAbrir] = useState({ valor, vencimento, linha });
   const [observacoes, setObservacoes] = useState(existente?.observacoes ?? '');
   // o funcionário a quem a conta paga: ela aparece na Carteira dele (12/11/2026)
   const [funcionarioUid, setFuncionarioUid] = useState(existente?.funcionario?.uid ?? '');
@@ -112,11 +114,21 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
     setFornecedorId(novo);
   }
 
+  /** o valor da conta com este campo: o mudado e ainda não salvo (o lido do boleto); sem mudança, ou vazio, o gravado */
+  const valorCom = (v: string) => (v !== aoAbrir.valor ? valorDigitado(v) : 0) || (existente?.valor ?? 0);
+  const valorDaConta = valorCom(valor);
+  const sugerirPago = (daConta: number, j: string, d: string) => valorNoCampo(financeiro.valorComJuros(daConta, valorDigitado(j), valorDigitado(d)));
+  /** o valor digitado leva junto o valor pago, se este ainda é o sugerido (o que a pessoa trocou à mão fica) */
+  function mudarValor(v: string) {
+    if (!paga && valorPago === sugerirPago(valorDaConta, juros, desconto)) setValorPago(sugerirPago(valorCom(v), juros, desconto));
+    setValor(v);
+  }
+
   /** o boleto lido: preenche o valor, o vencimento e a linha digitável (o que não achou fica como está) */
   function usarLeitura(l: financeiro.LeituraDoBoleto | null, origem: string) {
     if (!l) { setLeitura('Não achei a linha digitável ' + origem + '. Preencha o valor e o vencimento.'); return; }
     setLinha(financeiro.linhaFormatada(l.linha));
-    if (l.valor) { setValor(valorNoCampo(l.valor)); if (!paga) setValorPago(valorNoCampo(l.valor)); }
+    if (l.valor) { setValor(valorNoCampo(l.valor)); if (!paga) setValorPago(sugerirPago(l.valor, juros, desconto)); }
     if (l.vencimento) setVencimento(dataBr(l.vencimento));
     setLeitura('Li ' + origem + ': ' + [l.valor ? 'valor ' + formatos.reais(l.valor) : 'sem valor', l.vencimento ? 'vence ' + dataBr(l.vencimento) : 'sem vencimento'].join(' · ') + '. Confira.');
   }
@@ -159,7 +171,7 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
     novo: !id, existente, paga, situacao, fornecedores, contas, fornecedor,
     topico, setTopico,
     fornecedorId, escolherFornecedor, conta, setConta, documento, setDocumento, emissao, setEmissao, vencimento, setVencimento,
-    valor, setValor, linha, setLinha, observacoes, setObservacoes, recorrente, setRecorrente, quantidade, setQuantidade,
+    valor, setValor: mudarValor, valorDaConta, linha, setLinha, observacoes, setObservacoes, recorrente, setRecorrente, quantidade, setQuantidade,
     funcionarioUid, setFuncionarioUid, tipoDoVinculo, setTipoDoVinculo, pessoas,
     boleto, lendo, leitura,
     erros, fazendo,
@@ -248,8 +260,8 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
     // o pagamento
     dataPg, setDataPg, juros, desconto, valorPago, setValorPago, comprovante,
     /** os juros e o desconto refazem o valor pago (o valor da conta + juros − desconto) */
-    setJuros(v: string) { setJuros(v); setValorPago(valorNoCampo(financeiro.valorComJuros(existente?.valor ?? valorDigitado(valor), valorDigitado(v), valorDigitado(desconto)))); },
-    setDesconto(v: string) { setDesconto(v); setValorPago(valorNoCampo(financeiro.valorComJuros(existente?.valor ?? valorDigitado(valor), valorDigitado(juros), valorDigitado(v)))); },
+    setJuros(v: string) { setJuros(v); setValorPago(sugerirPago(valorDaConta, v, desconto)); },
+    setDesconto(v: string) { setDesconto(v); setValorPago(sugerirPago(valorDaConta, juros, v)); },
     async escolherComprovante(f: File | null) {
       if (!f) { setComprovante(null); return; }
       const lido = await lerArquivo(f);
@@ -258,13 +270,34 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
       // paga: sobe na hora; ainda não paga, sobe junto com o Pagar conta
       if (id && paga) { if (await anexarAgora(id, { ...lido, tipo: 'comprovante' })) toast('Comprovante anexado.'); } else setComprovante(lido);
     },
-    /** Pagar conta: grava o pagamento na conta; com o Pagar pelo Caixa, lança também a saída no Caixa */
+    /** Pagar conta: grava o pagamento na conta (e antes, o valor, o vencimento e a linha digitável mudados e ainda não salvos); com o
+     *  Pagar pelo Caixa, lança também a saída no Caixa */
     async pagar() {
       if (!existente) return;
       const p = { data: isoDaData(dataPg), valorPago: valorDigitado(valorPago), juros: valorDigitado(juros), desconto: valorDigitado(desconto) };
       const problemas = financeiro.conferirPagamento(p);
       setErros(problemas);
       if (problemas.length) return;
+      // o boleto lido (ou o digitado) que ainda não foi salvo: passa pela mesma conferência do Salvar e grava antes do pagamento
+      const linhaNova = linha.replace(/\D/g, '');
+      const mudouLinha = linha !== aoAbrir.linha && linhaNova !== (existente.linhaDigitavel ?? '');
+      const mudouVencimento = vencimento !== aoAbrir.vencimento && vencimento.trim() !== dataBr(existente.vencimento);
+      const mudou = mudouLinha || mudouVencimento || Math.round(valorDaConta * 100) !== Math.round(existente.valor * 100);
+      if (mudou) {
+        const r = {
+          id: existente.id, fornecedorId: existente.fornecedorId, conta: existente.conta, documento: existente.documento, emissao: existente.emissao,
+          vencimento: mudouVencimento ? isoDaData(vencimento) : existente.vencimento, valor: valorDaConta,
+          linhaDigitavel: mudouLinha ? linhaNova || undefined : existente.linhaDigitavel,
+          observacoes: existente.observacoes, recorrencia: existente.recorrencia, funcionario: existente.funcionario,
+        };
+        const daConta = financeiro.conferirContaAPagar(r);
+        if (mudouLinha && linhaNova && !financeiro.lerLinhaDigitavel(linhaNova, dia)) daConta.push('A linha digitável não confere: corrija ou apague.');
+        setErros(daConta);
+        if (daConta.length) { setTopico('conta'); return; }
+        setFazendo('pagar');
+        // sem a alteração gravada, nada de pagamento nem de saída no Caixa
+        try { await repo.alterarConta(r, quem); } catch (e) { setErros([mensagem(e, 'Não consegui salvar a alteração da conta.')]); setFazendo(''); return; }
+      }
       setFazendo('pagar');
       // pelo Caixa: a saída primeiro e, depois, o pagamento na conta; se o pagamento falhar, a saída sai (como antes de 30/10/2026)
       const noCaixa = comCaixa && peloCaixa;
@@ -280,7 +313,7 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
       }
       if (comprovante) { await anexarAgora(existente.id, { ...comprovante, tipo: 'comprovante' }); setComprovante(null); }
       setFazendo('');
-      toast(noCaixa ? 'Conta paga e lançada no Caixa.' : 'Conta paga.');
+      toast((noCaixa ? 'Conta paga e lançada no Caixa.' : 'Conta paga.') + (mudou ? ' A alteração da conta também foi salva.' : ''));
     },
     /** Desfazer o pagamento: a conta volta a ficar em aberto; a paga antes de 30/10/2026 tem a saída no Caixa, que sai junto */
     async desfazerPagamento() {

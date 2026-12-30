@@ -54,7 +54,10 @@ export function useRotaDeEntregas() {
     && (!pessoaValida || entregas.quemEntregou(e) === pessoaValida)
     && (!zonas.length || zonas.includes(e.zona)));
   // enquanto arrasta, a tela segue a ordem do dedo; ao soltar, grava e volta a seguir o banco
-  const visiveis = ordemNaTela ? ordemNaTela.map(id => filtradas.find(e => e.id === id)).filter((e): e is Entrega => !!e) : filtradas;
+  // (a parada que não estava na tela quando a ordem mudou — outro filtro, nova tentativa — entra no fim)
+  const visiveis = ordemNaTela
+    ? [...ordemNaTela.map(id => filtradas.find(e => e.id === id)).filter((e): e is Entrega => !!e), ...filtradas.filter(e => !ordemNaTela.includes(e.id))]
+    : filtradas;
   const porParada = entregas.paradasDaRota(visiveis, porId);
   const paradas = porParada.size;
   const jaComecou = hoje.lista.some(e => e.status === 'confirmada' && e.confirmadoEm && new Date(e.confirmadoEm).toDateString() === new Date().toDateString());
@@ -101,7 +104,8 @@ export function useRotaDeEntregas() {
     } catch (err) {
       avisar(textoDoErro(err, 'Não foi possível salvar a nova ordem.'), 'erro');
     } finally {
-      setOrdemNaTela(null);
+      // só a ordem desta gravação: a de outro toque dado enquanto isso continua na tela
+      setOrdemNaTela(o => (o === ids ? null : o));
     }
   }
   // organizar pela ordem fixa (11/11/2026: "cade a opcão de organizar pela rota fixa?"): o arrastar grava a ordem da rota

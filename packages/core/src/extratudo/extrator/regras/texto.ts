@@ -87,6 +87,19 @@ export function lerData(v: unknown, anoPadrao: number): string | null {
   return null;
 }
 
+/**
+ * A data de um extrato em que o ano veio do padrão (nada escrito no arquivo): sem o ano, no mês depois do de hoje, é do ano
+ * passado (30/12/2026: o "15/12" importado em janeiro ia para dezembro do ano que vem). A data com o ano escrito, e o
+ * anoPadrao que não é o de hoje (passado de propósito), valem como estão.
+ */
+export function lerDataPassada(v: unknown, anoPadrao: number): string | null {
+  const d = lerData(v, anoPadrao);
+  const hoje = new Date();
+  if (!d || anoPadrao !== hoje.getFullYear() || +d.slice(0, 4) !== anoPadrao || +d.slice(5, 7) <= hoje.getMonth() + 1) return d;
+  // com o ano escrito, a data não muda com o ano padrão
+  return lerData(v, anoPadrao - 1) ?? d;
+}
+
 /** Dia corrido (para medir distância entre datas 'aaaa-mm-dd'). */
 export function numeroDoDia(data: string): number {
   const p = data.split('-');

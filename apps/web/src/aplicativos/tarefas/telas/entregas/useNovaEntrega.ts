@@ -29,6 +29,13 @@ export interface DuplicataDoDocumento { id: string; rotulo: string; pedeFunciona
 /** Uma linha dos documentos da entrega (na ordem do Entregas: os tipos, o outro, as repetições). */
 export interface LinhaDoDocumento { chave: string; rotulo: string; semValor: boolean; pedeFuncionario: boolean; valor: string; funcionario: string; outro?: boolean; dup?: DuplicataDoDocumento }
 
+/** De onde veio o código para pagar: do PDF anexado (e o cliente que ele citou) ou da pasta/Financeiro de um cliente. */
+interface OrigemDoCodigo { de: 'pdf' | 'pasta'; clienteId: string | null }
+/** Uma busca do "Puxar guias" em andamento. mes: o da guia; impresso: alguma guia já trouxe o vencimento impresso. */
+interface BuscaDaPasta { clienteId: string; competencia: string; chave: string; mes: string; impresso: boolean; estimados: { tipo: string }[] }
+/** O que o "Puxar guias" pôs na entrega: sai junto quando o cliente muda. vencimento: null = não mexeu; '' = ficou em branco (regras diferentes). */
+interface VindosDaPasta { clienteId: string; marcados: string[]; valores: Record<string, string>; vencimento: string | null }
+
 const RASCUNHO = 'nilma_rascunho_nova_v1';
 const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '');
 const dataIso = (br: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
@@ -58,10 +65,15 @@ export function useNovaEntrega() {
   // folha de novembro entregue em dezembro entrava como dezembro e a janela da Folha do DP não a achava)
   const competenciaMexida = useRef(false);
   const competenciaAuto = useRef<string | null>(null);
-  const mudarCompetencia = (c: string) => { competenciaMexida.current = true; competenciaAuto.current = null; setCompetencia(c); };
+  const mudarCompetencia = (c: string) => {
+    if (buscaDaPasta.current && buscaDaPasta.current.competencia !== c) abandonarBusca();
+    competenciaMexida.current = true; competenciaAuto.current = null; setCompetencia(c);
+  };
   const [vencimento, setVencimentoIso] = useState('');
   const [vencimentoTexto, setVencimentoTexto] = useState('');
   const ultimoAuto = useRef<string | null>(null);
+  // refaz o vencimento automático mesmo com a competência e os documentos iguais (o próximo cliente)
+  const [refazerVencimento, setRefazerVencimento] = useState(0);
   const [marcados, setMarcados] = useState<string[]>([]);
   const [valores, setValores] = useState<Record<string, string>>({});
   const [funcionarios, setFuncionarios] = useState<Record<string, string>>({});
@@ -78,11 +90,16 @@ export function useNovaEntrega() {
   const [foto, setFoto] = useState<string | null>(null);
   const [fotoEhGuia, setFotoEhGuia] = useState(false);
   const [codigoPagamento, setCodigoPagamento] = useState<CodigoPagamento | null>(null);
+  const origemDoCodigo = useRef<OrigemDoCodigo | null>(null);
   const [pdfStatus, setPdfStatus] = useState('');
   const [guiasStatus, setGuiasStatus] = useState('');
   const [puxandoGuias, setPuxandoGuias] = useState(false);
   const guiasParaAnexar = useRef<Record<string, GuiaParaAnexar>>({});
   const guiasJaPuxadas = useRef<Record<string, boolean>>({});
+  const buscaDaPasta = useRef<BuscaDaPasta | null>(null);
+  const vindosDaPasta = useRef<VindosDaPasta | null>(null);
+  const marcadosAgora = useRef<string[]>([]);
+  useEffect(() => { marcadosAgora.current = marcados; }, [marcados]);
   const [erros, setErros] = useState<{ cliente?: string; competencia?: string; itens?: string }>({});
   const [salvando, setSalvando] = useState(false);
   const [adicionando, setAdicionando] = useState(false);
@@ -121,11 +138,13 @@ export function useNovaEntrega() {
   const tiposComRegra = marcados.filter(entregas.temVencimentoAutomatico).map(k => entregas.tipoPelaChave(k)?.rotulo || '').join('|');
   useEffect(() => {
     if (vencimento && vencimento !== ultimoAuto.current) { ultimoAuto.current = null; return; }
+    // as guias da pasta têm vencimentos diferentes: fica em branco (a competência da entrega daria o mês errado)
+    if (!vencimento && vindosDaPasta.current?.vencimento === '') return;
     const nova = entregas.vencimentoAutomatico(competencia, tiposComRegra ? tiposComRegra.split('|').map(tipo => ({ tipo })) : []);
     if (nova) { ultimoAuto.current = nova; setVencimentoIso(nova); setVencimentoTexto(dataBr(nova)); }
     else if (ultimoAuto.current) { ultimoAuto.current = null; setVencimentoIso(''); setVencimentoTexto(''); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [competencia, tiposComRegra]);
+  }, [competencia, tiposComRegra, refazerVencimento]);
 
   // ---- o cliente ----
   const q = busca.trim().toLowerCase();
@@ -148,6 +167,43 @@ export function useNovaEntrega() {
       if (com.length) setMesPassado(com[com.length - 1]);
     }).catch(() => undefined);
   }
+  function porCodigo(codigo: CodigoPagamento | null, origem: OrigemDoCodigo | null) {
+    origemDoCodigo.current = codigo ? origem : null;
+    setCodigoPagamento(codigo);
+  }
+  /** A busca da pasta deixou de valer (mudou o cliente ou a competência): o que ainda chegar dela é ignorado. */
+  function abandonarBusca() {
+    if (!buscaDaPasta.current) return;
+    guiasJaPuxadas.current[buscaDaPasta.current.chave] = false;
+    buscaDaPasta.current = null;
+    setPuxandoGuias(false);
+    setGuiasStatus('');
+  }
+  /** O cliente mudou (null = ainda sem cliente): sai o que era do anterior; o que a pessoa marcou à mão fica. */
+  function trocouCliente(novo: string | null) {
+    const o = origemDoCodigo.current;
+    if (o?.de === 'pasta' && o.clienteId !== novo) porCodigo(null, null);
+    // o PDF que não cita cliente nenhum fica: a pessoa escolhe o cliente depois de anexar
+    if (o?.de === 'pdf' && o.clienteId && novo && o.clienteId !== novo) {
+      porCodigo(null, null);
+      avisar('O código para pagar saiu: o PDF anexado é de outro cliente.', 'info');
+    }
+    if (buscaDaPasta.current?.clienteId !== novo) abandonarBusca();
+    const v = vindosDaPasta.current;
+    if (novo && (v || buscaDaPasta.current)?.clienteId === novo) return;
+    guiasParaAnexar.current = {};
+    setGuiasStatus('');
+    if (!v) return;
+    vindosDaPasta.current = null;
+    setMarcados(m => m.filter(k => !v.marcados.includes(k)));
+    setValores(x => Object.fromEntries(Object.entries(x).filter(([k, valor]) => !v.marcados.includes(k) && v.valores[k] !== valor)));
+    setDuplicatas(ds => ds.filter(d => !d.daPasta));
+    if (v.vencimento === null) return;
+    const data = v.vencimento;
+    setVencimentoIso(x => (x === data ? '' : x));
+    setVencimentoTexto(x => (x === dataBr(data) ? '' : x));
+    setRefazerVencimento(n => n + 1);
+  }
   function escolher(c: Cliente) {
     setEscolhido(c);
     setBusca(entregas.rotuloDoCliente(c));
@@ -156,8 +212,7 @@ export function useNovaEntrega() {
     setErros(e => ({ ...e, cliente: undefined }));
     if (modo === 'rota' && c.zona) setZona(c.zona);
     oferecerRepetir(c);
-    guiasParaAnexar.current = {};
-    setGuiasStatus('');
+    trocouCliente(c.id);
   }
 
   // ---- o rascunho no aparelho (assinatura e foto não existem aqui; o cliente e os documentos, sim) ----
@@ -171,7 +226,7 @@ export function useNovaEntrega() {
     if (r.avulso) { setAvulso(true); setAvulsoNome(String(r.avulsoNome || '')); }
     else if (r.selectedClienteId && porId.has(String(r.selectedClienteId))) { const c = porId.get(String(r.selectedClienteId)) as Cliente; setEscolhido(c); setBusca(entregas.rotuloDoCliente(c)); }
     else if (r.clienteInputValor) setBusca(String(r.clienteInputValor));
-    if (r.competencia) mudarCompetencia(String(r.competencia));
+    if (r.competencia) { competenciaMexida.current = true; setCompetencia(String(r.competencia)); }
     if (r.vencimento) { setVencimentoIso(String(r.vencimento)); setVencimentoTexto(dataBr(String(r.vencimento))); }
     if (r.zona) setZona(String(r.zona));
     if (Array.isArray(r.itensChecados)) setMarcados(r.itensChecados.map(String));
@@ -179,6 +234,7 @@ export function useNovaEntrega() {
     setValores((r.valoresState as Record<string, string>) || {});
     setFuncionarios((r.funcionarioState as Record<string, string>) || {});
     setDuplicatas(Array.isArray(r.duplicatasExtras) ? (r.duplicatasExtras as DuplicataDoDocumento[]) : []);
+    vindosDaPasta.current = (r.vindosDaPasta as VindosDaPasta | undefined) || null;
     avisar('Rascunho da entrega restaurado — confira antes de confirmar.', 'info');
   }, [clientes.carregada, porId, avisar]);
   useEffect(() => {
@@ -189,6 +245,7 @@ export function useNovaEntrega() {
         localStorage.setItem(RASCUNHO, JSON.stringify({
           quando: Date.now(), formMode: modo, selectedClienteId: escolhido?.id || null, clienteInputValor: busca, avulso, avulsoNome, competencia, vencimento, zona,
           itensChecados: marcados, outro, valoresState: valores, funcionarioState: funcionarios, duplicatasExtras: duplicatas,
+          vindosDaPasta: vindosDaPasta.current,
         }));
       } catch { /* sem armazenamento */ }
     }, 700);
@@ -196,33 +253,56 @@ export function useNovaEntrega() {
   }, [modo, escolhido, busca, avulso, avulsoNome, competencia, vencimento, zona, marcados, outro, valores, funcionarios, duplicatas]);
 
   // ---- o PDF e as guias da pasta ----
-  function aplicarDadosDoPdf(texto: string, imagem: string | null, tipo?: string): string[] {
-    const daPasta = !!tipo;
-    const d = entregas.dadosDoPdf(texto, clientes.lista, tipo);
+  function aplicarDadosDoPdf(texto: string, imagem: string | null, daPasta?: { busca: BuscaDaPasta; tipo: string }): string[] {
+    const d = entregas.dadosDoPdf(texto, clientes.lista, daPasta?.tipo);
     const achados: string[] = [];
     if (imagem) { setFotoEhGuia(true); setFoto(imagem); achados.push('foto'); }
     if (d.cliente && !daPasta) { escolher(d.cliente); achados.push('cliente'); }
+    if (d.tipo && daPasta) anotarDaPasta(daPasta.busca, d.tipo, d.valor);
     if (d.tipo) { setMarcados(m => (m.includes(d.tipo as string) ? m : [...m, d.tipo as string])); achados.push('tipo de documento'); }
     if (d.competencia && !daPasta) { mudarCompetencia(d.competencia); achados.push('competência'); }
-    aplicarPagamento(d, daPasta, achados);
+    aplicarPagamento(d, daPasta?.busca || null, achados);
     if (d.tipo && d.valor) { setValores(v => ({ ...v, [d.tipo as string]: d.valor as string })); achados.push('valor'); }
     return achados;
   }
+  /** Guarda o que a pasta pôs na entrega (a linha que já estava marcada à mão continua da pessoa). */
+  function anotarDaPasta(busca: BuscaDaPasta, tipo?: string, valor?: string | null): VindosDaPasta {
+    const v = (vindosDaPasta.current ??= { clienteId: busca.clienteId, marcados: [], valores: {}, vencimento: null });
+    if (tipo && !marcadosAgora.current.includes(tipo) && !v.marcados.includes(tipo)) v.marcados.push(tipo);
+    if (tipo && valor) v.valores[tipo] = valor;
+    return v;
+  }
+  /** O vencimento que veio da pasta: o automático não passa por cima dele. */
+  function vencimentoDaPasta(busca: BuscaDaPasta, data: string) {
+    anotarDaPasta(busca).vencimento = data;
+    ultimoAuto.current = null; setVencimentoIso(data); setVencimentoTexto(dataBr(data));
+  }
   /** O código para pagar e o vencimento do PDF (o impresso; sem ele, o da regra do tipo). */
-  function aplicarPagamento(d: entregas.DadosDoPdf, daPasta: boolean, achados: string[]) {
-    if (d.codigo) { setCodigoPagamento(d.codigo); achados.push(d.codigo.tipo === 'pix' ? 'código PIX' : 'código de barras'); }
+  function aplicarPagamento(d: entregas.DadosDoPdf, busca: BuscaDaPasta | null, achados: string[]) {
+    if (d.codigo) { porCodigo(d.codigo, busca ? { de: 'pasta', clienteId: busca.clienteId } : { de: 'pdf', clienteId: d.cliente?.id || null }); achados.push(d.codigo.tipo === 'pix' ? 'código PIX' : 'código de barras'); }
+    if (busca) {
+      if (d.vencimento) { busca.impresso = true; vencimentoDaPasta(busca, d.vencimento); achados.push('vencimento'); }
+      // a estimativa conta do mês da guia (o anterior ao da entrega) e não passa por cima do impresso em outra guia
+      else if (!busca.impresso && d.tipo && entregas.temVencimentoAutomatico(d.tipo)) {
+        busca.estimados.push({ tipo: entregas.tipoPelaChave(d.tipo)?.rotulo || '' });
+        vencimentoDaPasta(busca, entregas.vencimentoAutomatico(busca.mes, busca.estimados) || '');
+        achados.push('vencimento (estimado)');
+      }
+      return;
+    }
     if (d.vencimento) { ultimoAuto.current = null; setVencimentoIso(d.vencimento); setVencimentoTexto(dataBr(d.vencimento)); achados.push('vencimento'); }
-    else if (d.tipo && (d.competencia || daPasta)) {
+    else if (d.tipo && d.competencia) {
       const rot = entregas.tipoPelaChave(d.tipo)?.rotulo || '';
-      const v = entregas.vencimentoAutomatico(d.competencia || competencia, [{ tipo: rot }]);
+      const v = entregas.vencimentoAutomatico(d.competencia, [{ tipo: rot }]);
       if (v) { ultimoAuto.current = v; setVencimentoIso(v); setVencimentoTexto(dataBr(v)); achados.push('vencimento (estimado)'); }
     }
   }
   /** O DARF de um tributo puxado da pasta, na linha dele ("DARF INSS"); puxar de novo só troca o valor. */
-  function aplicarDarfDoTributo(texto: string, id: string, rotulo: string): string[] {
+  function aplicarDarfDoTributo(texto: string, id: string, rotulo: string, busca: BuscaDaPasta): string[] {
     const d = entregas.dadosDoPdf(texto, clientes.lista, 'darf');
     const achados: string[] = [];
-    aplicarPagamento(d, true, achados);
+    anotarDaPasta(busca);
+    aplicarPagamento(d, busca, achados);
     setErros(e => ({ ...e, itens: undefined }));
     setDuplicatas(ds => (ds.some(x => x.id === id)
       ? ds.map(x => (x.id === id ? { ...x, valor: d.valor || x.valor } : x))
@@ -236,6 +316,8 @@ export function useNovaEntrega() {
     try {
       const { texto, imagem } = await lerPdfDaGuia(a);
       if (!entregas.pdfCitaAlgum(texto, clientes.lista)) await repo.garantirTodosOsClientes();
+      // o código do PDF anterior sai antes: se este não tiver um, a entrega fica sem
+      porCodigo(null, null);
       const achados = aplicarDadosDoPdf(texto, imagem);
       setPdfStatus('');
       avisar((achados.length
@@ -255,10 +337,12 @@ export function useNovaEntrega() {
     const chave = c.id + '|' + g.aaaa + '-' + g.mm;
     if (guiasJaPuxadas.current[chave]) return;
     guiasJaPuxadas.current[chave] = true;
+    const busca: BuscaDaPasta = { clienteId: c.id, competencia, chave, mes: g.aaaa + '-' + g.mm, impresso: false, estimados: [] };
+    buscaDaPasta.current = busca;
+    // a busca pode levar minutos: se o cliente ou a competência mudou no meio, nada mais dela entra na entrega
+    const abandonada = () => buscaDaPasta.current !== busca;
     setPuxandoGuias(true);
     setGuiasStatus('Procurando as guias de ' + g.mm + '/' + g.aaaa + ' na pasta do cliente…');
-    // o código para pagar que já estava antes de puxar (o boleto do Financeiro não passa por cima dele nem do de uma guia)
-    let comCodigo = !!codigoPagamento;
     try {
       // as guias e a folha da pasta do cliente, o boleto de honorário do Financeiro (11/11/2026) e as entregas do cliente no
       // mês (12/11/2026: "guias que ja foram entregues nao devem ser puxadas por aqui"), ao mesmo tempo; sem sinal em 5 s
@@ -267,6 +351,7 @@ export function useNovaEntrega() {
         repo.guiasDaPasta(c, g), repo.boletoDoFinanceiro(c, competencia),
         Promise.race([repo.doClienteNoMes(c.id, competencia).catch(() => []), new Promise<Entrega[]>(r => setTimeout(() => r([]), 5000))]),
       ]);
+      if (abandonada()) return;
       if (!guias.length && !boletoAchado) { guiasJaPuxadas.current[chave] = false; setGuiasStatus('Não achei FGTS, DARF, DAS nem a folha de ' + g.mm + '/' + g.aaaa + ' na pasta do cliente, nem o boleto no Financeiro.'); return; }
       // todos os DARFs do mês, um por tributo (11/11/2026); com mais de um, cada um na sua linha ("DARF INSS", "DARF IRRF")
       const comoEntra = entregas.comoEntraAGuia(guias);
@@ -284,20 +369,22 @@ export function useNovaEntrega() {
         try {
           const arq = await repo.lerDoDrive(x.arquivo);
           const texto = await textoDoPdf(arq.bytes);
+          if (abandonada()) return;
           // a linha da guia: o documento da lista (fgts, darf, das) ou a do DARF daquele tributo
           const linha = comoEntra[k].principal ? x.guia.tipo : entregas.idsDosAnexosDasGuias([{ tipo: x.guia.tipo, tributo: x.tributo }])[0];
-          const achou = comoEntra[k].principal ? aplicarDadosDoPdf(texto, null, x.guia.tipo) : aplicarDarfDoTributo(texto, linha, comoEntra[k].rotulo);
-          if (achou.some(a => a.startsWith('código'))) comCodigo = true;
+          if (comoEntra[k].principal) aplicarDadosDoPdf(texto, null, { busca, tipo: x.guia.tipo }); else aplicarDarfDoTributo(texto, linha, comoEntra[k].rotulo, busca);
           guiasParaAnexar.current[linha] = { tipo: x.guia.tipo, tributo: comoEntra[k].principal ? '' : x.tributo, nome: x.arquivo.n, driveId: x.arquivo.i, tamanho: arq.tamanho, pdf: arq.tamanho <= entregas.LIMITE_PDF_ANEXO ? arq.base64 : null };
           trazidas.push(comoEntra[k].rotulo);
-        } catch { /* a próxima */ }
+        } catch { if (abandonada()) return; /* senão, a próxima */ }
       }
       // o boleto de honorário: o "Boleto" com o valor, o PDF anexado e o código para pagar (se nenhuma guia trouxe o dela)
       if (boleto) {
+        anotarDaPasta(busca, 'boleto', boleto.valor != null ? entregas.valorParaCampo(boleto.valor) : null);
         setMarcados(m => (m.includes('boleto') ? m : [...m, 'boleto']));
         if (boleto.valor != null) setValores(v => ({ ...v, boleto: entregas.valorParaCampo(boleto.valor) }));
-        if (!comCodigo && boleto.linha) setCodigoPagamento({ tipo: 'boleto', codigo: entregas.linhaDoBoleto(boleto.linha) });
-        if (!guias.length && boleto.vencimento) { ultimoAuto.current = null; setVencimentoIso(boleto.vencimento); setVencimentoTexto(dataBr(boleto.vencimento)); }
+        // (nem por cima do código que já estava antes de puxar)
+        if (!origemDoCodigo.current && boleto.linha) porCodigo({ tipo: 'boleto', codigo: entregas.linhaDoBoleto(boleto.linha) }, { de: 'pasta', clienteId: c.id });
+        if (!guias.length && boleto.vencimento) vencimentoDaPasta(busca, boleto.vencimento);
         const tamanho = boleto.pdf?.length || 0;
         guiasParaAnexar.current.boleto = { tipo: 'boleto', nome: boleto.arquivo, driveId: '', tamanho, pdf: boleto.pdf && tamanho <= entregas.LIMITE_PDF_ANEXO ? base64DosBytes(boleto.pdf) : null };
         trazidas.push('Boleto');
@@ -306,25 +393,28 @@ export function useNovaEntrega() {
       guiasJaPuxadas.current[chave] = false;
       if (!trazidas.length) avisar('Não consegui trazer as guias da pasta do cliente. Adicione à mão.', 'erro');
     } catch (e) {
+      if (abandonada()) return;
       // sem acesso ao mapa do Drive (quem não é admin nem contábil): fica como estava, sem aviso
       guiasJaPuxadas.current[chave] = false;
       const semAcesso = /permission/i.test(String((e as Error)?.message));
       setGuiasStatus(semAcesso ? '' : 'Não consegui procurar as guias agora. Tente de novo ou adicione à mão.');
       if (!semAcesso) console.warn('guias da pasta:', e);
     } finally {
-      setPuxandoGuias(false);
+      if (!abandonada()) { buscaDaPasta.current = null; setPuxandoGuias(false); }
     }
   }
 
   // ---- gravar ----
   function limpar(manterItens: boolean) {
+    trocouCliente(null);
     setEscolhido(null); setBusca(''); setAvulso(false); setAvulsoNome(''); setBanco(false); setBancoNome('');
     if (!manterItens) {
       setMarcados([]); setOutro(''); setOutroAberto(false); setValores({}); setFuncionarios({}); setDuplicatas([]); setPix(false); setPixValor('');
     }
     setVencimentoIso(''); setVencimentoTexto(''); ultimoAuto.current = null;
-    setFoto(null); setFotoEhGuia(false); setCodigoPagamento(null); setMesPassado(null); setDivergentes({});
-    guiasParaAnexar.current = {}; setGuiasStatus('');
+    // os documentos que ficaram para o próximo cliente têm o vencimento da regra de novo
+    if (manterItens) setRefazerVencimento(n => n + 1);
+    setFoto(null); setFotoEhGuia(false); porCodigo(null, null); setMesPassado(null); setDivergentes({});
     try { localStorage.removeItem(RASCUNHO); } catch { /* nada */ }
     if (manterItens) setTimeout(() => campoCliente.current?.focus(), 0);
   }
@@ -404,6 +494,7 @@ export function useNovaEntrega() {
     try {
       const id = await repo.adicionarCliente(nome);
       setEscolhido(entregas.clienteDaRotaDoDocumento(id, { nome, ativo: true }));
+      trocouCliente(id);
       setListaAberta(false);
       setErros(e => ({ ...e, cliente: undefined }));
       avisar('Cliente adicionado.');
@@ -426,12 +517,12 @@ export function useNovaEntrega() {
     zona, setZona, zonas: entregas.ZONAS,
     avulso, banco, avulsoNome, setAvulsoNome, bancoNome, setBancoNome,
     bancos: ['Banco do Brasil', 'Caixa', 'Sicoob', 'Sicredi', 'Bradesco', 'Itaú', 'Santander', 'Banco do Nordeste', 'Lotérica'],
-    alternarAvulso(v: boolean) { setAvulso(v); if (v) { setBanco(false); setBancoNome(''); } else setAvulsoNome(''); setEscolhido(null); setBusca(''); setListaAberta(false); setErros(e => ({ ...e, cliente: undefined })); },
-    alternarBanco(v: boolean) { setBanco(v); if (v) { setAvulso(false); setAvulsoNome(''); } else setBancoNome(''); setEscolhido(null); setBusca(''); setListaAberta(false); setErros(e => ({ ...e, cliente: undefined })); },
+    alternarAvulso(v: boolean) { setAvulso(v); if (v) { setBanco(false); setBancoNome(''); } else setAvulsoNome(''); setEscolhido(null); trocouCliente(null); setBusca(''); setListaAberta(false); setErros(e => ({ ...e, cliente: undefined })); },
+    alternarBanco(v: boolean) { setBanco(v); if (v) { setAvulso(false); setAvulsoNome(''); } else setBancoNome(''); setEscolhido(null); trocouCliente(null); setBusca(''); setListaAberta(false); setErros(e => ({ ...e, cliente: undefined })); },
     campoCliente,
     busca, escolhido, achados, listaAberta: listaAberta && !!q, ativo, setAtivo,
     oferecerNovo: !nomeExato && q.length >= 2,
-    digitarCliente(v: string) { setBusca(v); setEscolhido(null); setListaAberta(true); setAtivo(-1); setMesPassado(null); guiasParaAnexar.current = {}; setGuiasStatus(''); },
+    digitarCliente(v: string) { setBusca(v); setEscolhido(null); setListaAberta(true); setAtivo(-1); setMesPassado(null); trocouCliente(null); },
     abrirLista: () => setListaAberta(true),
     fecharLista: () => setListaAberta(false),
     teclaNaLista(tecla: string): boolean {
@@ -525,7 +616,7 @@ export function useNovaEntrega() {
       try { await navigator.clipboard.writeText(pixCodigo); avisar('Código Pix copiado.'); } catch { avisar('Não consegui copiar. Selecione o código à mão.', 'erro'); }
     },
     // ---- o PDF (Pelo link) ----
-    pdfStatus, anexarPdf, foto: fotoEhGuia ? foto : null, tirarFoto: () => { setFoto(null); setFotoEhGuia(false); },
+    pdfStatus, anexarPdf, foto: fotoEhGuia ? foto : null, tirarFoto: () => { setFoto(null); setFotoEhGuia(false); if (origemDoCodigo.current?.de === 'pdf') porCodigo(null, null); },
     erros,
     salvando,
     rotuloDoBotao: modo === 'link' ? 'Publicar no link do cliente' : 'Adicionar à rota',
