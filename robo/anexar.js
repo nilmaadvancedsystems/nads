@@ -13,7 +13,7 @@ const inoDe = arquivo => { try { return fs.statSync(arquivo, { bigint: true }).i
 function anexar(arquivo, texto) {
   if (!seguram) { fs.mkdirSync(path.dirname(arquivo), { recursive: true }); fs.appendFileSync(arquivo, texto); return; }
   let a = abertos.get(arquivo);
-  // outro programa trocou o arquivo (renomeou, refez)? Abre o que está no lugar agora. Só de tempo em tempo: olhar o caminho logo depois de escrever custa 38 ms lá
+  // outro programa trocou o arquivo (renomeou, refez)? Abre o que está no lugar agora. Só de tempo em tempo: olhar o caminho logo depois de escrever custa 38 ms lá, e muito mais com o disco ocupado
   if (a && Date.now() - a.em >= module.exports.confereMs) { if (inoDe(arquivo) !== a.ino) { fechar(arquivo); a = null; } else a.em = Date.now(); }
   if (!a) {
     fs.mkdirSync(path.dirname(arquivo), { recursive: true });
@@ -26,4 +26,4 @@ function anexar(arquivo, texto) {
 function segurar() { seguram++; }
 function soltar() { if (seguram && !--seguram) for (const k of [...abertos.keys()]) fechar(k); }
 
-module.exports = { anexar, segurar, soltar, confereMs: 2000, _abertos: abertos };
+module.exports = { anexar, segurar, soltar, confereMs: 30000, _abertos: abertos };

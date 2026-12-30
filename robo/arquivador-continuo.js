@@ -176,7 +176,8 @@ function iniciar(opcoes) {
   const siegDoRobo = () => { if (o.sieg !== undefined) return o.sieg; try { return require('./sieg'); } catch (e) { o.log('SIEG por chave: não carreguei o robo/sieg.js (' + e.message + ')'); return null; } };
   const estadoArq = path.join(pasta, 'estado.json');
   let estado = (() => { try { return JSON.parse(fs.readFileSync(estadoArq, 'utf8')); } catch (e) { return { decididos: {}, mes: {}, comparado: null }; } })();
-  const salvar = () => { try { fs.writeFileSync(estadoArq + '.tmp', JSON.stringify(estado)); fs.renameSync(estadoArq + '.tmp', estadoArq); } catch (e) { o.log('não gravei o estado:', e.message); } };
+  const escritaDoEstado = require('./gravar-no-fundo').criar({ arquivo: estadoArq, log: m => o.log(m) });
+  const salvar = () => { try { escritaDoEstado.agora(JSON.stringify(estado)); } catch (e) { o.log('não gravei o estado:', e.message); } };
 
   // o painel: o do arquivador.js quando roda dentro dele; sozinho, grava a atividade direto (com freio)
   const freio = []; const MAX = 60, JANELA = 10 * 60 * 1000;
@@ -413,6 +414,7 @@ function iniciar(opcoes) {
   // 26/10/2026 (a migração de ~307 mil): sem pausa no primeiro degrau; só o Drive muito lento espaça os lotes (1 min)
   const RITMOS = [{ lote: null, esperaMs: 0 }, { lote: 20, esperaMs: 0 }, { lote: 10, esperaMs: 60000 }];
   const LOTE_RAPIDO = 100, LOTE_MAXIMO = 200, LOTE_GOOGLE = 400;   // 30/12/2026: seis lotes folgados seguidos, 200; movendo direto no Google, três e 400
+  const COMPACTADO = /\.(zip|rar|7z)$/i;
   const LOTE_OCR = +(process.env.ARQ_LOTE_OCR || 12);   // escaneados por lote do OCR (3 trabalhadores: 4 rodadas)
   let nivelRitmo = 0, rapidos = 0, proximoCicloEm = 0, folgados = 0;
   function medirRitmo(varreduraMs, porArquivoMs) {
@@ -469,10 +471,10 @@ function iniciar(opcoes) {
   }
 
   /** zip ainda chegando: o diretório central não está lá. */
-  function zipInteiro(raiz, rel) {
+  async function zipInteiro(raiz, rel) {
     if (!/\.zip$/i.test(rel)) return true;
     // o pacote de transmissão do Sintegra (TED) tem extensão .zip e nunca abre como zip: não está "chegando" (27/10/2026)
-    try { const b = fs.readFileSync(path.join(raiz, rel)); if (A.ehTedSintegra(b)) return true; A.abrirZip(b); return true; } catch (e) { return false; }
+    try { const b = await fs.promises.readFile(path.join(raiz, rel)); if (A.ehTedSintegra(b)) return true; A.abrirZip(b); return true; } catch (e) { return false; }
   }
 
   // ---------------------------------------------------------------------------------------------------------------------
@@ -558,7 +560,7 @@ function iniciar(opcoes) {
     if (o.painel) o.painel.fazendo('arquivador-novo-leitura', texto);
     acomp.leitura(texto ? { texto, filas: filas(), porMinuto: Math.round(porMinuto()), em: new Date().toISOString() } : null);
   }
-  const salvarDeVezEmQuando = () => { if (Date.now() - salvoEm >= 30000) { salvoEm = Date.now(); salvar(); } };
+  const salvarDeVezEmQuando = () => { if (Date.now() - salvoEm >= 30000) { salvoEm = Date.now(); escritaDoEstado.gravar(JSON.stringify(estado)); } };
   /** A vez dos pedidos do site entre um lote e outro (a passada pode levar horas). */
   async function darAVez() {
     while (vez.length) { const p = vez.shift(); try { p.ok(await p.fn()); } catch (e) { p.erro(e); } }
@@ -620,6 +622,7 @@ function iniciar(opcoes) {
       const prontos = [];   // [{ org, v }]
       // os escaneados desta passada (26/10/2026): saem do lote comum e são lidos em lotes do OCR, vários ao mesmo tempo
       const filaOcr = [];   // [{ org, v }]
+      const filaCompactados = [];   // [{ org, v }]
       const opLote = Object.assign({}, op, { filaOcr }), opOcr = Object.assign({}, op, { loteOcr: true });
       let listagemMs = 0;
       const tratarPedaco = async (org, rels) => {
@@ -646,6 +649,8 @@ function iniciar(opcoes) {
         if (e && !(e.versao !== versaoIdx || Date.now() - e.tentativa >= 10 * 60000 || (Date.now() - e.desde >= esperaMs && e.tentativa - e.desde < esperaMs))) { conta.esperandoOriginal++; if (amostra.aguardando.length < 100) { amostra.aguardando.push(v.rel); amostra.vistos.push(v); } return; }
         leitura.porOrigem[org.id].achados++; conta.naFila++;
         if (amostra.pendentes.length < 200) { amostra.pendentes.push(v.rel); amostra.vistos.push(v); }
+        // o compactado fica para o fim da passada (30/12/2026): gravar os de dentro no G: leva minutos, e a fila inteira esperava por ele
+        if (!op.porPedido && COMPACTADO.test(v.rel) && !compactados.ehGrande(v.rel, v.tam)) { filaCompactados.push({ org, v }); return; }
         prontos.push({ org, v });
         if (org.principal && !op.porPedido && v.tam <= AQUECER_MAX) { aquecer.fila.push(path.join(org.raiz, v.rel)); adiantarLeituras(); }
       }
@@ -670,7 +675,7 @@ function iniciar(opcoes) {
         if (!fim && Date.now() - informadoEm < 5000 && informadoEm) return;
         informadoEm = Date.now();
         const f = filas();
-        const faltam = fim ? prontos.length : Math.max(prontos.length, Math.round(Object.values(f).reduce((s, n) => s + n, 0)));
+        const faltam = fim ? prontos.length + filaCompactados.length : Math.max(prontos.length + filaCompactados.length, Math.round(Object.values(f).reduce((s, n) => s + n, 0)));
         // a amostra só com o que ainda está na fila, chegando ou esperando (o que já foi decidido sai)
         const naFila = new Set(prontos.map(x => x.v.rel)), esperando = new Set(amostra.aguardando);
         amostra.pendentes = amostra.pendentes.filter(r => naFila.has(r));
@@ -733,12 +738,13 @@ function iniciar(opcoes) {
         if (seguir) await conferirRecentes();
       }
       if (seguir) { await conferirRecentes(); seguir = await drenar(1); }
+      while (seguir && filaCompactados.length) { prontos.push(...filaCompactados.splice(0, 5)); seguir = await drenar(1); }
       if (seguir) seguir = await drenarOcr(1);
       if (!seguir) { completa = false; for (const f of fontes) { try { await f.it.return(); } catch (e) { /* já fechou */ } } }
       if (parado) completa = false;
       // a passada inteira que parou no meio (o config mudou, a rotina antiga, o robô parando) não conta: a próxima é inteira
       if (inteira) { if (completa) modoDaInteira = modoChave; else ultimaInteiraEm = 0; }
-      resumo.restantes = prontos.length;
+      resumo.restantes = prontos.length + filaCompactados.length;
       // a pasta agora (a lista do site mostra só uma amostra; os números são de tudo)
       informarPasta(true);
       if (o.depurar) o.log('leitura ' + (inteira ? 'inteira' : 'do que mudou') + ': ' + JSON.stringify(leitura.porOrigem) + ' · ' + JSON.stringify(conta));
@@ -815,7 +821,8 @@ function iniciar(opcoes) {
     for (const { org, vs } of porOrigem.values()) {
       // o compactado grande (30/12/2026) é extraído no fundo e volta como pasta: não entra no lote
       const grande = v => { if (!org.principal || !compactados.ehGrande(v.rel, v.tam)) return false; if (cfg.emProducao) void compactados.pedir(v.rel); return true; };
-      const lote = vs.filter(v => !grande(v) && zipInteiro(org.raiz, v.rel)).map(v => v.rel);
+      const lote = [];
+      for (const v of vs) if (!grande(v) && await zipInteiro(org.raiz, v.rel)) lote.push(v.rel);
       if (!lote.length) continue;
       const porRel = new Map(vs.map(v => [v.rel, v]));
       const esperaVencida = rel => { const v = porRel.get(rel); const e = v && estado.aguardando[chaveDe(org, rel, v)]; return !!e && Date.now() - e.desde >= esperaMs; };
