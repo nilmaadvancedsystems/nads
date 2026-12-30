@@ -201,9 +201,9 @@ function colecaoDe(x) {
   return '?';
 }
 /** As coleções mais lidas desde a última vez: 'nome 12, outra 3'. */
-function resumoDasColecoes(quantas = 10) {
+function resumoDasColecoes(quantas = 10, semZerar) {
   const r = [...colecoes.entries()].sort((a, b) => b[1] - a[1]).slice(0, quantas).map(([k, n]) => k + ' ' + n).join(', ');
-  colecoes.clear();
+  if (!semZerar) colecoes.clear();
   return r;
 }
 
@@ -377,6 +377,12 @@ function instalar(db, opcoes) {
         if (c) log('leituras da última hora por coleção:', c);
       }, RESUMO_A_CADA_MS);
       if (r.unref) r.unref();
+      // o custo da partida, sem esperar a hora cheia (30/12/2026); não zera a conta da hora
+      const p = setTimeout(() => {
+        const h = contador.resumoDaHora(), c = resumoDasColecoes(10, true);
+        log('consumo da partida (10 min):', h.reduce((s, x) => s + x.leituras, 0), 'leituras —', h.slice(0, 8).map(x => x.tarefa + ' ' + x.leituras).join(', ') + (c ? ' — por coleção: ' + c : ''));
+      }, 10 * 60 * 1000);
+      if (p.unref) p.unref();
     }
     log('freio de consumo ligado (' + processo + '; teto ' + textoDoTeto(o) + ' em 10 min; ' + st.embrulhados.length + ' pontos do banco contados)');
     return st;

@@ -10,23 +10,27 @@
 const path = require('path');
 const { criar: criarLeitura, limitador, codigoDe, chave } = require('./leitura-pelo-google');
 
+const { PRECO } = require('./cota-do-google');
+
 const pedeCalma = e => {
   const cod = codigoDe(e), t = JSON.stringify((e && (e.errors || (e.response && e.response.data))) || '') + String(e && e.message || '');
   return cod === 429 || (cod === 403 && /rate|quota|limit/i.test(t));
 };
 
-/** o: { drive (com o acesso inteiro), leitor (o da Claudio Secretario), origem (a pasta dela no G:), raiz ('G:\\Meu Drive'), log, tempoMs, pausaMs, maxJuntas } */
+/** o: { drive (com o acesso inteiro), leitor (o da Claudio Secretario), origem (a pasta dela no G:), raiz ('G:\\Meu Drive'), log, tempoMs, pausaMs, maxJuntas, cota } */
 function criar(o) {
   // na pausa curta, espera: 48 de uma vez no G: seria pior do que 5 segundos parado
   const tempoMs = o.tempoMs || 30000, esperarMs = o.esperarMs == null ? 10000 : o.esperarMs;
   const vez = limitador({ maxJuntas: o.maxJuntas || 48, inicio: 24, pausaMs: o.pausaMs, log: o.log, nome: 'mover pelo Google', enquanto: 'movendo pelo G:' });
   // as pastas de destino, pela lista do Google (com o que já foi movido por aqui, que o G: leva uns segundos para mostrar)
-  const destinos = criarLeitura({ raiz: o.raiz, drive: o.drive, raizId: 'root', log: o.log, pausaMs: o.pausaMs, tempoMs });
+  const cota = o.cota || null;
+  const destinos = criarLeitura({ cota, raiz: o.raiz, drive: o.drive, raizId: 'root', log: o.log, pausaMs: o.pausaMs, tempoMs });
   const conta = { google: 0, g: 0 };
   const pelog = () => { conta.g++; return false; };
 
   /** Onde o arquivo está agora: 'destino', 'origem' ou 'outro'. */
   async function ondeEsta(id, para, nome, dePasta) {
+    if (cota) cota.gastar(PRECO.ver);
     const f = (await o.drive.files.get({ fileId: id, fields: 'id, name, parents' }, { timeout: tempoMs, retry: false })).data;
     const pais = f.parents || [];
     return pais.includes(para) && f.name === nome ? 'destino' : pais.includes(dePasta) ? 'origem' : 'outro';
@@ -49,6 +53,7 @@ function criar(o) {
     if (lista.has(k)) throw new Error('o destino apareceu no meio da execução: ' + alvo + ' (o original ficou)');
     lista.set(k, { id: f.id, name: nome });        // reservado: dois com o mesmo nome não vão juntos
     try {
+      if (cota) await cota.pegar(PRECO.mover, true);
       await vez.chamar(() => o.drive.files.update({ fileId: f.id, addParents: para, removeParents: dePasta, requestBody: { name: nome }, fields: 'id' }, { timeout: tempoMs, retry: false }));
     } catch (e) {
       if (e.pausado) { lista.delete(k); return pelog(); }
@@ -72,7 +77,7 @@ function criar(o) {
   async function tirar(de) {
     const f = o.leitor.lido(de);
     if (!f || !(await vez.esperar(esperarMs))) return pelog();
-    try { await vez.chamar(() => o.drive.files.update({ fileId: f.id, requestBody: { trashed: true }, fields: 'id' }, { timeout: tempoMs, retry: false })); }
+    try { if (cota) await cota.pegar(PRECO.mover, true); await vez.chamar(() => o.drive.files.update({ fileId: f.id, requestBody: { trashed: true }, fields: 'id' }, { timeout: tempoMs, retry: false })); }
     catch (e) { const cod = codigoDe(e); if (pedeCalma(e) || !(cod >= 400 && cod < 500)) vez.frear(e); return pelog(); }   // pôr duas vezes na lixeira dá no mesmo
     o.leitor.marcarSaida(de);
     conta.google++;

@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const { PRECO } = require('./cota-do-google');
 const PASTA = 'application/vnd.google-apps.folder';
 const chave = s => String(s).normalize('NFC').toLowerCase();
 
@@ -59,6 +60,8 @@ function criar(o) {
   const pastas = new Map();      // caminho relativo -> { em, p: promessa de Map(nome -> arquivo) }
   const guardados = new Map();   // caminho -> { em, b, f }: o que a leitura adiantada já trouxe
   const conta = { google: 0, g: 0 };
+  const cota = o.cota || null, maxPeloG = o.maxPeloG == null ? 16 : o.maxPeloG;   // a cota do Google por minuto (cota-do-google.js)
+  let peloG = 0;
   const vez = limitador({ maxJuntas: o.maxJuntas, pausaMs, log, nome: 'leitura pelo Google', enquanto: 'lendo pelo G:' });
   const chamar = vez.chamar, ativo = vez.ativo;
   const usados = new Map();      // caminho -> arquivo do Google cujo conteúdo o lote leu e conferiu (quem move por lá usa o id)
@@ -93,6 +96,7 @@ function criar(o) {
   async function listar(id) {
     const m = new Map(); let pageToken;
     do {
+      if (cota) cota.gastar(PRECO.listar);
       const r = (await chamar(() => o.drive.files.list({ q: "'" + id + "' in parents and trashed = false", fields: 'nextPageToken, files(id, name, size, md5Checksum, mimeType, modifiedTime)', pageSize: 1000, pageToken }, { timeout: tempoMs, retry: false }))).data;
       // o nome repetido na mesma pasta aparece no G: como "nome (1)": não dá para saber qual é qual
       for (const f of r.files || []) { const k = chave(f.name); m.set(k, m.has(k) ? null : f); }
@@ -113,6 +117,12 @@ function criar(o) {
     p.catch(() => { if ((pastas.get(k) || {}).p === p) pastas.delete(k); });
     return p;
   }
+  /** A cota do minuto acabou: este é lido no G:, e vale como o do Google se o md5 for o que o Google informa. */
+  async function lerNoG(caminho, f) {
+    peloG++;
+    try { const b = await fs.promises.readFile(caminho); return crypto.createHash('md5').update(b).digest('hex') === f.md5Checksum ? { b, f, peloG: true } : null; }
+    catch (e) { return null; } finally { peloG--; }
+  }
   /** O conteúdo pelo Google, com o md5 conferido; null quando não dá (aí é pelo G:). */
   async function baixar(caminho) {
     if (!ativo()) return null;
@@ -124,6 +134,7 @@ function criar(o) {
       if (!m.has(nome)) m = await pasta(dir, Date.now() - 60000);   // chegou depois da lista: olha de novo, no máximo 1x por minuto
       const f = m.get(nome);
       if (!f || !f.md5Checksum || !(+f.size > 0) || +f.size > maxTam) return null;
+      if (cota && !cota.tentar(PRECO.ler)) { if (peloG < maxPeloG) return await lerNoG(caminho, f); await cota.pegar(PRECO.ler); }
       const r = await chamar(() => o.drive.files.get({ fileId: f.id, alt: 'media' }, { responseType: 'arraybuffer', timeout: tempoMs, retry: false }));
       const b = Buffer.from(r.data);
       return crypto.createHash('md5').update(b).digest('hex') === f.md5Checksum ? { b, f } : null;
@@ -144,7 +155,7 @@ function criar(o) {
     const x = await baixar(caminho);
     if (!x) return false;
     tirar(caminho);
-    guardados.set(caminho, { em: Date.now(), b: x.b, f: x.f }); bytes += x.b.length;
+    guardados.set(caminho, { em: Date.now(), b: x.b, f: x.f, peloG: x.peloG }); bytes += x.b.length;
     return true;
   }
   /** O arquivo para o lote: { b, mtime }. O que não existe mais no G: dá ENOENT, como o fs.readFile. */
@@ -154,7 +165,8 @@ function criar(o) {
     if (s && s.size === st.size && Math.abs(s.mtime - st.mtimeMs) <= 2000) throw Object.assign(new Error('ENOENT: já saiu da pasta: ' + caminho), { code: 'ENOENT' });
     const x = tirar(caminho) || await baixar(caminho);
     if (x && x.b.length === st.size && Math.abs(Date.parse(x.f.modifiedTime) - st.mtimeMs) <= 2000) {
-      conta.google++; if (usados.size > 5000) usados.clear(); usados.set(caminho, x.f);
+      if (x.peloG) conta.g++; else conta.google++;
+      if (usados.size > 5000) usados.clear(); usados.set(caminho, x.f);
       return { b: x.b, mtime: st.mtime };
     }
     conta.g++; usados.delete(caminho);
