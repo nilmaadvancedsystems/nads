@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Downloads</title>
+<link rel="stylesheet" href="baixados.css">
+</head>
+<body>
+<section id="caixa" aria-label="Downloads">
+  <header><h1>Downloads</h1><button type="button" class="texto" id="limpar">Limpar lista</button><button type="button" class="ico" id="fechar" title="Fechar (Esc)" aria-label="Fechar"></button></header>
+  <ul id="lista"></ul>
+  <div id="vazio" hidden><span id="vazio-figura"></span><b>Nada baixado ainda</b><span>O que você baixar no nads aparece aqui.</span></div>
+  <p id="erro" role="alert" hidden></p>
+  <footer id="pe">
+    <button type="button" id="destino" title="Trocar a pasta"><span id="destino-figura"></span><span class="duas"><small>Salvar em</small><b id="pasta"></b></span></button>
+    <label><span>Perguntar onde salvar</span><input type="checkbox" role="switch" id="perguntar" aria-label="Perguntar onde salvar a cada download"></label>
+  </footer>
+  <footer id="escolhidos" hidden><button type="button" class="ico" id="soltar" title="Desmarcar" aria-label="Desmarcar"></button><span id="quantos" role="status"></span><button type="button" class="botao" id="tirar">Tirar da lista</button><button type="button" class="botao forte" id="mover">Mover para…</button></footer>
+</section>
+<script src="baixados.js"></script>
+</body>
+</html>

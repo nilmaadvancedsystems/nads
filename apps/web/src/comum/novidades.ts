@@ -13,6 +13,10 @@ export const NOVIDADES = {
   /** as Anotações (21/12/2026: "uma anotação no estilo notion, para anotar coisas na pegada scratchpad"): a janela (popup) e o botão ao
    *  lado do ponto; cada pessoa vê só as suas páginas. Liberada para todos no mesmo dia, a pedido do dono ("libera pra todo mundo") */
   anotacoes: { desde: '21/12/2026', aprovada: true },
+  /** o Fiscal sem Minhas empresas no menu (30/12/2026: 'Remove ou oculta a funcao "minhas empresas" para quem tem o cargo do fiscal') */
+  'fiscal-sem-minhas-empresas': { desde: '30/12/2026', aprovada: true },
+  /** o botão das Anotações no topo com a palavra "Nota rápida" no lugar do lápis (30/12/2026: 'troca esse botao por "Nota Rapida"') */
+  'nota-rapida': { desde: '30/12/2026', aprovada: true },
   /** o WhatsApp dos clientes (08/12/2026: "muda pra dev isso o mais rapido possivel"): o módulo, a aba do balão e o aviso; ficou
    *  para todos por umas horas, e voltou a ser só do modo desenvolvedor; fora dele, só o Gustavo.S (robos.usaOWhatsapp, 10/12/2026).
    *  Liberado para toda a equipe em 22/12/2026, a pedido do dono ("libera pro povo"): fechado de novo

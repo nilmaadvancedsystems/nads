@@ -32,6 +32,34 @@ let hora = 500; const c = new Calado(() => hora);
 assert.ok(!c.ligado()); assert.ok(!c.acabou()); c.alternar(); assert.ok(c.ligado()); assert.ok(!c.acabou());
 hora += CALADO_MS; assert.ok(!c.ligado()); assert.ok(c.acabou(), 'a hora acabou: redesenha'); assert.ok(!c.acabou(), 'uma vez só');
 c.alternar(); c.alternar(); assert.ok(!c.ligado()); assert.ok(!c.acabou(), 'desligado à mão já redesenhou');
+// os downloads: o nome, o lugar livre, a lista que fica de uma vez para a outra
+const fs = require('fs'), path = require('path');
+const { Baixados, nomeSeguro, lugarLivre, abreDireto, mover, trocar, GUARDA } = require('./baixar');
+assert.deepEqual(['nota.pdf', '..\\..\\x.exe', 'a:b?.pdf', '', '..', 'CON.txt', 'fim. '].map(nomeSeguro), ['nota.pdf', 'x.exe', 'a_b_.pdf', 'arquivo', 'arquivo', '_CON.txt', 'fim']);
+const tem = new Set([path.join('P', 'a.pdf'), path.join('P', 'a (1).pdf')]);
+assert.equal(lugarLivre('P', 'a.pdf', p => tem.has(p)), path.join('P', 'a (2).pdf'), 'nunca por cima');
+assert.ok(abreDireto('C:/x/nota.pdf')); assert.ok(!abreDireto('C:/x/Setup.EXE')); assert.ok(!abreDireto('C:/x/a.js'));
+const pd = fs.mkdtempSync(path.join(require('os').tmpdir(), 'nads-baixar-')), b1 = new Baixados(pd, pd);
+const x1 = b1.novo('um.pdf', 100, 'https://a/b'), x2 = b1.novo('dois.pdf', 300, 'blob:x');
+assert.equal(x2.url, '', 'o blob não dá para baixar de novo'); x1.recebido = 100; x2.recebido = 100; assert.equal(b1.andamento(), 0.5);
+b1.novo('sem tamanho', 0, ''); assert.equal(b1.andamento(), 2); b1.itens.shift();
+fs.writeFileSync(path.join(pd, 'parcial'), 'oi'); mover(path.join(pd, 'parcial'), path.join(pd, 'sub', 'um.pdf'));
+fs.writeFileSync(path.join(pd, 'v.txt'), 'velho'); fs.writeFileSync(path.join(pd, 'n'), 'novo'); assert.equal(trocar(path.join(pd, 'n'), path.join(pd, 'v.txt')), path.join(pd, 'v.txt')); assert.equal(fs.readFileSync(path.join(pd, 'v.txt'), 'utf8'), 'novo');
+fs.mkdirSync(path.join(pd, 'preso.txt')); fs.writeFileSync(path.join(pd, 'n'), 'novo'); assert.equal(trocar(path.join(pd, 'n'), path.join(pd, 'preso.txt')), path.join(pd, 'preso (1).txt'), 'o que não deixa trocar fica, e o novo vai ao lado');
+Object.assign(x1, { estado: 'pronto', caminho: path.join(pd, 'sub', 'um.pdf') }); b1.perguntar = true; b1.pasta = path.join(pd, 'não tem'); b1.tirar([x2.id]);
+assert.ok(b1.achar(x2.id), 'o que está baixando não sai da lista'); assert.equal(b1.destino(), pd, 'a pasta sumiu: a de sempre');
+const b2 = new Baixados(pd, pd); assert.equal(b2.perguntar, true); assert.deepEqual(b2.paraATela().map(x => [x.nome, x.pasta, x.sumiu]), [['um.pdf', 'sub', false]], 'só o que terminou volta');
+fs.unlinkSync(x1.caminho); assert.ok(b2.paraATela()[0].sumiu);
+for (let n = 0; n < GUARDA + 9; n++) b2.novo('n' + n, 1, '').estado = 'pronto';
+assert.ok(b2.itens.length <= GUARDA + 1); fs.rmSync(pd, { recursive: true, force: true });
+// o arquivo aberto aqui dentro: o que cabe na prévia e onde ela fica
+const { cabeNaPrevia, nomeDoEndereco, lugares } = require('./previa');
+const SITE_T = 'https://nads.exemplo', GUARDADO = 'https://firebasestorage.googleapis.com/v0/b/x/o/drive%2Fabc%2FGuia%2011-2026.pdf?alt=media';
+for (const u of ['', 'about:blank', 'blob:' + SITE_T + '/1', GUARDADO]) assert.ok(cabeNaPrevia(u, '', SITE_T), u);
+for (const u of [SITE_T + '/cliente', 'https://wa.me/55', 'blob:https://outro/1', 'https://firebasestorage.googleapis.com.outro/x']) assert.ok(!cabeNaPrevia(u, '', SITE_T), u);
+assert.ok(!cabeNaPrevia('', 'width=720,height=520', SITE_T), 'a janelinha de imprimir continua janela');
+assert.equal(nomeDoEndereco(GUARDADO), 'Guia 11-2026.pdf');
+const lg = lugares({ width: 1280, height: 820 }, 48); assert.ok(lg.arquivo.y > lg.caixa.y && lg.arquivo.x + lg.arquivo.width < lg.caixa.x + lg.caixa.width && lg.caixa.y + lg.caixa.height < 820);
 // a atualização: só instala sozinha escondida há meia hora e sem cartão; o recado vale uma vez
 const { ligarAtualizacao, podeInstalar, voltarEscondido, ESCONDIDA_HA_MS } = require('./atualizar');
 const livre = { pronta: '1.0.0', visivel: false, cartoes: 0, escondidaHa: ESCONDIDA_HA_MS };

@@ -3,7 +3,7 @@
 // na Conferência. Grava na hora, com o registro no histórico.
 import { empresas, robos, sci, tarefas, formatos } from '@nads/core';
 import { useEffect, useMemo, useState } from 'react';
-import { ehDiretor, podeTrocarRazaoSocial } from '../../../casca/navegacao';
+import { ehDiretor, podeMexerNoCadastro, podeTrocarRazaoSocial } from '../../../casca/navegacao';
 import { useRetorno } from '@nads/ui';
 import { abrirWhatsapp } from '../../../../../comum/abrirWhatsapp';
 import { useNovidade } from '../../../../../comum/novidades';
@@ -103,6 +103,8 @@ export function useDadosDaEmpresa(rota: string) {
   })();
   return {
     empresa: c.empresa,
+    /** muda os dados do cadastro (a identificação, os sócios e o regime); o júnior só vê (30/12/2026) */
+    podeMexer: podeMexerNoCadastro(operador),
     /** a identificação (Entregas) e o CNPJ do cadastro do nads (as empresas novas, pela Receita) */
     entregas: identificacao,
     cnpj,
@@ -119,6 +121,7 @@ export function useDadosDaEmpresa(rota: string) {
      */
     gravarDadosManuais(t: { cnpj: string; fantasia: string; inscricaoEstadual: string; endereco: string }): string | null {
       if (c.carregando) return null;
+      if (!podeMexerNoCadastro(operador)) return 'Você não muda os dados do cadastro.';
       let novo = c.cadastro;
       if (formatos.limparDocumento(t.cnpj) !== (c.cadastro.cnpj || '') && formatos.limparDocumento(t.cnpj) !== formatos.limparDocumento(cnpj)) {
         const r = empresas.cadastro.definirDocumento(novo, t.cnpj, c.por, new Date());

@@ -10,7 +10,7 @@ import { TopoProvider } from '../../../comum/topo';
 import { ABAS_DO_PAINEL, type AbaDoPainel } from '../telas/dp/abasDoPainel';
 import { registrarTelas } from './adiantarTela';
 import { CascaTarefas } from './CascaTarefas';
-import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, CARTEIRA_PARA_O_FINANCEIRO, ehDoPonto, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
+import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, caminhoDeVolta, CARTEIRA_PARA_O_FINANCEIRO, ehDoPonto, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
 import { useOperador, type Operador } from './operador';
 import type { IdPaginaAdmin } from '../../admin/casca/navegacao';
 
@@ -178,7 +178,7 @@ export function AplicacaoAberta() {
   // as Comissões da equipe e o Enviar holerites saíram da Carteira para o Financeiro (12/11/2026): os links antigos levam para lá
   if (app === 'carteira' && CARTEIRA_PARA_O_FINANCEIRO[pagina]) return <Navigate to={caminhoDaPagina('financeiro', CARTEIRA_PARA_O_FINANCEIRO[pagina])} replace />;
   const a = aplicacoesDe(op).find(x => x.id === app);
-  if (!a) return <Navigate to={caminhoDaPagina('minhas-empresas', 'empresas')} replace />;
+  if (!a) return <Navigate to={caminhoDeVolta(op)} replace />;
   // o Encontrar do Arquivo físico (23/12/2026): na tela nova a busca fica nas Prateleiras; o link antigo vai com o que procurava
   if (a.id === 'arquivo-fisico' && pagina === 'encontrar' && arquivoFisicoNovo) return <Navigate to={{ pathname: caminhoDaPagina('arquivo-fisico', 'caixas'), search: params.toString() }} replace />;
   // os links antigos do Cadastro (Sistema e agentes, Painel do robô e Uso do sistema foram para o site do admin; 22/10/2026) e

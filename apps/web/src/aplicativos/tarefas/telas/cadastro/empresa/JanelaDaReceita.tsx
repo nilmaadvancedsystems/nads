@@ -71,7 +71,7 @@ export function JanelaDaReceita({ consulta: vm }: { consulta: Consulta }) {
 
         <footer className="modal-actions">
           <span className="hint receita-pe">
-            {!vm.podeGravar ? 'Só o sênior, o diretor e o admin salvam no cadastro.'
+            {!vm.podeGravar ? 'Só o pleno, o sênior, o diretor e o admin salvam no cadastro.'
               : vm.paraEscolher ? 'Só o que estiver marcado vai para o cadastro.' : 'Tudo igual: salve só a conferência.'}
           </span>
           <button type="button" className="btn btn-outline" onClick={vm.fechar}>Fechar</button>

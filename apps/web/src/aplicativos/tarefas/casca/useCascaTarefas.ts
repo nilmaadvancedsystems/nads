@@ -71,7 +71,7 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   // Outros colaboradores (24/11/2026): só o Sênior, o Diretor e o Dono, com a novidade (no modo desenvolvedor, o nível do ⚡)
   const nivelDoInicio = useNivelDoInicio();
   const comColaboradores = useNovidade('outros-colaboradores') && tarefas.delegadas.veOutrosColaboradores(nivelDoInicio);
-  const quantas = tarefasNoInicio ? tarefas.delegadas.contarAbas(delegadas.lista().tarefas.filter(t => !tarefas.delegadas.pedeDocumentos(t)), delegadas.eu()?.uid || '') : null;
+  const quantas = tarefasNoInicio ? tarefas.delegadas.contarAbas(delegadas.lista().tarefas.filter(tarefas.delegadas.naListaDasTarefas), delegadas.eu()?.uid || '') : null;
   return {
     // a Tarefas não tem uma empresa aberta: a trilha fica só com o caminho (Vitor, 05/10/2026: sem o "Vitor · Sair da
     // conta" — sair fica no avatar)

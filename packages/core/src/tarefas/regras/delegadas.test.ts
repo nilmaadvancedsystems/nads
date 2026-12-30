@@ -641,9 +641,20 @@ describe('delegar documentos no Início novo (13/11/2026)', () => {
     expect(d.acoesDosDocumentos(t, 'eu')).toEqual([]);
     expect(d.situacaoDosDocumentos(t)).toBe('Ana ainda não visualizou.');
     expect(d.situacaoDosDocumentos({ ...t, visualizadaEm: '2026-11-13T10:05:00Z' })).toMatch(/visualizou e ainda não confirmou/);
-    const confirmada = d.gravacaoDasMudancas(t, { status: 'concluida' }, ana, '2026-11-13T11:00:00Z');
-    expect(confirmada.linhas.map(l => l.texto)).toEqual(['Confirmou o recebimento', 'Concluiu a tarefa']);
-    expect(d.situacaoDosDocumentos(confirmada.tarefa)).toBe('Ana confirmou o recebimento.');
+    // confirmar não encerra: a tarefa segue com ela até o Concluir (30/12/2026)
+    const confirmada = d.gravacaoDasMudancas(t, { status: 'andamento' }, ana, '2026-11-13T11:00:00Z');
+    expect(confirmada.linhas.map(l => l.texto)).toEqual(['Confirmou o recebimento']);
+    expect(d.emAberto(confirmada.tarefa)).toBe(true);
+    expect(d.situacaoDosDocumentos(confirmada.tarefa)).toBe('Ana confirmou o recebimento e ainda não concluiu.');
+    expect(d.acoesDosDocumentos(confirmada.tarefa, 'ana').map(a => a.id)).toEqual(['concluirEnvio']);
+    expect(d.lembraDeConfirmar({ ...confirmada.tarefa, visualizadaEm: '2026-11-13T10:05:00Z' }, 'ana')).toBe(false);
+    const concluida = d.gravacaoDasMudancas(confirmada.tarefa, { status: 'concluida' }, ana, '2026-11-13T12:00:00Z');
+    expect(concluida.linhas.map(l => l.texto)).toEqual(['Concluiu a tarefa']);
+    expect(d.situacaoDosDocumentos(concluida.tarefa)).toBe('Ana confirmou o recebimento e concluiu.');
+    // a reaberta que já tinha sido confirmada não pede de novo
+    expect(d.acoesDosDocumentos({ ...concluida.tarefa, status: 'pendente' }, 'ana').map(a => a.id)).toEqual(['concluirEnvio']);
+    // nas Tarefas: o documento em aberto só na aba dele; o concluído, também nas Concluídas
+    expect([d.naListaDasTarefas(t), d.naListaDasTarefas(concluida.tarefa), d.naListaDasTarefas(tarefa({}))]).toEqual([false, true, true]);
   });
   it('o lembrete de 10 em 10 min: só o envio visualizado e sem confirmar, para quem recebeu', () => {
     const t = tarefa({ tipo: 'envio', visualizadaEm: '2026-11-13T10:05:00Z' });

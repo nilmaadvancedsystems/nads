@@ -36,7 +36,7 @@ export function useLembreteDoRecebimento(abrir: (id: string) => void) {
       perguntando.current = false;
       if (r === 'abrir') abrirAgora.current(t.id);
       if (r === 'confirmar') {
-        try { await repo.salvar(t.id, { status: 'concluida' }); toast('Recebimento confirmado.'); } catch (e) { toast('Não confirmei: ' + (e instanceof Error ? e.message : String(e))); }
+        try { await repo.salvar(t.id, { status: 'andamento' }); toast('Recebimento confirmado. A tarefa fica aberta até você concluir.'); } catch (e) { toast('Não confirmei: ' + (e instanceof Error ? e.message : String(e))); }
       }
     }
     const agora = () => { void lembrar(); };

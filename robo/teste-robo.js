@@ -682,11 +682,52 @@ igual('mesma conta com e sem zeros à esquerda',
 // --- arquivo mandado pelo nads para o Claudio Secretario (envios-do-nads.js) ---
 const en = require('./envios-do-nads');
 const envioNads = { competencia: '2026-09', partes: 2, tamanho: 5, nome: 'pasta/sub/extrato.pdf' };
-igual('junta os pedaços na ordem', en.montarEnvio(envioNads, [{ n: 1, dados: Buffer.from('de') }, { n: 0, dados: Buffer.from('abc') }]).buffer.toString(), 'abcde');
-igual('nome sem caminho', en.montarEnvio(envioNads, [{ n: 0, dados: Buffer.from('abc') }, { n: 1, dados: Buffer.from('de') }]).nome, 'extrato.pdf');
-igual('faltou pedaço', en.montarEnvio(envioNads, [{ n: 0, dados: Buffer.from('abc') }]).erro, 'faltam partes do arquivo (1 de 2)');
-igual('tamanho diferente do anunciado', en.montarEnvio(envioNads, [{ n: 0, dados: Buffer.from('ab') }, { n: 1, dados: Buffer.from('de') }]).erro, 'o arquivo chegou incompleto');
-igual('competência inválida', en.montarEnvio(Object.assign({}, envioNads, { competencia: '2026-13' }), []).erro, 'competência inválida');
+const montarDe = (envio, ...ps) => en.montarEnvio(envio, async i => (ps[i] == null ? null : Buffer.from(ps[i])));
+const esperarEnvioNads = (async () => {
+  const certo = await montarDe(envioNads, 'abc', 'de');
+  igual('junta os pedaços na ordem', certo.buffer.toString(), 'abcde');
+  igual('nome sem caminho', certo.nome, 'extrato.pdf');
+  igual('faltou pedaço', (await montarDe(envioNads, 'abc')).erro, 'faltam partes do arquivo (1 de 2)');
+  igual('chegou menos que o anunciado', (await montarDe(envioNads, 'ab', 'de')).erro, 'o arquivo chegou incompleto');
+  igual('chegou mais que o anunciado', (await montarDe(envioNads, 'abc', 'def')).erro, 'o arquivo chegou incompleto');
+  igual('competência inválida', (await montarDe({ ...envioNads, competencia: '2026-13' })).erro, 'competência inválida');
+  // o limite de 50 MB (30/12/2026)
+  const MB = 1024 * 1024, parte = Buffer.alloc(900 * 1024, 7);
+  const cheio = t => en.montarEnvio({ ...envioNads, tamanho: t, partes: Math.ceil(t / parte.length) }, async i => parte.subarray(0, Math.min(parte.length, t - i * parte.length)));
+  igual('arquivo de 50 MB passa inteiro', (await cheio(50 * MB)).buffer.length, 50 * MB);
+  igual('acima de 50 MB não passa', (await cheio(50 * MB + 1)).erro, 'tamanho fora do limite');
+
+  // a fila de verdade com um banco de mentira: os grandes um de cada vez, o pequeno não espera, ninguém é tratado duas vezes
+  const abertos = new Set(), vezes = {}, apagados = [];
+  let juntos = 0, pequenoComGrande = false;
+  const envio = (id, tamanho) => {
+    const dados = { status: 'pendente', competencia: '2026-13', nome: id, tamanho, partes: 1, cliente: '', codigo: '' };
+    const ref = {
+      async update(m) {
+        if (m.status === 'gravando') {
+          vezes[id] = (vezes[id] || 0) + 1; abertos.add(id);
+          juntos = Math.max(juntos, [...abertos].filter(x => x !== 'pequeno').length);
+          if (abertos.has('pequeno') && abertos.size > 1) pequenoComGrande = true;
+        } else abertos.delete(id);
+        await new Promise(s => setTimeout(s, 15));
+      },
+      collection: () => ({ select: () => ({ get: async () => ({ docs: [{ ref: { delete: async () => { apagados.push(id); } } }] }) }) }),
+    };
+    return { id, ref, data: () => dados, get: k => dados[k] };
+  };
+  let avisar;
+  const consulta = { where: () => consulta, limit: () => consulta, onSnapshot: f => { avisar = f; return () => {}; }, get: async () => ({ docs: [] }) };
+  const si = global.setInterval, st = global.setTimeout;
+  global.setInterval = () => 0; global.setTimeout = (f, ms) => (ms > 1000 ? 0 : st(f, ms));
+  try { en.iniciarEnviosDoNads({ collection: () => consulta }, () => {}); } finally { global.setInterval = si; global.setTimeout = st; }
+  const lista = { docs: [envio('g1', 20 * MB), envio('g2', 30 * MB), envio('g3', 40 * MB), envio('pequeno', 1000)], size: 4, docChanges: () => [] };
+  avisar(lista); avisar(lista);
+  await new Promise(s => setTimeout(s, 400));
+  igual('envio grande: um de cada vez', juntos, 1);
+  igual('envio pequeno não espera o grande', pequenoComGrande, true);
+  igual('cada envio tratado uma vez', vezes, { pequeno: 1, g1: 1, g2: 1, g3: 1 });
+  igual('os pedaços saem do banco', apagados.sort(), ['g1', 'g2', 'g3', 'pequeno']);
+})();
 // o arquivo da equipe para o cliente (26/11/2026): a marca no campo cliente e a pasta DO ESCRITÓRIO pelo mapa
 igual('envio ao cliente: a área pela marca', en.areaDoEnvioAoCliente('@area-do-cliente/dp'), 'dp');
 igual('envio ao cliente: área desconhecida não vale', en.areaDoEnvioAoCliente('@area-do-cliente/outra'), null);
@@ -1442,7 +1483,7 @@ const esperarDataDoImpresso = (async () => {
   igual('PGDAS-D: sem código, apuração torta ou arquivo que não é PDF, o item trava', [P.motivoDoItem({ codigo: 0, periodo: '2026-09', pdf }) !== '', P.motivoDoItem({ codigo: 58, periodo: '09/2026', pdf }) !== '', P.motivoDoItem({ codigo: 58, periodo: '2026-09', pdf: Buffer.alloc(300, 65) }) !== '', P.motivoDoItem(null) !== ''], [true, true, true, true]);
 }
 
-Promise.all([esperarExtratos, esperarSieg, esperarFaxina, esperarSubstituidos, esperarDataDoImpresso]).then(() => {
+Promise.all([esperarEnvioNads, esperarExtratos, esperarSieg, esperarFaxina, esperarSubstituidos, esperarDataDoImpresso]).then(() => {
   console.log(falhas ? '\n' + falhas + ' de ' + total + ' testes FALHARAM' : total + ' testes, todos passaram');
   process.exit(falhas ? 1 : 0);
 });

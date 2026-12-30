@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clienteNoTexto, destinoDaAjuda, mesNoTexto, ondeVaiNaAjuda, andamentoDoEnvio, envioFeitoDoDocumento, pastaPeloCaminho, situacaoDoEnvioFeito, competenciaDe, competenciaValida, MAX_ENVIO, nomeParaEnviar, ondeVai, partesDoArquivo, problemaDoArquivo } from '.';
+import { clienteNoTexto, destinoDaAjuda, mesNoTexto, ondeVaiNaAjuda, andamentoDoEnvio, envioFeitoDoDocumento, pastaPeloCaminho, situacaoDoEnvioFeito, competenciaDe, competenciaValida, MAX_ENVIO, MAX_ENVIO_SECRETARIO, aosPedacos, quantasPartes, porcentoDoEnvio, TAMANHO_DA_PARTE, nomeParaEnviar, ondeVai, partesDoArquivo, problemaDoArquivo } from '.';
 
 describe('Ajudar o Claude', () => {
   const a = { nome: 'ALFA COMERCIO LTDA', cliente: '1 - ALFA COMERCIO LTDA', codigo: '1' };
@@ -55,6 +55,23 @@ describe('envio para o Claudio Secretario', () => {
     expect(problemaDoArquivo({ nome: 'a', tamanho: 10 })).toBe('');
     expect(competenciaDe(new Date(2026, 8, 30))).toBe('2026-09');
     expect(competenciaValida('2026-13')).toBe(false);
+  });
+
+  it('o arquivo grande do Drive: até 200 MB, lido aos pedaços', async () => {
+    // só o Enviar para o Claudio Secretário pede o limite grande (o Mandei e o que usa o padrão continuam em 25 MB)
+    expect(problemaDoArquivo({ nome: 'a', tamanho: MAX_ENVIO + 1 }, MAX_ENVIO_SECRETARIO)).toBe('');
+    expect(problemaDoArquivo({ nome: 'a', tamanho: MAX_ENVIO_SECRETARIO }, MAX_ENVIO_SECRETARIO)).toBe('');
+    expect(problemaDoArquivo({ nome: 'a', tamanho: MAX_ENVIO_SECRETARIO + 1 }, MAX_ENVIO_SECRETARIO)).toBe('passa de 200 MB');
+    // 200 MB são 228 pedaços: a regra do banco e o robô aceitam até 240
+    expect(quantasPartes(MAX_ENVIO_SECRETARIO)).toBe(228);
+    expect([quantasPartes(0), quantasPartes(1), quantasPartes(TAMANHO_DA_PARTE), quantasPartes(TAMANHO_DA_PARTE + 1)]).toEqual([0, 1, 1, 2]);
+    // o arquivo que já está na memória vira leitura aos pedaços; o que já é, passa como está
+    const bytes = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const a = aosPedacos({ nome: 'x.pdf', bytes });
+    expect([a.nome, a.tamanho, Array.from(await a.ler(4, 8)), Array.from(await a.ler(8, 12))]).toEqual(['x.pdf', 10, [4, 5, 6, 7], [8, 9]]);
+    const grande = { nome: 'g.zip', tamanho: 5, ler: async () => new Uint8Array(0) };
+    expect(aosPedacos(grande)).toBe(grande);
+    expect([porcentoDoEnvio(0, 228), porcentoDoEnvio(57, 228), porcentoDoEnvio(227, 228), porcentoDoEnvio(228, 228), porcentoDoEnvio(1, 0)]).toEqual(['0%', '25%', '99%', '100%', '']);
   });
 
   it('andamento e destino', () => {

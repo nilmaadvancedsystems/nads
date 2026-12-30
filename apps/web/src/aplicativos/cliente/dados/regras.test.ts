@@ -213,7 +213,7 @@ describe('o app no celular (13/11/2026)', () => {
     expect(ultimaEmpresa([])).toBe('');
   });
   it('as abas de baixo: o Início e as Solicitações (as guias e os documentos ficam no cabeçalho)', () => {
-    expect(abasDoCelular(['inicio', 'documentos', 'dp', 'chamados', 'empresa'])).toEqual(['inicio', 'dp']);
+    expect(abasDoCelular(['inicio', 'documentos', 'dp', 'solicitacoes', 'chamados', 'empresa'])).toEqual(['inicio', 'dp', 'solicitacoes']);
     expect(abasDoCelular(['inicio', 'empresa'])).toEqual(['inicio']);
   });
 });

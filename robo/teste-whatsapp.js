@@ -737,6 +737,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('o Claude recebe a pergunta da nuvem', recebida.includes('me manda o boleto'));
     igual('o mesmo pedido não é atendido duas vezes', await C.atender(db, db.doc('whatsappInterpretacoes/p1'), { rodar: async () => '{"opcao": 1}' }), null);
     const args = C.argumentos();
+    igual('entender a mensagem também é com o Opus 5.6', args[args.indexOf('--model') + 1], process.env.WHATSAPP_CLAUDE_MODELO || 'claude-opus-5-6');
     verdade('o Claude roda sem nenhuma ferramenta e sem guardar sessão', args[args.indexOf('--tools') + 1] === '' && args.includes('--no-session-persistence'));
     db._docs.set('whatsappInterpretacoes/p2', { status: 'pendente', pergunta: 'x' });
     await C.atender(db, db.doc('whatsappInterpretacoes/p2'), { rodar: async () => { throw new Error('limite de uso'); } });
