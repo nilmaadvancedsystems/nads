@@ -16,7 +16,7 @@ describe('os feriados de Taiobeiras (Decreto 4068/2026)', () => {
     expect(dicaDoFeriado(feriadoDoDia('2026-04-21')!)).toBe('Tiradentes · Feriado');
     expect(dicaDoFeriado(feriadoDoDia('2026-04-20')!)).toBe('Ponto facultativo');
     expect(rotuloDoFeriado(feriadoDoDia('2026-12-24')!)).toBe('Expediente até 11h');
-    expect(rotuloDoFeriado(feriadoDoDia('2026-12-31')!)).toBe('Expediente até 13h');
+    expect(rotuloDoFeriado(feriadoDoDia('2026-12-31')!)).toBe('Expediente até 11h');
     expect(feriadoDoDia('2026-11-16')).toBeNull();
   });
 });

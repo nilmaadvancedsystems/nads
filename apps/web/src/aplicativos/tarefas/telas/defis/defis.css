@@ -7,7 +7,9 @@
 .defis-folha{width:max-content;margin:0 auto;padding:16px;}
 .defis-folha .planilha-tabela{background:#fff;color:#000;}
 /* só as bordas que a planilha tem: a grade clara e as linhas listradas saem */
-.defis-folha .planilha-tabela td{border-color:transparent;}
+.defis-folha .planilha-tabela td{border:0 solid transparent;}
+/* o sombreado das linhas pares é de toda tabela do nads (nads.css); aqui não, mas o contorno da célula que se digita fica */
+.defis-folha .planilha-tabela > tbody > tr > td:not(.editavel:hover):not(:has(> .planilha-campo)){box-shadow:none;}
 .defis-folha .planilha-tabela tbody tr,.defis-folha .planilha-tabela tbody tr:hover{background:none !important;}
 .defis-folha .planilha-tabela tbody tr > td{background:none;}
 /* a barra de rolagem da página sai enquanto a planilha está aberta ("ranca essa barra"); a roda do mouse continua rolando */
@@ -24,6 +26,6 @@ html:has(.defis-papel)::-webkit-scrollbar,body:has(.defis-papel)::-webkit-scroll
 .defis-digitar .cart-servicos-tabela td .campo-reais input[type="text"]:focus{outline:none !important;}
 /* a célula de digitar (09/12/2026): a mão e um contorno leve ao passar; o campo ocupa a célula inteira */
 .defis-folha .planilha-tabela td.editavel{cursor:text;}
-.defis-folha .planilha-tabela td.editavel:hover{box-shadow:inset 0 0 0 1px #8ab4f8;}
-.defis-folha .planilha-tabela td:has(> .planilha-campo){padding:0;box-shadow:inset 0 0 0 2px #1a73e8;}
+.defis-folha .planilha-tabela > tbody > tr > td.editavel:hover{box-shadow:inset 0 0 0 1px #8ab4f8 !important;}
+.defis-folha .planilha-tabela > tbody > tr > td:has(> .planilha-campo){padding:0;box-shadow:inset 0 0 0 2px #1a73e8 !important;}
 .defis-folha .planilha-campo{width:100%;height:100%;min-height:18px;box-sizing:border-box;border:0;outline:none;padding:1px 3px;font:inherit;color:#1f4e9e;background:#fff;text-align:inherit;}

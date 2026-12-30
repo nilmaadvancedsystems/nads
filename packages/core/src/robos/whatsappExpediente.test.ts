@@ -11,11 +11,11 @@ describe('os feriados no WhatsApp (22/12/2026)', () => {
     expect(quandoAEquipeVolta(br('2026-12-25T10:00:00'))).toBe('na segunda-feira, a partir das 7h30');
     expect(foraDoHorario(br('2026-12-25T10:00:00'))).toBe('Hoje é feriado (Natal): a resposta vem por aqui mesmo na segunda-feira, a partir das 7h30.');
   });
-  it('a véspera de Natal vai até as 11h, e a do Ano Novo até as 13h', () => {
+  it('a véspera de Natal e a do Ano Novo vão até as 11h', () => {
     expect(foraDoHorario(br('2026-12-24T10:59:00'))).toBe('');
     expect(foraDoHorario(br('2026-12-24T11:00:00'))).toBe('Hoje o expediente é só até as 11h (Véspera de Natal): a resposta vem por aqui mesmo na segunda-feira, a partir das 7h30.');
-    expect(foraDoHorario(br('2026-12-31T12:59:00'))).toBe('');
-    expect(foraDoHorario(br('2026-12-31T13:00:00'))).toContain('só até as 13h (Véspera de Ano Novo)');
+    expect(foraDoHorario(br('2026-12-31T10:59:00'))).toBe('');
+    expect(foraDoHorario(br('2026-12-31T11:00:00'))).toContain('só até as 11h (Véspera de Ano Novo)');
     expect(quandoAEquipeVolta(br('2026-12-24T06:00:00'))).toBe('hoje, a partir das 7h30');
   });
   it('o dia comum, o ponto facultativo e o feriado nacional de um ano sem decreto', () => {

@@ -40,7 +40,8 @@ export const FERIADOS: readonly Feriado[] = [
   // o decreto diz 13h; o escritório fecha às 11h (23/12/2026: "o expediente dia 24/12 é até as 11hrs")
   { data: '2026-12-24', nome: 'Véspera de Natal', tipo: 'meio-expediente', ate: '11:00' },
   { data: '2026-12-25', nome: 'Natal', tipo: 'feriado' },
-  { data: '2026-12-31', nome: 'Véspera de Ano Novo', tipo: 'meio-expediente', ate: '13:00' },
+  // o decreto diz 13h; o escritório fecha às 11h (30/12/2026: "Véspera de Ano Novo, expediente ate 11h")
+  { data: '2026-12-31', nome: 'Véspera de Ano Novo', tipo: 'meio-expediente', ate: '11:00' },
   { data: '2027-01-01', nome: 'Ano Novo', tipo: 'feriado' },
 ];
 
