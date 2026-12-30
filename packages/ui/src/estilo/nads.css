@@ -4383,6 +4383,7 @@ button.cofre-pessoa:hover{background:var(--hover-bg);}
 .cofre-logins{margin:0 18px 18px;border:1px solid var(--border);border-radius:10px;}
 .cofre-logins-titulo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--border);}
 .cofre-logins-titulo .fraco{font-size:var(--fs-12);}
+.cofre-logins-titulo .cofre-pessoa-tirar{margin-left:auto;}
 .cofre-logins ul{list-style:none;margin:0;padding:0 14px;}
 .cofre-logins li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border);}
 .cofre-logins li:first-child{border-top:0;}

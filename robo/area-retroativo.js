@@ -33,6 +33,12 @@ const dormir = ms => new Promise(ok => setTimeout(ok, ms));
 const ESPERA_MS = 3 * 60 * 1000;
 const MAX_TENTATIVAS = 5;
 
+/** A guia no que a Área já tem: pelo id; no DAE e no DAM, também o valor (30/12/2026: os de valores diferentes são guias diferentes). */
+function chaveDaGuia(g) {
+  const id = require('./envios-do-nads').idDaGuiaDoCliente(g);
+  return g.tipo === 'DAE' || g.tipo === 'DAM' ? id + '|' + Number(g.valor).toFixed(2) : id;
+}
+
 /** O que já está na Área da empresa: { tamanhos, guias, links }. */
 async function oQueJaTem(db, codigo) {
   const N = require('./envios-do-nads');
@@ -45,7 +51,10 @@ async function oQueJaTem(db, codigo) {
         r.tamanhos.add(Number(d.get('tamanho')) || 0);
       });
     }
-    (await area.collection('guias').select().get()).docs.forEach(d => r.guias.add(d.id));
+    (await area.collection('guias').select('tipo', 'competencia', 'valor').get()).docs.forEach(d => {
+      const doisNoMes = /^(?:dae|dam)-(?:\d+-)?\d{4}-\d{2}-(\d+)$/.exec(d.id);
+      r.guias.add(doisNoMes ? chaveDaGuia({ tipo: d.get('tipo'), competencia: d.get('competencia'), valor: d.get('valor'), codigo: doisNoMes[1] }) : d.id);
+    });
   }
   return r;
 }
@@ -63,7 +72,7 @@ function publicadorDoPedido(codigo, tem, conta, doCliente, partes = {}) {
       if ((!doCliente && JA_TEM_LUGAR.test(nome)) || tem.tamanhos.has(a.buffer.length)) { conta.repetidos++; continue; }
       if (conta.publicados >= MAX_ARQUIVOS) { conta.fora.push(nome + ': passou de ' + MAX_ARQUIVOS); continue; }
       const guia = !doCliente && /\.pdf$/i.test(nome) ? await Promise.resolve(lerGuia(db, nome, a.buffer, codigo)).catch(() => null) : null;
-      if (guia && tem.guias.has(N.idDaGuiaDoCliente(guia))) { conta.repetidos++; continue; }
+      if (guia && tem.guias.has(chaveDaGuia(guia))) { conta.repetidos++; continue; }
       const r = await E.publicarEnviado(db, Object.assign({}, p, { arquivos: [a] }), log, { so: codigo, lerGuia: async () => null, aceita: () => true,
         extra: doCliente ? { antigo: true, doCliente: true } : { antigo: true }, ...(partes.lerTexto ? { lerTexto: partes.lerTexto } : {}) });
       conta.publicados += r.publicados;

@@ -10,8 +10,10 @@ export function TelaDeBloqueio({ vm }: { vm: VmCofre }) {
   const [codigo, setCodigo] = useState('');
   if (vm.estado === 'carregando') return null;
   const titulo = vm.estado === 'erro' ? 'O cofre não abriu' : vm.estado === 'novo' ? 'O cofre ainda não existe'
-    : 'Liberando o seu acesso';
+    : vm.estado === 'tirado' ? 'O seu acesso foi tirado' : 'Liberando o seu acesso';
   const texto = vm.estado === 'erro' ? vm.erro : vm.estado === 'novo' ? 'Crie o cofre para guardar as senhas gov.br e os certificados.'
+    // o acesso tirado não volta sozinho (o dono, 30/12/2026)
+    : vm.estado === 'tirado' ? 'O cofre abre de novo quando alguém com acesso liberar em Senhas › Acesso.'
     // sem pedir permissão (Vitor, 19/11/2026: "Liberar sozinho"): o pedido sai sozinho e quem tem acesso libera sozinho
     : 'O cofre libera a equipe sozinho: abre assim que alguém com acesso estiver com o nads aberto.';
   return (
@@ -25,7 +27,7 @@ export function TelaDeBloqueio({ vm }: { vm: VmCofre }) {
         {vm.dev && <p className="cofre-dev">{vm.avisoDev}</p>}
         {vm.estado === 'erro' && <button type="button" className="btn btn-outline" onClick={() => location.reload()}><Icone nome="repeat" />Tentar de novo</button>}
         {vm.estado === 'novo' && <BotaoAcao carregando={vm.ocupado} textoCarregando="Criando…" disabled={vm.dev} onClick={() => void vm.criar()}><Icone nome="lock" />Criar o cofre</BotaoAcao>}
-        {(vm.estado === 'sem-chave' || vm.estado === 'aguardando') && vm.comAcesso.length > 0 && (
+        {(vm.estado === 'sem-chave' || vm.estado === 'aguardando' || vm.estado === 'tirado') && vm.comAcesso.length > 0 && (
           <div className="cofre-bloqueio-quem">
             <span className="hint">Quem pode liberar</span>
             <ul>
@@ -33,7 +35,7 @@ export function TelaDeBloqueio({ vm }: { vm: VmCofre }) {
             </ul>
           </div>
         )}
-        {vm.estado !== 'novo' && vm.estado !== 'erro' && (
+        {vm.estado !== 'novo' && vm.estado !== 'erro' && vm.podeUsarCodigo && (
           <form className="cofre-bloqueio-codigo" onSubmit={e => { e.preventDefault(); if (codigo.trim()) void vm.recuperar(codigo); }}>
             <span className="hint">ou abra com o código de recuperação</span>
             <span className="cofre-bloqueio-linha">

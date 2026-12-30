@@ -37,18 +37,65 @@ const abrir = (alvo: string) => renderHook(() => useTarefaAberta(alvo, voltar, v
 beforeEach(() => {
   eu = ANA; admin = false; localStorage.clear();
   for (const f of [salvar, excluir, criar, fixarLink, modal, toast, voltar]) f.mockReset();
-  modal.mockResolvedValue(true); criar.mockResolvedValue('novo');
+  modal.mockResolvedValue('todas'); criar.mockResolvedValue('novo');
 });
 afterEach(cleanup);
 
-it('excluir a próxima da recorrente cancela, encerra a repetição e avisa antes', async () => {
+it('excluir todas: a próxima da recorrente fica cancelada e a repetição acaba', async () => {
   lista = [tarefa('a', { status: 'concluida', ...rec('2026-12-28') }), tarefa('b', rec('2027-01-28', 'a'))];
   const h = abrir('b');
   await act(async () => { await h.result.current.excluir(); });
-  expect(modal.mock.calls[0][0].texto).toMatch(/como Cancelada\. A repetição acaba: as próximas não nascem\./);
+  expect(modal.mock.calls[0][0].texto).toMatch(/como Cancelada\..*Todas: a repetição acaba\./);
+  expect(criar).not.toHaveBeenCalled();
   expect(salvar).toHaveBeenCalledWith('b', { status: 'cancelada' });
   expect(excluir).not.toHaveBeenCalled();
   expect(voltar).toHaveBeenCalled();
+});
+
+it('excluir só esta: a próxima nasce com o id fixo e a excluída fica cancelada, sem voltar', async () => {
+  lista = [tarefa('a', { status: 'concluida', ...rec('2026-12-28') }), tarefa('b', rec('2027-01-28', 'a'))];
+  modal.mockResolvedValue('esta');
+  const h = abrir('b');
+  await act(async () => { await h.result.current.excluir(); });
+  expect(modal.mock.calls[0][0].botoes.map((b: { rotulo: string }) => b.rotulo)).toEqual(['Cancelar', 'Só esta', 'Todas']);
+  expect(modal.mock.calls[0][0].texto).toContain('Só esta: a próxima fica para 01/03/2027');
+  expect(criar.mock.calls.map(c => [c[0].recorrencia.ancora, c[2]])).toEqual([['2027-02-28', 'rec-a-2027-02-28']]);
+  expect(salvar).toHaveBeenCalledWith('b', { status: 'cancelada' });
+  expect(excluir).not.toHaveBeenCalled();
+  // depois de recarregar: nem a excluída nem a próxima nascem de novo
+  const depois = [lista[0], { ...lista[1], status: 'cancelada' as const }, tarefa('rec-a-2027-02-28', rec('2027-02-28', 'a'))];
+  expect(tarefas.delegadas.proximasDasRecorrentes(depois).filter(p => !p.jaTem)).toEqual([]);
+});
+
+it('só esta em duas abas: a mesma próxima, com o mesmo id', async () => {
+  lista = [tarefa('a', rec('2026-12-28'))];
+  modal.mockResolvedValue('esta');
+  const abas = [abrir('a'), abrir('a')];
+  await act(async () => { await Promise.all(abas.map(h => h.result.current.excluir())); });
+  expect(new Set(criar.mock.calls.map(c => c[2]))).toEqual(new Set(['rec-a-2027-01-28']));
+  expect(excluir).toHaveBeenCalledWith('a');
+});
+
+it('só esta: se a próxima não nasce, a de agora não sai', async () => {
+  lista = [tarefa('a', rec('2026-12-28'))];
+  modal.mockResolvedValue('esta'); criar.mockRejectedValue(new Error('sem conexão'));
+  const h = abrir('a');
+  await act(async () => { await h.result.current.excluir(); });
+  expect(excluir).not.toHaveBeenCalled();
+  expect(h.result.current.erro).toBe('Não excluí: sem conexão');
+});
+
+it('desistir não mexe em nada; o admin que não criou só encerra', async () => {
+  lista = [tarefa('a', rec('2026-12-28'))];
+  modal.mockResolvedValue('');
+  const h = abrir('a');
+  await act(async () => { await h.result.current.excluir(); });
+  expect([criar, salvar, excluir].some(f => f.mock.calls.length)).toBe(false);
+  eu = { uid: 'caio', nome: 'Caio' }; admin = true;
+  const v = abrir('a');
+  await act(async () => { await v.result.current.excluir(); });
+  expect(modal.mock.lastCall![0].botoes.map((b: { rotulo: string }) => b.rotulo)).toEqual(['Cancelar', 'Excluir']);
+  expect(modal.mock.lastCall![0].texto).toMatch(/A repetição acaba/);
 });
 
 it('a primeira da série e a comum continuam saindo do banco', async () => {

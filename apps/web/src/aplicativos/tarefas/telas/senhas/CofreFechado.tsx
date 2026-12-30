@@ -18,11 +18,14 @@ export function CofreFechado({ vm }: { vm: VmCofre }) {
           <h4>O cofre ainda não existe</h4>
           <BotaoAcao carregando={vm.ocupado} textoCarregando="Criando…" disabled={vm.dev} onClick={() => void vm.criar()}>Criar o cofre</BotaoAcao>
         </>
+      ) : vm.estado === 'tirado' ? (
+        // o acesso tirado não volta sozinho (o dono, 30/12/2026)
+        <h4>O seu acesso foi tirado: quem tem acesso libera de novo em Senhas › Acesso</h4>
       ) : (
         // sem pedir permissão (19/11/2026): o pedido sai sozinho e quem tem acesso libera sozinho
         <h4>Liberando o seu acesso: abre sozinho assim que alguém com acesso estiver no nads</h4>
       )}
-      {vm.estado !== 'novo' && (
+      {vm.estado !== 'novo' && vm.podeUsarCodigo && (
         <form className="cofre-codigo" onSubmit={e => { e.preventDefault(); if (codigo.trim()) void vm.recuperar(codigo); }}>
           <input type="text" className="pessoal-select" placeholder="Código de recuperação" aria-label="Código de recuperação" value={codigo} onChange={e => setCodigo(e.target.value)} autoComplete="off" />
           <button type="submit" className="btn btn-outline" disabled={!codigo.trim() || vm.ocupado}>Abrir com o código</button>

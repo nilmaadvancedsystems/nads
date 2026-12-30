@@ -35,6 +35,11 @@ describe('os impostos do ano (2A.15)', () => {
     expect(somado('DAE')?.[3]).toBe(50);
     expect(somado('DARF INSS')?.[3]).toBe(5);
   });
+  it('o DAE em Documentos com outro valor soma com o da Área; o do mesmo valor é o mesmo', () => {
+    const naArea = [{ ...g('DAE', '2026-12', 100), id: 'dae-2026-12-58' }, { ...g('DAE', '2026-12', 200), id: 'dae-2-2026-12-58' }];
+    const antiga = (valor: number) => ({ codigo: 58, tipo: 'DAE' as const, competencia: '2026-12', valor, enviadoEm: '2026-12-01' });
+    expect(guiasDoQuadro(naArea, [antiga(200), antiga(30)], []).map(x => x.valor)).toEqual([100, 200, 30]);
+  });
   it('a parcela do Simples fica na lista, mas não soma no DAS do mês nem segura o do PGDAS-D', () => {
     const das = { ...g('DAS', '2026-12', 600), id: 'das-2026-12-58' };
     const parcelas = [{ ...g('DAS', '2026-12', 250), id: 'das-parcelamento-2026-12-58' }, { ...g('DAS', '2026-12', 90), id: 'das-parcelamento-2-2026-12-58' }];

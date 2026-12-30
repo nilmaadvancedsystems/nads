@@ -2,7 +2,7 @@
 // conferência de cada linha, a revisão cliente a cliente e o disparo, que só um Diretor pede e que sempre pergunta antes.
 import { empresas, financeiro, formatos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { createElement, useMemo, useState } from 'react';
+import { createElement, useMemo, useRef, useState } from 'react';
 import { temNivelDiretor } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
 import { useBoletos, useHonorarios } from '../../dados/repo';
@@ -118,17 +118,30 @@ export function useLoteDeBoletos() {
   const whatsapp = repo.whatsappLigado();
   // a última via escolhida volta escolhida no próximo disparo (17/12/2026); sem o WhatsApp ligado, o e-mail
   const [ultimaVia, setUltimaVia] = useState<financeiro.ViaDoBoleto>('email');
-  /** a janela do disparo com a escolha da via: devolve a via, ou null se desistiu */
-  async function perguntarVia(titulo: string, texto: string, rotulo: string): Promise<financeiro.ViaDoBoleto | null> {
+  // a conferência do WhatsApp vem antes da janela: o segundo clique nesse meio-tempo não abre outra
+  const perguntando = useRef(false);
+  /**
+   * A janela do disparo com a escolha da via: devolve a via e os que vão, ou null se desistiu. Quem está sem WhatsApp no
+   * cadastro aparece antes de mandar e, só pelo WhatsApp, fica de fora (30/12/2026: ia para a fila e voltava com erro).
+   */
+  async function perguntarVia(titulo: string, texto: string, rotulo: string, pedidas: readonly LinhaDoLote[]): Promise<{ via: financeiro.ViaDoBoleto; vao: LinhaDoLote[] } | null> {
+    if (perguntando.current) return null;
+    perguntando.current = true;
+    const sem = new Set<LinhaDoLote>();
+    // não conseguir conferir (null ou erro) não trava: o robô confere de novo
+    if (whatsapp.ligado) await Promise.all(pedidas.map(async l => { if (l.contrato && await repo.whatsappDoContrato(l.contrato).catch(() => null) === '') sem.add(l); }));
+    const semWhatsapp = pedidas.filter(l => sem.has(l)).map(l => l.contrato?.nome || l.boleto.arquivo);
     let via: financeiro.ViaDoBoleto = whatsapp.ligado ? ultimaVia : 'email';
     const ok = await modal<boolean>({
       icone: 'envelope', titulo, texto,
-      corpo: createElement(EscolhaDaViaDoBoleto, { inicial: via, whatsapp, aoMudar: v => { via = v; } }),
+      corpo: createElement(EscolhaDaViaDoBoleto, { inicial: via, whatsapp, semWhatsapp, aoMudar: v => { via = v; } }),
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo, valor: true, variante: 'btn-primary' }],
-    });
+    }).finally(() => { perguntando.current = false; });
     if (!ok) return null;
     setUltimaVia(via);
-    return via;
+    const vao = pedidas.filter(l => via !== 'whatsapp' || !sem.has(l));
+    if (!vao.length) { toast(`${semWhatsapp.length === 1 ? semWhatsapp[0] + ' está' : 'Todos estão'} sem WhatsApp no cadastro (Empresas › Contato): nada foi enviado.`); return null; }
+    return { via, vao };
   }
 
   return {
@@ -236,11 +249,11 @@ export function useLoteDeBoletos() {
     podeReenviar: (l: LinhaDoLote) => podeDisparar && l.conferencia.situacao === 'enviado' && !!l.boleto.contratoId && l.boleto.destinatarios.length > 0 && !l.boleto.fora,
     async reenviar(l: LinhaDoLote) {
       if (!podeDisparar || disparando) return;
-      const via = await perguntarVia('Enviar este boleto de novo?',
-        `${l.contrato?.nome || l.boleto.arquivo} recebe o mesmo boleto outra vez.` + (repo.exemplos ? ' Estes são dados de exemplo: nada sai.' : ''), 'Enviar de novo');
-      if (!via) return;
+      const escolha = await perguntarVia('Enviar este boleto de novo?',
+        `${l.contrato?.nome || l.boleto.arquivo} recebe o mesmo boleto outra vez.` + (repo.exemplos ? ' Estes são dados de exemplo: nada sai.' : ''), 'Enviar de novo', [l]);
+      if (!escolha) return;
       setDisparando(true);
-      try { await repo.disparar([l.boleto], via); toast('Boleto na fila para sair de novo.'); }
+      try { await repo.disparar([l.boleto], escolha.via); toast('Boleto na fila para sair de novo.'); }
       catch (e) { falhou(e, 'Não consegui pôr o boleto na fila de novo.'); } finally { setDisparando(false); }
     },
 
@@ -304,11 +317,16 @@ export function useLoteDeBoletos() {
       if (!vao.length) return;
       const soma = vao.reduce((t, l) => t + Math.round((l.boleto.valor ?? 0) * 100), 0) / 100;
       const n = vao.length;
-      const via = await perguntarVia(`Disparar ${n} ${n === 1 ? 'boleto' : 'boletos'}?`,
-        `${formatos.reais(soma)} em boletos de ${financeiro.competenciaBr(competencia)}. Cada cliente recebe o boleto dele.` + avisoDosEscondidos(vao) + (repo.exemplos ? ' Estes são dados de exemplo: nada sai.' : ''), 'Disparar');
-      if (!via) return;
+      const escolha = await perguntarVia(`Disparar ${n} ${n === 1 ? 'boleto' : 'boletos'}?`,
+        `${formatos.reais(soma)} em boletos de ${financeiro.competenciaBr(competencia)}. Cada cliente recebe o boleto dele.` + avisoDosEscondidos(vao) + (repo.exemplos ? ' Estes são dados de exemplo: nada sai.' : ''), 'Disparar', vao);
+      if (!escolha) return;
       setDisparando(true);
-      try { await repo.disparar(vao.map(l => l.boleto), via); setMarcadas(new Set()); }
+      try {
+        await repo.disparar(escolha.vao.map(l => l.boleto), escolha.via);
+        setMarcadas(new Set());
+        const fora = vao.length - escolha.vao.length;
+        if (fora) toast(`${fora} ${fora === 1 ? 'boleto não foi' : 'boletos não foram'}: sem WhatsApp no cadastro (Empresas › Contato).`);
+      }
       catch (e) { falhou(e, 'Não consegui disparar.'); } finally { setDisparando(false); }
     },
   };

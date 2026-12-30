@@ -168,6 +168,7 @@ function Enviados({ vm }: { vm: VmEnvioDeGuias }) {
                     </span>
                   );
                 })()}
+                {x.avisosDaArea?.map(a => <span key={a} className="registro-dica"><Icone nome="alert" />Área do Cliente: {a}.</span>)}
               </div>
             </li>
           ))}

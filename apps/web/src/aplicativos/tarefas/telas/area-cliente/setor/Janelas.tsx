@@ -188,7 +188,7 @@ function EnviarImpostos({ vm }: { vm: ReturnType<typeof useEnviarDoSetor> }) {
                 <b title={x.nome}>{x.nome}</b>
                 {x.problema ? <span className="fraco registro-dica-erro">{x.problema}</span>
                   : x.lendo ? <span className="fraco">Lendo a guia…</span>
-                    : x.enviado ? <span className="fraco">{[x.empresa && x.empresa.codigo + ' · ' + x.empresa.nome, x.aviso || x.guia].filter(Boolean).join(' · ')}</span>
+                    : x.enviado ? <span className="fraco">{[x.empresa && x.empresa.codigo + ' · ' + x.empresa.nome, x.aviso || x.guia, x.conferir].filter(Boolean).join(' · ')}</span>
                       : <>
                           {x.guia && <span className="fraco">{x.guia}</span>}
                           {x.subindo ? <span className="fraco">{x.empresa?.codigo} · {x.empresa?.nome}</span>
@@ -196,7 +196,7 @@ function EnviarImpostos({ vm }: { vm: ReturnType<typeof useEnviarDoSetor> }) {
                           {x.erro && <span className="fraco registro-dica-erro" role="alert">{x.erro}</span>}
                         </>}
               </div>
-              {x.enviado ? <Selo tom={x.aviso ? 'aviso' : 'ok'}>{x.aviso ? 'Só no Drive' : 'Enviado'}</Selo>
+              {x.enviado ? <Selo tom={x.aviso || x.conferir ? 'aviso' : 'ok'}>{x.aviso ? 'Só no Drive' : x.conferir ? 'Confira' : 'Enviado'}</Selo>
                 : x.subindo ? <span className="btn-spinner" role="status" aria-label="Enviando" />
                   : <button type="button" className="janela-x" aria-label={'Tirar ' + x.nome} title="Tirar" disabled={vm.ocupado} onClick={() => v.tirar(x.arquivo)}><Icone nome="x" width={16} height={16} /></button>}
             </li>

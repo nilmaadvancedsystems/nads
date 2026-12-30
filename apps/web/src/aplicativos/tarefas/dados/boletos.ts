@@ -1,6 +1,6 @@
 // O lote de boletos de honorários (10/11/2026). Interface + a versão de exemplo, em que nada grava no banco nem manda e-mail: o
 // disparo só simula o caminho (na fila, enviando, enviado ou erro). A versão do banco é boletos.firestore.ts.
-import { financeiro } from '@nads/core';
+import { financeiro, robos, type empresas } from '@nads/core';
 import type { ListaAoVivo } from './agentes';
 
 /** o boleto lido na tela, com os bytes do PDF (que vão para o banco em pedaços) */
@@ -17,6 +17,8 @@ export interface RepoBoletos {
   boletos(competencia: string): ListaAoVivo<financeiro.BoletoDoLote>;
   /** os e-mails do cadastro do cliente do contrato */
   emailsDoContrato(contrato: financeiro.ContratoDeHonorario): Promise<string[]>;
+  /** o WhatsApp para onde o robô mandaria o boleto; '' = falta no cadastro, null = não deu para saber (30/12/2026) */
+  whatsappDoContrato(contrato: financeiro.ContratoDeHonorario): Promise<string | null>;
   /** grava o boleto e o PDF; `andamento` só conta o que entrou inteiro. Para no primeiro erro, sem deixar boleto sem o PDF */
   adicionar(novos: BoletoNovo[], andamento?: (feitos: number, total: number) => void): Promise<void>;
   alterar(id: string, mudar: MudancaDoBoleto): Promise<void>;
@@ -34,6 +36,23 @@ export interface RepoBoletos {
   pdfInteiro(id: string): Promise<boolean>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
+}
+
+/**
+ * O WhatsApp do cliente do boleto, como o robô acha (whatsapp.js › telefoneDoCliente; 30/12/2026): o de Empresas › Contato, pelo
+ * código; sem ele, o telefone do cliente no Entregas (`doEntregas`, os documentos de clientes). O contrato antigo vale mesmo com
+ * o cliente inativo, como no robô; o criado pela tela, só com o ativo. '' = falta no cadastro; null = não deu para saber.
+ */
+export function whatsappDoBoleto(c: financeiro.ContratoDeHonorario, cadastros: ReturnType<empresas.cadastro.RepoCadastro['todos']>, doEntregas: readonly Record<string, unknown>[]): string | null {
+  const codigo = Number(c.codigo);
+  if (!Number.isInteger(codigo) || codigo <= 0) return c.clienteId ? null : '';
+  const doNads = [...cadastros.porId.values()].filter(x => x.codigo === codigo).map(x => robos.numeroDoWhatsapp(x.contato?.whatsapp)).find(Boolean);
+  if (doNads) return doNads;
+  const dele = doEntregas.filter(d => Number(String(d.codigoOrigem ?? '').trim()) === codigo && (!!c.clienteId || d.ativo !== false));
+  const fone = dele.map(d => robos.numeroDoWhatsapp(d.telefone)).find(Boolean);
+  if (fone) return fone;
+  // sem as listas, ou ligado a um cliente que não está nelas com este código: quem sabe é o robô
+  return !cadastros.carregada || cadastros.falhou || !doEntregas.length || (c.clienteId && !dele.length) ? null : '';
 }
 
 const EMAILS: Record<string, string[]> = {
@@ -73,6 +92,8 @@ export function criarBoletosMemoria(): RepoBoletos {
     exemplos: true,
     boletos: c => ({ carregada: true, lista: boletos.filter(x => x.competencia === c), erro: '' }),
     emailsDoContrato: async c => [...(EMAILS[c.id] ?? [])],
+    // nos exemplos, o da Beta falta
+    whatsappDoContrato: async c => (c.id === 'h2' ? '' : '5538999990000'),
     async adicionar(novos, andamento) {
       novos.forEach(({ bytes, ...n }, i) => { const id = 'novo' + proximo++; pdfs.set(id, bytes); boletos = [...boletos, { ...n, id }]; andamento?.(i + 1, novos.length); });
       mudou();

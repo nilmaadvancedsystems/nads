@@ -42,8 +42,16 @@ function resumo(texto: string): string {
   return h.toString(36);
 }
 
-/** O id estável do documento pela empresa e pelo caminho dentro da pasta ('CONTÁBIL/Balanço 2025.pdf'). */
-export function idDoDocumentoDoEscritorio(codigo: number, caminho: string): string {
+/** O último ano cujos documentos têm o id sem o ano. */
+const ANO_SEM_O_ANO_NO_ID = 2026;
+
+/**
+ * O id estável do documento pela empresa e pelo caminho dentro da pasta ('CONTÁBIL/Balanço 2025.pdf'). anoDaPasta: o ano da
+ * pasta do Drive (30/12/2026, o dono: o arquivo de 2027 com o nome de um de 2026 não toma o lugar dele, ficam os dois). De 2027
+ * em diante o ano entra no id; até 2026 ele não muda, senão tudo o que já está na Área sairia de novo como novo.
+ */
+export function idDoDocumentoDoEscritorio(codigo: number, caminhoNaPasta: string, anoDaPasta?: number): string {
+  const caminho = anoDaPasta && anoDaPasta > ANO_SEM_O_ANO_NO_ID ? anoDaPasta + '/' + caminhoNaPasta : caminhoNaPasta;
   const legivel = semAcento(caminho).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
   return 'esc-' + codigo + '-' + legivel + '-' + resumo(codigo + '|' + caminho);
 }

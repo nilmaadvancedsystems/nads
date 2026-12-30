@@ -4,7 +4,8 @@
 // (troca a chave do cofre e gera um código novo), um código de recuperação novo, ler e gravar os segredos de uma empresa.
 // A chave do cofre aberta fica só na memória desta aba (todas as telas usam a mesma). Cada login guarda o último acesso
 // (26/10/2026: "quero que apareça o IP", e a cidade): ao abrir o cofre (uma vez por aba) e ao pedir acesso, o IP público e
-// a cidade dele, o navegador e o sistema e quando.
+// a cidade dele, o navegador e o sistema e quando. O acesso tirado fica tirado até alguém liberar de novo (o dono, 30/12/2026): a
+// marca é da pessoa inteira, a aba aberta dela fecha, o pedido sozinho não sai e o código de recuperação só vale se mais ninguém abre.
 import { cofre as c, formatos, usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -48,7 +49,7 @@ function marcarAcesso(repo: RepoCofre, id: string) {
   void acessoDaqui().then(a => repo.marcarAcesso(id, a)).catch(() => { /* sem o IP desta vez: fica o anterior */ });
 }
 
-export type EstadoDoCofre = 'carregando' | 'erro' | 'novo' | 'sem-chave' | 'aguardando' | 'aberto';
+export type EstadoDoCofre = 'carregando' | 'erro' | 'novo' | 'sem-chave' | 'aguardando' | 'tirado' | 'aberto';
 
 export function useCofre() {
   const repo = useCofreRepo();
@@ -60,7 +61,16 @@ export function useCofre() {
   const carregado = repo.carregado();
   const config = repo.config();
   const pessoas = repo.pessoas();
+  const tirados = repo.tirados();
   const minha = pessoas.find(p => p.id === id) || null;
+  const meuTirado = id ? c.acessoTirado(id, tirados) : null;
+  const tirado = !!meuTirado;
+  /** quem tem acesso: a cópia na versão atual, sem a marca de tirado */
+  const comAcesso = pessoas.filter(p => p.trancada && p.versao === config?.versao && !c.acessoTirado(p.id, tirados));
+  // ninguém trancado para fora: sem mais ninguém ativo da equipe com o cofre, o código volta a valer para quem foi tirado
+  // (a lista da equipe que não veio, vazia, não prova que não há ninguém)
+  const outroAbre = !equipe.carregada || !equipe.lista.length || comAcesso.some(p => equipe.lista.some(x => x.ativo && x.uid === c.uidDoLogin(p.id)));
+  const podeUsarCodigo = !tirado || !outroAbre;
   // a chave privada lida é a desta pessoa (trocou de pessoa na mesma aba: lê de novo); null = ainda não leu
   const [privada, setPrivada] = useState<{ id: string; tem: boolean } | null>(null);
   const temPrivada = privada?.id === id ? privada.tem : null;
@@ -69,6 +79,13 @@ export function useCofre() {
   const copia = minha?.trancada && minha.versao === config?.versao ? id + '|' + minha.versao + '|' + minha.trancada : '';
   const [ocupado, setOcupado] = useState(false);
 
+  // o acesso foi tirado com a aba aberta: a chave sai da memória; liberado de novo, o pedido sozinho pode sair outra vez
+  useEffect(() => {
+    if (!tirado) return;
+    PEDIU_SOZINHO.delete(id);
+    if (aberta?.dono === id) abrirCom(null);
+  }, [tirado, id]);
+
   // abre sozinho: a chave privada deste navegador destranca a cópia desta pessoa
   useEffect(() => {
     if (!id) return;
@@ -76,7 +93,7 @@ export function useCofre() {
     void lerChavePrivada(id).then(async k => {
       if (!vale) return;
       setPrivada({ id, tem: !!k });
-      if (k && config && minha?.trancada && minha.versao === config.versao && (aberta?.versao !== config.versao || aberta.dono !== id)) {
+      if (k && !tirado && config && minha?.trancada && minha.versao === config.versao && (aberta?.versao !== config.versao || aberta.dono !== id)) {
         let chave: CryptoKey;
         // a cópia não é desta chave: só aí pede de novo
         try { chave = await c.destrancar(minha.trancada, k); } catch { if (vale) setNaoAbriu(copia); return; }
@@ -87,9 +104,9 @@ export function useCofre() {
     });
     return () => { vale = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, minha?.trancada, minha?.versao, config?.versao]);
+  }, [id, minha?.trancada, minha?.versao, config?.versao, tirado]);
 
-  const estado: EstadoDoCofre = !carregado ? 'carregando' : repo.erro() ? 'erro' : !config ? 'novo'
+  const estado: EstadoDoCofre = !carregado ? 'carregando' : repo.erro() ? 'erro' : !config ? 'novo' : tirado ? 'tirado'
     : aberta && aberta.versao === config.versao && aberta.dono === id ? 'aberto'
       : !id ? 'sem-chave' : temPrivada === null ? 'carregando'
         // sem a chave neste navegador ou sem o registro da pessoa: pede; com os dois, a cópia boa ainda está abrindo, a que falhou pede
@@ -111,7 +128,7 @@ export function useCofre() {
         if (paresFeitos !== antes) return;
         await guardarChavePrivada(id, par.privada);
         const ultimoAcesso = await acessoDaqui();
-        if (paresFeitos !== antes) return;
+        if (paresFeitos !== antes || c.acessoTirado(id, repo.tirados())) return;
         await repo.registrarChave({ id, nome: eu.nome, publica: par.publica, criadaEm: new Date().toISOString(), ultimoAcesso });
         setPrivada({ id, tem: true });
       } catch { PEDIU_SOZINHO.delete(id); }
@@ -142,6 +159,12 @@ export function useCofre() {
     return par;
   }
   const agora = () => new Date().toISOString();
+  /** a marca e as chaves que saem com ela: a pessoa inteira, ou só um login */
+  const tirar = (p: c.ChaveDaPessoa, tirado: c.AcessoTirado['tirado'], por: string) => {
+    const uid = c.uidDoLogin(p.id);
+    return repo.tirar({ alvo: tirado === 'pessoa' ? uid : p.id, tirado, nome: p.nome, ...(tirado === 'login' && p.ultimoAcesso ? { navegador: p.ultimoAcesso.navegador } : {}), tiradoPor: por, tiradoEm: agora() },
+      tirado === 'pessoa' ? repo.pessoas().filter(x => c.uidDoLogin(x.id) === uid).map(x => x.id) : [p.id]);
+  };
 
   return {
     estado,
@@ -149,6 +172,7 @@ export function useCofre() {
      *  ao clicar"); null = pode abrir */
     bloqueio: estado === 'aberto' ? null : estado === 'carregando' ? 'O cofre ainda está abrindo.' : estado === 'novo' ? 'O cofre ainda não foi criado.'
       : estado === 'aguardando' ? 'O cofre está liberando o seu acesso: abre sozinho assim que alguém com acesso estiver no nads.'
+        : estado === 'tirado' ? 'O seu acesso ao cofre foi tirado: alguém com acesso libera de novo em Senhas › Acesso.'
         : estado === 'erro' ? 'O cofre não abriu. Tente de novo em instantes.' : 'O cofre está pedindo o seu acesso: abre sozinho em instantes.',
     ocupado,
     /** o modo desenvolvedor está ligado (o cofre não grava) */
@@ -163,8 +187,11 @@ export function useCofre() {
     /** quando o código de recuperação foi gerado e por quem criou o cofre */
     criadoEm: config?.criadoEm || '', criadoPor: config?.criadoPor || '',
     /** quem tem acesso (a cópia na versão atual) e os pedidos (sem cópia, ou de uma chave antiga) */
-    comAcesso: pessoas.filter(p => p.trancada && p.versao === config?.versao),
-    pedidos: pessoas.filter(p => !p.trancada || p.versao !== config?.versao),
+    comAcesso,
+    pedidos: pessoas.filter(p => (!p.trancada || p.versao !== config?.versao) && !c.acessoTirado(p.id, tirados)),
+    /** de quem o acesso foi tirado (o mais recente em cima), e se esta pessoa pode usar o código de recuperação */
+    tirados: [...tirados].sort((a, b) => b.tiradoEm.localeCompare(a.tiradoEm)),
+    podeUsarCodigo,
     itens: repo.itens(),
     criar: () => tentar(async () => {
       if (!eu) return;
@@ -183,7 +210,7 @@ export function useCofre() {
       await mostrarCodigo(codigo, 'Cofre criado: o código de recuperação');
     }),
     pedirAcesso: () => tentar(async () => {
-      if (!eu) return;
+      if (!eu || tirado) return;
       await semPedirSozinho(async () => {
         const par = await minhaChaveNova();
         // o pedido já leva de onde veio (quem libera vê o IP e o navegador)
@@ -194,10 +221,12 @@ export function useCofre() {
     }),
     recuperar: (codigo: string) => tentar(async () => {
       if (!eu || !config) return;
+      if (!podeUsarCodigo) { toast('O seu acesso foi tirado: peça a quem tem acesso para liberar de novo.'); return; }
       let chave: CryptoKey;
       try { chave = await c.destrancarComCodigo(config.recuperacao, codigo); } catch { toast('Código de recuperação errado.'); return; }
       await semPedirSozinho(async () => {
         const par = await minhaChaveNova();
+        if (tirado) await repo.devolver([id, c.uidDoLogin(id)]);
         await repo.registrarChave({ id, nome: eu.nome, publica: par.publica, criadaEm: agora(), trancada: await c.trancarPara(chave, par.publica), versao: config.versao, liberadoPor: eu.nome + ' (código)', liberadoEm: agora() });
         setPrivada({ id, tem: true });
         abrirCom({ versao: config.versao, chave, dono: id });
@@ -209,15 +238,30 @@ export function useCofre() {
       await repo.liberar(p.id, await c.trancarPara(aberta.chave, p.publica), config.versao, eu.nome);
       toast(p.nome + ' liberado no cofre.');
     }),
-    recusar: (p: c.ChaveDaPessoa) => tentar(() => repo.apagarChave(p.id)),
-    /** tira o acesso: apaga a cópia da chave dessa pessoa; o código de recuperação continua o mesmo (13/10/2026: "toda vez
+    /** recusar também fica valendo: a pessoa que não tem outro login aberto, inteira; a que tem, só este login */
+    recusar: (p: c.ChaveDaPessoa) => tentar(async () => {
+      if (!aberta || !eu) return;
+      const uid = c.uidDoLogin(p.id);
+      await tirar(p, comAcesso.some(x => c.uidDoLogin(x.id) === uid) ? 'login' : 'pessoa', eu.nome);
+      toast('Pedido recusado: fica sem acesso até alguém liberar de novo.');
+    }),
+    /** libera de novo quem teve o acesso tirado: sai a marca, o cofre da pessoa pede e abre sozinho */
+    devolver: (t: c.AcessoTirado) => tentar(async () => {
+      if (!aberta || !eu) return;
+      await repo.devolver([t.alvo]);
+      toast(t.nome + ' pode abrir o cofre de novo.');
+    }),
+    /** tira o acesso: de um colega, da pessoa inteira (todos os logins dela); de quem está usando, só de um outro login seu (ninguém
+     *  se tranca para fora: quem tira continua com o cofre). Apaga as chaves e guarda a marca; o código de recuperação continua o mesmo (13/10/2026: "toda vez
      *  que revogo um acesso o código reseta?" — trocar a chave e o código fica no Resetar a chave e o código) */
     tirarAcesso: (p: c.ChaveDaPessoa) => tentar(async () => {
-      if (!aberta || !config || !eu) return;
-      const ok = await modal({ icone: 'alert', titulo: 'Tirar o acesso de ' + p.nome + '?', texto: 'Esse login deixa de abrir o cofre. O código de recuperação continua o mesmo; se precisar, use Resetar a chave e o código.',
+      if (!aberta || !config || !eu || p.id === id) return;
+      const meuLogin = c.uidDoLogin(p.id) === c.uidDoLogin(id);
+      const ok = await modal({ icone: 'alert', titulo: 'Tirar o acesso de ' + p.nome + '?', texto: (meuLogin ? 'Esse seu login deixa' : 'A pessoa deixa') + ' de abrir o cofre até alguém liberar de novo. O código de recuperação continua o mesmo; se precisar, use Resetar a chave e o código.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar o acesso', valor: true, variante: 'btn-primary' }] });
-      if (!ok) return;
-      await repo.apagarChave(p.id);
+      // com a janela aberta, o acesso de quem está tirando também pode ter saído
+      if (!ok || c.acessoTirado(id, repo.tirados())) return;
+      await tirar(p, meuLogin ? 'login' : 'pessoa', eu.nome);
       toast('Acesso tirado.');
     }),
     /** troca a chave do cofre (quem já saiu não abre mais nada, nem com uma cópia antiga) e sai um código de recuperação
@@ -226,7 +270,8 @@ export function useCofre() {
       if (!aberta || !config || !eu) return;
       const ok = await modal({ icone: 'alert', titulo: 'Resetar a chave e o código?', texto: 'O cofre troca de chave e sai um código de recuperação novo. O código impresso deixa de valer; quem tem acesso continua tendo.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Resetar', valor: true, variante: 'btn-primary' }] });
-      if (!ok) return;
+      // com a janela aberta, o acesso de quem reseta pode ter saído (30/12/2026)
+      if (!ok || !aberta || c.acessoTirado(id, repo.tirados())) return;
       const nova = await c.novaChaveDoCofre();
       const versao = config.versao + 1;
       const itens: { id: string; doc: c.DocDoCofre }[] = [];
@@ -234,7 +279,8 @@ export function useCofre() {
         const segredos = await c.decifrar<c.SegredosDaEmpresa>(aberta.chave, d);
         itens.push({ id: k, doc: { ...d, ...(await c.cifrar(nova, segredos)), versao } });
       }
-      const ficam = pessoas.filter(x => x.trancada && x.versao === config.versao);
+      // relido agora: quem foi tirado no meio não leva a chave nova
+      const ficam = repo.pessoas().filter(x => x.trancada && x.versao === config.versao && !c.acessoTirado(x.id, repo.tirados()));
       const chaves = await Promise.all(ficam.map(async x => ({ id: x.id, trancada: await c.trancarPara(nova, x.publica) })));
       const codigo = c.novoCodigoDeRecuperacao();
       await semPedirSozinho(async () => {

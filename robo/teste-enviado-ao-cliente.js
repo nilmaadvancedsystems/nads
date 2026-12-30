@@ -108,6 +108,14 @@ const semGuia = { lerGuia: async () => null, lerTexto: async (n, b) => String(b)
     igual('o da irmã e o sem CNPJ ficam fora', conta.fora, ['da irmã.pdf: é da 292', 'sem cnpj.pdf: não dá para saber de qual empresa é']);
     igual('a guia antiga vai para Documentos, nunca para Guias', [db.dos('f').filter(([k]) => k.startsWith('guias/')).length, db.dos('irma').length], [0, 0]);
     igual('com a data do envio', db.dos('f').filter(([, v]) => v.tipo).map(([, v]) => v.enviadoEm.slice(0, 10)), ['2026-03-01', '2026-03-01']);
+    // o DAE de outro valor no mesmo mês é outra guia (30/12/2026); o mesmo valor é a mesma
+    {
+      const dae = valor => ({ tipo: 'DAE', competencia: '2026-05', vencimento: '20/06/2026', valor, codigo: '309' });
+      const c = { publicados: 0, repetidos: 0, fora: [], nomes: [] };
+      const daes = RT.publicadorDoPedido('309', { tamanhos: new Set(), guias: new Set(['dae-2026-05-309|10.00']) }, c, false, { pausa: 0, lerTexto: async (n, b) => String(b), lerGuia: async (d, n) => dae(n === 'icms.pdf' ? 10 : 20) });
+      await daes(banco({ 309: ['g'] }), { empresas: [F], area: 'fiscal', em: EM, arquivos: [{ nome: 'icms.pdf', buffer: pdf('jj' + cj) }, { nome: 'st.pdf', buffer: pdf('kkk' + cj) }] }, () => {});
+      igual('retroativo: só o DAE que falta', [c.nomes, c.repetidos], [['st.pdf'], 1]);
+    }
     // o que a empresa mandou: a foto vale, vai marcado como dela
     const conta2 = { publicados: 0, repetidos: 0, fora: [], nomes: [] };
     await RT.publicadorDoPedido('309', tem, conta2, true, { pausa: 0, lerTexto: async (n, b) => String(b) })(db, { empresas: [F], area: 'contabil', em: EM, arquivos: [{ nome: 'foto.jpg', buffer: pdf('hhhhhhhhh') }, { nome: 'boleto luz.pdf', buffer: pdf('iiiiiiiiiiiii') }] }, () => {});

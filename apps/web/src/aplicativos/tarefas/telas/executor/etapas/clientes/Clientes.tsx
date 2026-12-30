@@ -1,8 +1,8 @@
 // A etapa Clientes da Tarefa (Vitor, 06/10/2026), com as peças do catálogo: as etapas no Segmentado com o Próximo à
 // direita; os arquivos na linha da Importação (o ícone de importar; importado, o check que vira × e tira); o credor na
 // grade dos Arquivos (com ele, o "Corrigi, irei reimportar" no lugar do Próximo); os clientes em tabela; o selo de cada cliente (o saldo, Conferido ou Ok) é do sistema: Conferido é o razão com nota em
-// aberto ou pagamento solto (Vitor, 07/10/2026), e o conferido abre a observação; o envio, só o Mandar pelo Mandei. Só o balancete dinâmico (Vitor, 06/10/2026).
-import { BotaoDoEnvio, EnvioDoMes } from './EnvioDoMes';
+// aberto ou pagamento solto (Vitor, 07/10/2026), e o conferido abre a observação; no fim, o que perguntar ao cliente. Só o balancete dinâmico (Vitor, 06/10/2026).
+import { EnvioDoMes } from './EnvioDoMes';
 import { CampoArquivo, fundoSuaveDoBanco, Icone, LogoBanco, MenuSuspenso, Segmentado } from '@nads/ui';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { BotaoDeTeste, type ItemDeTeste } from '../../../../../../comum/BotaoDeTeste';
@@ -45,10 +45,8 @@ export function Clientes() {
             corrigido; deu tudo ok, volta o Próximo (Vitor, 07/10/2026) */}
         {vm.corrigir ? <button type="button" className="btn btn-primary" onClick={vm.tirar}>Corrigi, irei reimportar</button>
           : vm.temProxima ? <button type="button" className="btn btn-primary" disabled={!vm.podeSeguir} onClick={vm.proximo}>Próximo</button>
-          // nada para questionar: sem o Envio, segue para a próxima etapa pela seta lá de cima (Vitor, 15/10/2026)
+          // no fim (nada para questionar, ou já no que perguntar), segue para a próxima etapa pela seta lá de cima (Vitor, 15/10/2026)
           : vm.semQuestionamento && !!vm.dicaDoFim && <span className="hint">{vm.dicaDoFim}</span>}
-        {/* no Envio, o Mandar pelo Mandei: os dois lados num ticket só (11/11/2026) */}
-        {vm.tela === 'envio' && <BotaoDoEnvio envio={vm.envio} />}
       </div>
       <FaixaDelegado vm={delegacao} />
       {vm.tela === 'arquivos' && <Arquivos vm={vm} />}

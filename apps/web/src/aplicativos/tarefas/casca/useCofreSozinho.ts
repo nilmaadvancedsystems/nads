@@ -1,6 +1,6 @@
 // Liga, em toda tela do nads, a liberação sozinha do cofre para a equipe (Vitor, 19/11/2026: "Liberar sozinho"): quem já tem o
 // cofre libera na hora o pedido de quem é da equipe e está ativo (dados/cofreSozinho.firestore.ts). Fora do banco e no modo
-// desenvolvedor, nada.
+// desenvolvedor, nada. Quem teve o acesso tirado não volta sozinho (o dono, 30/12/2026).
 import { useEffect, useRef } from 'react';
 import { ligadoAoBanco, modoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 import { liberarPedidosSozinho } from '../dados/cofreSozinho.firestore';

@@ -56,6 +56,8 @@ export interface EnviadoAoCliente {
   imposto?: boolean;
   /** o imposto que ficou só no Drive, e por quê */
   soNoDrive?: string;
+  /** o que conferir na guia que entrou: ficou ao lado de outra do mesmo mês, ou tomou o lugar dela (30/12/2026) */
+  avisoDaGuia?: string;
 }
 
 /** Os meus envios que foram para a Área do Cliente, do mais novo ao mais velho. */
@@ -67,7 +69,7 @@ export function enviadosAoCliente(envios: readonly e.EnvioFeito[]): EnviadoAoCli
     const imposto = c === ac.clienteDoEnvioAoCliente('impostos');
     const area = imposto ? 'fiscal' : ac.AREAS_DO_ESCRITORIO.find(a => a.valor === c.slice(ac.MARCA_DO_ENVIO_AO_CLIENTE.length))?.valor;
     if (!area) continue;
-    out.push({ id: x.id, nome: x.nome, codigo: x.codigo || '', area, criadoEm: x.criadoEm, situacao: x.status === 'pronto' ? 'pronto' : x.status === 'erro' ? 'erro' : 'fila', erro: x.erro, comoGuia: x.comoGuia || '', ...(imposto ? { imposto, soNoDrive: x.soNoDrive || '' } : {}) });
+    out.push({ id: x.id, nome: x.nome, codigo: x.codigo || '', area, criadoEm: x.criadoEm, situacao: x.status === 'pronto' ? 'pronto' : x.status === 'erro' ? 'erro' : 'fila', erro: x.erro, comoGuia: x.comoGuia || '', ...(x.avisoDaGuia ? { avisoDaGuia: x.avisoDaGuia } : {}), ...(imposto ? { imposto, soNoDrive: x.soNoDrive || '' } : {}) });
   }
   return out.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
 }

@@ -11,12 +11,21 @@ const ICONE: Record<financeiro.ViaDoBoleto, ReactNode> = {
 };
 const DESLIGADO = 'O WhatsApp dos boletos está desligado: ligue em Central dos robôs › Ajustes › WhatsApp';
 
-export function EscolhaDaViaDoBoleto({ inicial, whatsapp, aoMudar }: { inicial: financeiro.ViaDoBoleto; whatsapp: WhatsappDosBoletos; aoMudar: (v: financeiro.ViaDoBoleto) => void }) {
+/** os clientes sem WhatsApp no cadastro (30/12/2026), ditos antes de mandar: até três nomes, o resto em número */
+function avisoSemWhatsapp(nomes: readonly string[], via: financeiro.ViaDoBoleto): string {
+  if (!nomes.length || via === 'email') return '';
+  const um = nomes.length === 1;
+  const quem = nomes.length > 3 ? `${nomes.slice(0, 3).join(', ')} e mais ${nomes.length - 3}` : nomes.join(', ');
+  return `Sem WhatsApp no cadastro: ${quem}. ${via === 'whatsapp' ? (um ? 'Não vai' : 'Não vão') : (um ? 'Vai só pelo e-mail' : 'Vão só pelo e-mail')}; para corrigir, Empresas › Contato.`;
+}
+
+export function EscolhaDaViaDoBoleto({ inicial, whatsapp, semWhatsapp, aoMudar }: { inicial: financeiro.ViaDoBoleto; whatsapp: WhatsappDosBoletos; semWhatsapp: readonly string[]; aoMudar: (v: financeiro.ViaDoBoleto) => void }) {
   const [via, setVia] = useState(inicial);
   const opcoes = financeiro.VIAS_DO_BOLETO.map(v => ({
     valor: v, rotulo: financeiro.ROTULO_DA_VIA_DO_BOLETO[v], icone: ICONE[v], soIcone: true, travada: (v !== 'email' && !whatsapp.ligado ? DESLIGADO : false) as string | false,
   }));
   const zap = via !== 'email';
+  const falta = avisoSemWhatsapp(semWhatsapp, via);
   return (
     <div className="fin-via-do-boleto">
       <Segmentado valor={via} opcoes={opcoes} onMudar={v => { if (v !== 'email' && !whatsapp.ligado) return; setVia(v); aoMudar(v); }} />
@@ -25,6 +34,7 @@ export function EscolhaDaViaDoBoleto({ inicial, whatsapp, aoMudar }: { inicial: 
         {zap && !whatsapp.liberado ? ' A trava do WhatsApp está fechada: a mensagem vai ao escritório como TESTE.' : ''}
         {!whatsapp.ligado ? ' ' + DESLIGADO + '.' : ''}
       </p>
+      {falta && <p className="fgts-pedido-erro" role="status">{falta}</p>}
     </div>
   );
 }

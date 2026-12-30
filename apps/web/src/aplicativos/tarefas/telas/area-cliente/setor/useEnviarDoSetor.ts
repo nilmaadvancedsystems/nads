@@ -139,6 +139,7 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
         // antes de enviar, o que a tela leu; depois, o que o robô leu
         guia: x.resultado ? guiaEmPalavras(x.resultado.comoGuia || '', x.resultado.vencimento, x.resultado.valor) : x.guia ? guiaEmPalavras(x.guia.guia, x.guia.vencimento, x.guia.valor) : '',
         enviado: !!x.resultado, aviso: x.resultado ? ac.porQueSoNoDrive(x.resultado.soNoDrive) : '',
+        conferir: x.resultado?.avisoDaGuia ? 'Esta guia ' + x.resultado.avisoDaGuia + '.' : '',
       })),
       empresas: fonte.empresasDosImpostos,
       escolher(fs: readonly File[]) {

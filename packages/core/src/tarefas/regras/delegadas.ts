@@ -1617,6 +1617,9 @@ export function aoExcluirRecorrente(t: TarefaDelegada, lista: readonly TarefaDel
   };
 }
 
+/** A ocorrência seguinte de quem é pulada ("só esta", 30/12/2026): a mesma que nasceria se ela fosse concluída, com o mesmo id fixo. */
+export const proximaAoPular = (t: TarefaDelegada): ProximaDaRecorrente | null => proximasDasRecorrentes([{ ...t, status: 'concluida' }])[0] || null;
+
 // ---------------------------------------------------------------------------------------------------------------------
 // os dados das delegadas por pessoa (23/11/2026)
 // ---------------------------------------------------------------------------------------------------------------------

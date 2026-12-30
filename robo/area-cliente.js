@@ -150,21 +150,21 @@ async function pastasDaEmpresa(codigo, drive, hoje) {
   return r;
 }
 
-/** O que a equipe pôs em ÁREA DO CLIENTE\DO ESCRITÓRIO (até 60, os deste ano na frente; nome repetido: vale o deste ano). */
+/** O que a equipe pôs em ÁREA DO CLIENTE\DO ESCRITÓRIO (até 60, os deste ano na frente; nome repetido nos dois anos: ficam os dois). */
 async function arquivosDoEscritorio(codigo, { drive = DRIVE, hoje = new Date() } = {}) {
   const P = doCore();
   const achados = new Map();
-  const ler = async (pasta, sub) => {
+  const ler = async (ano, pasta, sub) => {
     for (const it of await listarPasta(pasta, drive)) {
-      if (it.isDirectory()) { if (!sub) await ler(path.join(pasta, it.name), it.name); continue; }
+      if (it.isDirectory()) { if (!sub) await ler(ano, path.join(pasta, it.name), it.name); continue; }
       if (!it.isFile() || it.name.startsWith('.') || /^desktop\.ini$/i.test(it.name)) continue;
       const st = await dadosDoArquivo(path.join(pasta, it.name), drive);
       if (!st) continue;
-      const id = P.idDoDocumentoDoEscritorio(Number(codigo), (sub ? sub + '/' : '') + it.name);
+      const id = P.idDoDocumentoDoEscritorio(Number(codigo), (sub ? sub + '/' : '') + it.name, ano);
       if (!achados.has(id)) achados.set(id, { id, nome: it.name, area: P.areaDaSubpasta(sub), arquivo: path.join(pasta, it.name), tamanho: st.size, enviadoEm: st.mtime.toISOString() });
     }
   };
-  for (const { pasta } of await pastasDaEmpresa(codigo, drive, hoje)) await ler(path.join(pasta, PASTA_DOS_RECEBIDOS, P.PASTA_DO_ESCRITORIO), '');
+  for (const { ano, pasta } of await pastasDaEmpresa(codigo, drive, hoje)) await ler(ano, path.join(pasta, PASTA_DOS_RECEBIDOS, P.PASTA_DO_ESCRITORIO), '');
   return [...achados.values()].slice(0, 60);
 }
 
@@ -236,7 +236,7 @@ async function levarAtendimentos(db, ref, log) {
 /**
  * O que mais o robô não refaz sozinho no link novo: as guias de imposto (DAS, DARF, DAE, DAM), os documentos enviados ao cliente
  * e os que ele mandou, com os recibos. Cada item vai para o link da empresa dele (nunca para o de outra) e não troca o que o
- * link novo já tem. O recebido passa a apontar para o link novo: a recusa, a aprovação e o pedido do arquivo usam esse campo.
+ * link novo já tem (o DAE e o DAM de outro valor ficam ao lado, 30/12/2026). O recebido passa a apontar para o link novo: a recusa, a aprovação e o pedido do arquivo usam esse campo.
  */
 async function levarGuiasEDocumentos(db, ref, log, pausaMs) {
   try {
@@ -260,11 +260,14 @@ async function levarGuiasEDocumentos(db, ref, log, pausaMs) {
       if (['FGTS', 'HON'].includes(d.get('tipo'))) continue;
       const links = await linksDe((/-(\d+)$/.exec(d.id) || [])[1]);
       for (const token of links) {
-        const novo = novoDe(token, 'guias').doc(d.id);
-        if ((await novo.get()).exists) continue;
+        const doisNoMes = ['DAE', 'DAM'].includes(d.get('tipo')) && /^da[em]-(\d+-)?\d{4}-\d{2}-\d+$/.test(d.id);
+        const id = doisNoMes ? await require('./envios-do-nads').idDaGuiaLevada(novoDe(token, 'guias'), d.id, d.data()) : d.id;
+        if (!id) continue;
+        const novo = novoDe(token, 'guias').doc(id);
+        if (!doisNoMes && (await novo.get()).exists) continue;
         // o PDF antes da guia (a guia diz temPdf)
         for (const p of (await d.ref.collection('pdf').get()).docs) await novo.collection('pdf').doc(p.id).set(p.data());
-        await novo.set(d.data());
+        await novo.set(id === d.id ? d.data() : Object.assign({}, d.data(), { id }));
         levados++;
         await dormir(pausaMs);
       }

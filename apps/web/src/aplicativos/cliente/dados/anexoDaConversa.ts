@@ -27,7 +27,7 @@ function pareceGuia(c: Pick<ac.ChamadoDoCliente, 'titulo'>, nome: string): boole
 
 /**
  * O documento do anexo: entre os do escritório com aquele nome, o publicado junto da resposta; sem nenhum (o arquivo já estava no
- * Drive, ou o robô republicou), o da área do pedido e, por fim, o de data mais perto. null = não está em Documentos.
+ * Drive, ou o robô republicou), menos os da pasta de um ano depois da resposta, o da área do pedido e, por fim, o de data mais perto. null = não está em Documentos.
  * `conferir`: parece guia e o documento não é da hora da resposta; pode ser outro, antigo, com o mesmo nome.
  */
 export function documentoDoAnexo<D extends DocumentoDoCliente>(documentos: readonly D[], c: Pick<ac.ChamadoDoCliente, 'tipo' | 'titulo'>, nome: string, em: string): { doc: D; conferir: boolean } | null {
@@ -36,7 +36,11 @@ export function documentoDoAnexo<D extends DocumentoDoCliente>(documentos: reado
   const ficar = (f: (d: D) => boolean) => { const l = quais.filter(f); if (l.length) quais = l; return l.length > 0; };
   ficar(d => d.id.startsWith('esc-'));
   const junto = ficar(d => distancia(d, em) <= JUNTO_DA_RESPOSTA);
-  if (!junto) ficar(d => d.area === areaProvavel(c));
+  if (!junto) {
+    // o arquivo de 2027 com o nome de um de 2026 é outro documento, com o ano no id (30/12/2026): não é o de uma resposta de 2026
+    ficar(d => !((/^esc-\d+-(20\d\d)-/.exec(d.id)?.[1] ?? '') > em.slice(0, 4)));
+    ficar(d => d.area === areaProvavel(c));
+  }
   if (!quais.length) return null;
   const doc = quais.reduce((a, b) => (distancia(b, em) < distancia(a, em) ? b : a));
   return { doc, conferir: !junto && pareceGuia(c, nome) };

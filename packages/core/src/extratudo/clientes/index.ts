@@ -507,16 +507,8 @@ export interface MarcaDoCliente {
 }
 export interface DocClientes {
   contas: Record<string, MarcaDoCliente>; atualizadoEm?: string;
-  /** o que já foi mandado pelo Mandei neste mês (assinaturaDoEnvio): mudou depois, tem de mandar de novo */
+  /** o que foi mandado pelo Mandei (saiu em 30/12/2026): só se guarda o que os documentos antigos têm */
   enviado?: string;
-}
-
-/**
- * A assinatura do que vai para o cliente (Vitor, 08/10/2026: "a partir do momento que a pessoa upa e quer questionar,
- * bloqueie o avançar"): cada conta com as linhas adicionadas no +, em ordem. Igual à guardada = já mandado. '' = nada.
- */
-export function assinaturaDoEnvio(linhas: readonly { codigo: string; perguntar?: readonly string[] }[]): string {
-  return linhas.filter(l => l.perguntar?.length).map(l => l.codigo + '=' + [...(l.perguntar || [])].sort().join(',')).sort().join(';');
 }
 
 /**

@@ -1,6 +1,6 @@
 // A etapa Fornecedores da Tarefa (Vitor, 07/10/2026): a mesma tela do Clientes, peça por peça, com o fornecedor devedor no
 // lugar do cliente credor (com ele, o "Corrigi, irei reimportar" no lugar do Próximo, até reimportar o dinâmico corrigido).
-import { BotaoDoEnvio, EnvioDoMes } from '../clientes/EnvioDoMes';
+import { EnvioDoMes } from '../clientes/EnvioDoMes';
 import { CampoArquivo, fundoSuaveDoBanco, Icone, LogoBanco, MenuSuspenso, Segmentado } from '@nads/ui';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { BotaoDeTeste, type ItemDeTeste } from '../../../../../../comum/BotaoDeTeste';
@@ -43,10 +43,8 @@ export function Fornecedores() {
             corrigido; deu tudo ok, volta o Próximo (Vitor, 07/10/2026) */}
         {vm.corrigir ? <button type="button" className="btn btn-primary" onClick={vm.tirar}>Corrigi, irei reimportar</button>
           : vm.temProxima ? <button type="button" className="btn btn-primary" disabled={!vm.podeSeguir} onClick={vm.proximo}>Próximo</button>
-          // nada para questionar: sem o Envio, segue para a próxima etapa pela seta lá de cima (Vitor, 15/10/2026)
+          // no fim (nada para questionar, ou já no que perguntar), segue para a próxima etapa pela seta lá de cima (Vitor, 15/10/2026)
           : vm.semQuestionamento && !!vm.dicaDoFim && <span className="hint">{vm.dicaDoFim}</span>}
-        {/* no Envio, o Mandar pelo Mandei: os dois lados num ticket só (11/11/2026) */}
-        {vm.tela === 'envio' && <BotaoDoEnvio envio={vm.envio} />}
       </div>
       <FaixaDelegado vm={delegacao} />
       {vm.tela === 'arquivos' && <Arquivos vm={vm} />}

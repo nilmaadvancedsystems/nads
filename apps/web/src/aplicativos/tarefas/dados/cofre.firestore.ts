@@ -1,14 +1,14 @@
 // O cofre no banco do Entregas (07/10/2026): cofreConfig/atual (a versão da chave e a recuperação), cofreChaves/{id} (a
 // chave pública de cada pessoa e a cópia dela da chave do cofre) e cofre/{empresa} (os segredos embaralhados). As regras
 // deixam todo o escritório ler e gravar; o que é segredo já chega embaralhado (nem o banco consegue ler).
-import type { cofre } from '@nads/core';
-import { collection, deleteDoc as apagarBruto, doc, getDoc, onSnapshot, runTransaction as transacaoBruta, setDoc as gravarBruto, writeBatch } from 'firebase/firestore';
+import { cofre } from '@nads/core';
+import { collection, doc, getDoc, onSnapshot, runTransaction as transacaoBruta, setDoc as gravarBruto, updateDoc as mudarBruto, writeBatch } from 'firebase/firestore';
 import { guardar, guardarLote } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import type { RepoCofre } from './cofre';
 
 const setDoc = guardar(gravarBruto) as typeof gravarBruto;
-const deleteDoc = guardar(apagarBruto) as typeof apagarBruto;
+const updateDoc = guardar(mudarBruto) as typeof mudarBruto;
 const runTransaction = guardar(transacaoBruta) as typeof transacaoBruta;
 /** o Firestore não aceita undefined */
 const limpo = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
@@ -20,6 +20,7 @@ export function criarCofreFirestore(eu: () => { uid: string; nome: string } | nu
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   let config: cofre.ConfigDoCofre | null = null;
   let pessoas: cofre.ChaveDaPessoa[] = [];
+  let tirados: cofre.AcessoTirado[] = [];
   let itens = new Map<string, cofre.DocDoCofre>();
   const chegou = { config: false, chaves: false, itens: false };
   let erro = '';
@@ -29,7 +30,7 @@ export function criarCofreFirestore(eu: () => { uid: string; nome: string } | nu
     if (ligado) return;
     ligado = true;
     onSnapshot(doc(db, 'cofreConfig', 'atual'), s => { config = s.exists() ? (s.data() as cofre.ConfigDoCofre) : null; chegou.config = true; mudou(); }, falhou);
-    onSnapshot(collection(db, 'cofreChaves'), s => { pessoas = s.docs.map(d => ({ ...(d.data() as cofre.ChaveDaPessoa), id: d.id })); chegou.chaves = true; mudou(); }, falhou);
+    onSnapshot(collection(db, 'cofreChaves'), s => { ({ pessoas, tirados } = cofre.separarChaves(s.docs.map(d => ({ id: d.id, dados: d.data() })))); chegou.chaves = true; mudou(); }, falhou);
     onSnapshot(collection(db, 'cofre'), s => { itens = new Map(s.docs.map(d => [d.id, d.data() as cofre.DocDoCofre])); chegou.itens = true; mudou(); }, falhou);
   }
   return {
@@ -39,6 +40,7 @@ export function criarCofreFirestore(eu: () => { uid: string; nome: string } | nu
     erro: () => erro,
     config: () => config,
     pessoas: () => pessoas,
+    tirados: () => tirados,
     itens: () => itens,
     async criar(c, primeira) {
       const b = guardarLote(writeBatch(db));
@@ -47,9 +49,20 @@ export function criarCofreFirestore(eu: () => { uid: string; nome: string } | nu
       await b.commit();
     },
     registrarChave: c => setDoc(doc(db, 'cofreChaves', c.id), limpo(c)),
-    liberar: (id, trancada, versao, por) => setDoc(doc(db, 'cofreChaves', id), { trancada, versao, liberadoPor: por, liberadoEm: new Date().toISOString() }, { merge: true }),
-    marcarAcesso: (id, acesso) => setDoc(doc(db, 'cofreChaves', id), { ultimoAcesso: limpo(acesso) }, { merge: true }),
-    apagarChave: id => deleteDoc(doc(db, 'cofreChaves', id)),
+    // só muda a chave que ainda existe (30/12/2026): a que alguém tirou no meio não volta pela metade
+    liberar: (id, trancada, versao, por) => updateDoc(doc(db, 'cofreChaves', id), { trancada, versao, liberadoPor: por, liberadoEm: new Date().toISOString() }),
+    marcarAcesso: (id, acesso) => updateDoc(doc(db, 'cofreChaves', id), { ultimoAcesso: limpo(acesso) }),
+    async tirar(marca, logins) {
+      const b = guardarLote(writeBatch(db));
+      b.set(doc(db, 'cofreChaves', cofre.idDoTirado(marca.alvo)), limpo(marca));
+      for (const l of logins) b.delete(doc(db, 'cofreChaves', l));
+      await b.commit();
+    },
+    async devolver(alvos) {
+      const b = guardarLote(writeBatch(db));
+      for (const a of alvos) b.delete(doc(db, 'cofreChaves', cofre.idDoTirado(a)));
+      await b.commit();
+    },
     salvar: (id, d) => setDoc(doc(db, 'cofre', id), limpo(d)),
     // lê e grava juntos (a transação): o que outra pessoa gravou no meio não se perde
     async mudarItem(id, f) {

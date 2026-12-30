@@ -98,6 +98,21 @@ it('a redirecionada a outra pessoa não avisa quem passou; respondida pela equip
   expect(vm.eventos.mensagens.map(e => e.conversa)).toEqual(['c1']);
 });
 
+it('o frequente e o atendimento com outra pessoa não avisam quem vê todas; se ela é desativada, voltam a avisar', () => {
+  const c1 = conversa(1, { esperaDe: ['u-ana'], frequente: { setor: 'fiscal', pessoa: 'u-ana', por: 'Chefe Teste', em: antes(60) } });
+  const c2 = conversa(2, { esperaDe: ['u-ana'], atendimento: protocolo(2, { responsaveis: ['u-ana'], aceitoPor: { uid: 'u-ana', nome: 'Ana Teste', em: antes(4) } }) });
+  const c3 = conversa(3, { esperaDe: ['u-ana'] });
+  render(<Tela ligada={false} />);
+  act(() => minhas([c1, c2, c3]));
+  expect(vm.eventos.mensagens.map(e => e.conversa)).toEqual(['c3']);
+  expect(vm.aviso?.id).toBe('c3');
+  falso.equipe[1].ativo = false;
+  try {
+    act(() => minhas([c1, c2, c3].map(c => ({ ...c }))));
+    expect(vm.eventos.mensagens.map(e => e.conversa)).toEqual(['c1', 'c2', 'c3']);
+  } finally { falso.equipe[1].ativo = true; }
+});
+
 it('trocar de conversa fecha a caixa de encerrar, que agiria no outro cliente', () => {
   render(<Tela ligada conversa />);
   act(() => { minhas([]); recentes([1, 2].map(n => conversa(n, { atendimento: protocolo(n, { aceitoPor: { uid: 'u-chefe', nome: 'Chefe Teste', em: antes(4) } }) }))); });

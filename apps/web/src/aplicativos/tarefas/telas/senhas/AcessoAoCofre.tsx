@@ -1,6 +1,8 @@
 // Senhas › Acesso (07/10/2026: a chave por pessoa, "como o WhatsApp"; 13/10/2026: "consegue melhorar a ui do cofre"): o
 // estado do cofre no topo, os pedidos de acesso em destaque (Liberar / Recusar), quem tem acesso em cartões com a foto
-// (Tirar o acesso: o cofre troca de chave) e o código de recuperação (gerar um novo).
+// (Tirar o acesso), de quem o acesso foi tirado (Liberar de novo; o dono, 30/12/2026: fica tirado até alguém liberar de
+// propósito) e o código de recuperação (gerar um novo).
+import { cofre as c } from '@nads/core';
 import { Esqueleto, Icone, useCarregando } from '@nads/ui';
 import { useState } from 'react';
 import { FotoDaPessoa } from '../cadastro/responsaveis/FotoDaPessoa';
@@ -24,7 +26,8 @@ export function AcessoAoCofre() {
   // um cartão por usuário; clicar mostra os logins ativos dele (13/10/2026: "podia ser por usuário, aí eu clicava e aparecia os logins ativos")
   const porUsuario = new Map<string, { chave: string; nome: string; logins: typeof vm.comAcesso }>();
   for (const p of vm.comAcesso) {
-    const k = p.nome.trim().toLowerCase();
+    // pela conta, não pelo nome (30/12/2026): tirar o acesso vale para a pessoa inteira, e duas podem ter o mesmo nome
+    const k = c.uidDoLogin(p.id);
     const u = porUsuario.get(k) || { chave: k, nome: p.nome, logins: [] };
     u.logins = [...u.logins, p];
     porUsuario.set(k, u);
@@ -85,7 +88,9 @@ export function AcessoAoCofre() {
         </ul>
         {doAberto && (
           <div className="cofre-logins">
-            <div className="cofre-logins-titulo"><b>Logins ativos de {doAberto.nome}</b></div>
+            <div className="cofre-logins-titulo"><b>Logins ativos de {doAberto.nome}</b>
+              {!doAberto.logins.some(p => p.id === vm.meuId) && <button type="button" className="btn btn-ghost cofre-pessoa-tirar" disabled={vm.ocupado} onClick={() => void vm.tirarAcesso(doAberto.logins[0])}>Tirar o acesso</button>}
+            </div>
             <ul>
               {doAberto.logins.map((p, i) => {
                 const eu = p.id === vm.meuId;
@@ -97,7 +102,7 @@ export function AcessoAoCofre() {
                       <span className="fraco">Liberado por {p.liberadoPor || '—'} em {quando(p.liberadoEm)}</span>
                       <span className="fraco">{deOnde(p.ultimoAcesso)}</span>
                     </span>
-                    {!eu && <button type="button" className="btn btn-ghost cofre-pessoa-tirar" disabled={vm.ocupado} onClick={() => void vm.tirarAcesso(p)}>Tirar o acesso</button>}
+                    {!eu && doAberto.logins.some(x => x.id === vm.meuId) && <button type="button" className="btn btn-ghost cofre-pessoa-tirar" disabled={vm.ocupado} onClick={() => void vm.tirarAcesso(p)}>Tirar o acesso</button>}
                   </li>
                 );
               })}
@@ -105,6 +110,24 @@ export function AcessoAoCofre() {
           </div>
         )}
       </section>
+
+      {vm.tirados.length > 0 && (
+        <section className="card">
+          <div className="card-head"><h3>Acesso tirado</h3><span className="badge badge-neutral">{vm.tirados.length}</span></div>
+          <ul className="cofre-pedidos-lista">
+            {vm.tirados.map(t => {
+              const f = vm.fotoDe(t.nome);
+              return (
+                <li key={t.alvo}>
+                  <FotoDaPessoa foto={f.foto} iniciais={f.iniciais} />
+                  <span className="cofre-pessoa-texto"><b>{t.nome}</b><span className="fraco">{t.tirado === 'login' ? 'Só um login' + (t.navegador ? ' (' + t.navegador + ')' : '') + ' · tirado' : 'Tirado'} por {t.tiradoPor} em {quando(t.tiradoEm)}</span></span>
+                  <button type="button" className="btn btn-outline" disabled={vm.ocupado} onClick={() => void vm.devolver(t)}>Liberar de novo</button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <section className="card cofre-codigo">
         <span className="cofre-codigo-icone" aria-hidden="true"><Icone nome="lock" /></span>

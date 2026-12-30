@@ -155,7 +155,7 @@ export function useSolicitacoes() {
         await repo.responder(c.id, textoDaResposta(resposta, enviado?.nomeFinal ?? null));
         // já chegou ao cliente: o texto e o anexo saem da caixa mesmo que concluir falhe, para não irem em dobro
         setResposta(''); setAnexo(null); setAreaEscolhida(null);
-        const doArquivo = !enviado ? '' : enviado.comoGuia ? ' O arquivo é uma guia: o cliente vê em Minhas guias.' : ' O arquivo aparece para o cliente em até 30 min.';
+        const doArquivo = !enviado ? '' : enviado.comoGuia ? ' O arquivo é uma guia: o cliente vê em Minhas guias.' + (enviado.avisoDaGuia ? ' Confira: ela ' + enviado.avisoDaGuia + '.' : '') : ' O arquivo aparece para o cliente em até 30 min.';
         if (concluir) {
           try { await repo.mudarSituacao(c.id, 'concluido'); }
           catch (e) { toast('A resposta foi enviada, mas não deu para concluir: ' + mensagemDoErro(e)); return; }

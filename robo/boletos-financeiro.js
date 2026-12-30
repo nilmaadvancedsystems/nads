@@ -113,6 +113,24 @@ async function ehDiretor(db, uid) {
   return u.nivel === 'diretor' || u.nivel === 'dono';
 }
 
+/**
+ * O cliente do Entregas do contrato de honorários (30/12/2026: o contrato criado pela tela só tem o código, sem o clienteId da
+ * carga antiga, e o boleto só pelo WhatsApp dava erro): { clienteId } o gravado no contrato ou o do cliente ativo de mesmo
+ * código (com dois, o do CNPJ do contrato); fora do Entregas, { codigo }, e o telefone vem do Cadastro. null = sem os dois.
+ */
+async function clienteDoContrato(db, contrato) {
+  if (contrato.clienteId) return { clienteId: String(contrato.clienteId) };
+  const codigo = Number(String(contrato.codigo || '').trim());
+  if (!Number.isInteger(codigo) || codigo <= 0) return null;
+  const documento = v => String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const iguais = [];
+  // a lista que o robô já guarda (clientes-cache.js): não relê o cadastro a cada boleto
+  (await require('./clientes-cache').clientesAtivos(db)).forEach(d => { const c = d.data() || {}; if (Number(String(c.codigoOrigem || '').trim()) === codigo) iguais.push({ id: d.id, documento: documento(c.documento) }); });
+  const cnpj = documento(contrato.cnpj);
+  const cliente = (cnpj && iguais.find(c => c.documento === cnpj)) || iguais[0];
+  return cliente ? { clienteId: cliente.id } : { codigo: String(codigo) };
+}
+
 /** 'fila' -> 'enviando' numa transação; devolve o documento, ou null se outro já pegou. */
 async function pegar(db, ref) {
   return db.runTransaction(async t => {
@@ -164,11 +182,12 @@ async function mandarUm(db, ref, deps) {
     let w = null;
     try {
       const W = require('./gerado/whatsapp');
-      w = contrato.clienteId ? await require('./whatsapp').pedirPeloWhatsapp(db, 'boletos', {
-        cliente, clienteId: contrato.clienteId,
+      const doEntregas = await clienteDoContrato(db, contrato);
+      w = doEntregas ? await require('./whatsapp').pedirPeloWhatsapp(db, 'boletos', {
+        cliente, ...doEntregas,
         mensagem: (atende, sal) => W.mensagemDoBoleto({ cliente, competencia: String(b.competencia || ''), valor: Number(b.valor) || 0, vencimento: String(b.vencimento || ''), sal }, atende),
-        extra: { origem: 'boleto', boleto: ref.id }, criadoPor: b.envio.por || 'robô', criadoPorUid: b.envio.porUid || '',
-      }) : { semEnvio: 'o cliente dos honorários não está ligado a um cliente do Entregas' };
+        extra: { origem: 'boleto', boleto: ref.id, ...(doEntregas.codigo ? { codigo: doEntregas.codigo } : {}) }, criadoPor: b.envio.por || 'robô', criadoPorUid: b.envio.porUid || '',
+      }) : { semEnvio: 'o cliente dos honorários está sem o código do escritório' };
     } catch (err) {
       log('boletos: o WhatsApp de', ref.id, 'não foi para a fila:', err.message);
       w = { semEnvio: String(err.message || err).slice(0, 200) };
@@ -232,7 +251,7 @@ function iniciarBoletosFinanceiro(db, deps) {
 }
 
 module.exports = {
-  iniciarBoletosFinanceiro, mandarUm,
+  iniciarBoletosFinanceiro, mandarUm, clienteDoContrato,
   // puras, pro teste
   destinatariosValidos, motivoParaNaoMandar, nomeDoAnexo, camposDoModelo, dentroDoFreio, reais, dataBr, mesDe,
   viaDoEnvio, MODELO_PADRAO, LIBERADO_PARA_CLIENTES, INTERNOS, COLECAO,

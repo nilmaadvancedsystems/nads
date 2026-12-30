@@ -68,8 +68,12 @@ const joga = async f => { try { await f(); return ''; } catch (e) { return 'erro
   const db = banco({ ...espelhoVelho(), 'areasClientePorEmpresa/58': { token: NOVO } });
   igual('troca: o antigo sai', await limpar(db), [VELHO]);
   igual('troca: vai só o que o robô não refaz, e só da empresa do link novo', noNovo(db), ['documentos/env-58-abc', 'documentos/env-58-abc~0', 'documentos/env-58-abc~1', 'documentos/rec1', 'documentos/rec1~0',
-    'envios/rec1', 'guias/dae-2-2026-12-58', 'guias/dam-2026-12-58', 'guias/das-2026-12-58', 'guias/das-2026-12-58/pdf/0']);
+    'envios/rec1', 'guias/dae-2-2026-12-58', 'guias/dam-2-2026-12-58', 'guias/dam-2026-12-58', 'guias/das-2026-12-58', 'guias/das-2026-12-58/pdf/0']);
   igual('troca: não troca o que o link novo já tinha', db.docs.get(n + 'guias/dam-2026-12-58').valor, 2);
+  igual('troca: o DAM de outro valor não fica para trás, vai ao lado', db.docs.get(n + 'guias/dam-2-2026-12-58'), { tipo: 'DAM', valor: 1, id: 'dam-2-2026-12-58' });
+  const repetida = banco({ ...espelhoVelho(), [n + 'guias/dam-2026-12-58']: { tipo: 'DAM', valor: 1 }, 'areasClientePorEmpresa/58': { token: NOVO } });
+  await limpar(repetida);
+  igual('troca: a mesma guia não dobra', noNovo(repetida).filter(c => c.includes('/dam')), ['guias/dam-2026-12-58']);
   igual('troca: o recebido aponta para o link novo (a recusa e a aprovação chegam ao cliente)', [db.docs.get('areaClienteRecebidos/rec1').token, db.docs.get('areaClienteRecebidos/rec1').nome, db.docs.get('areaClienteRecebidos/rec2').token], [NOVO, 'extrato.pdf', VELHO]);
 
   const revogado = banco(espelhoVelho());
@@ -92,7 +96,13 @@ const joga = async f => { try { await f(); return ''; } catch (e) { return 'erro
   por(2027, 'SOCIETÁRIO', 'CERTIDÕES', 'FEDERAL', 'VENC 20-06-2027.pdf');
   const deste = por(2027, 'ÁREA DO CLIENTE', 'DO ESCRITÓRIO', 'FISCAL', 'Aviso.pdf');
   igual('uma certidão por órgão, a de validade mais longe entre os dois anos', (await A.certidoesDaPasta(58, o)).map(c => c.validoAte), ['2027-06-20']);
-  igual('o mesmo nome nos dois anos: vale o deste ano', (await A.arquivosDoEscritorio(58, o)).map(d => d.arquivo), [deste]);
+  // o mesmo nome nos dois anos (30/12/2026, decisão do dono: manter os dois), e o de 2026 com o id de sempre
+  const osDois = await A.arquivosDoEscritorio(58, o);
+  const idDo = require('./gerado/danfse').idDoDocumentoDoEscritorio;
+  igual('o mesmo nome nos dois anos: ficam os dois', osDois.map(d => d.arquivo), [deste, doAnoPassado]);
+  igual('o de 2026 não muda de id; o de 2027 leva o ano', osDois.map(d => d.id), [idDo(58, 'FISCAL/Aviso.pdf', 2027), idDo(58, 'FISCAL/Aviso.pdf')]);
+  igual('a limpeza não tira nenhum dos dois', A.saidaDoEscritorio(new Set([idDo(58, 'FISCAL/Aviso.pdf')]), new Set(osDois.map(d => d.id)), false).saem, []);
+  igual('a publicação imediata dá o mesmo id do robô do PC', [2027, 2026].map(ano => require('./envios-do-nads').documentoDoEscritorioNoEspelho('58', 'fiscal', 'Aviso.pdf', Buffer.from('x'), 'T', idDo, ano).doc.id), osDois.map(d => d.id));
   for (let i = 0; i < 60; i++) por(2027, 'ÁREA DO CLIENTE', 'DO ESCRITÓRIO', 'DP', 'doc' + i + '.pdf');
   por(2026, 'ÁREA DO CLIENTE', 'DO ESCRITÓRIO', 'CONTÁBIL', 'antigo.pdf');
   const muitos = await A.arquivosDoEscritorio(58, o);

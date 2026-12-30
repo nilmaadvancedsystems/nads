@@ -19,7 +19,7 @@ export type AndamentoDoEnvioAoCliente =
   | { fase: 'erro'; texto: string };
 
 /** O que ficou gravado: onde e, no imposto, a guia que o robô leu (ou por que o cliente não recebeu). */
-export interface EnvioGravado { nomeFinal: string; pasta: string; comoGuia?: string; vencimento?: string; valor?: number; soNoDrive?: string }
+export interface EnvioGravado { nomeFinal: string; pasta: string; comoGuia?: string; vencimento?: string; valor?: number; soNoDrive?: string; avisoDaGuia?: string }
 
 /** O texto do andamento (enviando as partes, na fila, gravando). */
 function textoDoAndamento(a: e.AndamentoDoEnvio): string {
@@ -61,7 +61,7 @@ export function useEnviarAoCliente() {
           clearTimeout(prazo); parar();
           const r = { nomeFinal: a.nomeFinal || arquivo.name, pasta: a.pasta || '' };
           setAndamento({ fase: 'pronto', ...r });
-          ok({ ...r, comoGuia: a.comoGuia, vencimento: a.vencimento, valor: a.valor, soNoDrive: a.soNoDrive });
+          ok({ ...r, comoGuia: a.comoGuia, vencimento: a.vencimento, valor: a.valor, soNoDrive: a.soNoDrive, avisoDaGuia: a.avisoDaGuia });
         } else if (a.status === 'erro') {
           clearTimeout(prazo); parar();
           const texto = 'Não foi: ' + (a.erro || 'erro do robô') + '.';

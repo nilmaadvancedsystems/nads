@@ -483,11 +483,12 @@ async function impresso(db, ref, lote, { codigo, competencia, itens, ativos, gru
   const resultado = { status: 'enviado', para: [], enviadoEm: agora, salvos, entregaId, jaNaRota: jaEstavam, preenchidos: [], erroNoRelatorio: '' };
   // o registro (a aba "Enviados"), com a via
   const guiasDrive = salvos.filter(x => x.id).map(x => ({ nome: x.nome, id: x.id }));
-  await db.collection('solicitacoesEmail').add({
+  const registro = await db.collection('solicitacoesEmail').add({
     tipo: 'envioFiscal', via: 'impresso', origem: 'lote', lote: ref.id, grupo, status: 'enviado', competencia, codigo: String(codigo),
     empresa: String(cliente.nome || '').trim(), arquivos: [], para: [], enviados: itens.map(i => i.vai.nome), entregaId, ...(jaEstavam.length ? { jaNaRota: jaEstavam } : {}),
     enviadoEm: agora, criadoEm: agora, criadoPor: lote.disparadoPor || '', criadoPorUid: lote.disparadoPorUid || '', ...(guiasDrive.length ? { guiasDrive } : {}),
-  }).catch(() => {});
+  }).catch(() => null);
+  if (registro) resultado.registro = registro.id;
   try {
     resultado.preenchidos = await gravarNoRelatorio(db, { competencia, codigo, grupo, valores: valoresPorColuna(itens), guias: guiasQueSomam(itens), dia: '', entregue: 'impresso', agora, quem: 'robô (impresso de ' + (lote.disparadoPor || 'guias') + ')' });
   } catch (err) { resultado.erroNoRelatorio = String(err.message || err).slice(0, 200); }
@@ -525,6 +526,7 @@ async function econtador(db, ref, lote, { codigo, competencia, itens, ativos, gr
     enviadoEm: agora, criadoEm: agora, criadoPor: lote.disparadoPor || '', criadoPorUid: lote.disparadoPorUid || '', ...(guiasDrive.length ? { guiasDrive } : {}),
     ...(sciReport ? { sciReport: { empresaId: sciReport.empresaId, publicadas: sciReport.publicadas, falhas: sciReport.falhas, erro: sciReport.erro, pendente: sciReport.publicadas.length > 0, em: agora } } : {}),
   }).catch(() => null);
+  if (registro) resultado.registro = registro.id;
   // a via eContador com a pasta do UpDocs ligada (07/11/2026, econtador.js; desligada por padrão): as guias, já no Drive,
   // entram na fila da pasta que o UpDocs vigia no NILMA-SERVER; o registro ganha econtadorSaida (e, gravadas, econtador)
   if (via === 'econtador' && await EC.pastaLigada(db)) {
@@ -600,7 +602,11 @@ async function dispararLote(db, ref, lote, deps) {
       const r = await NADS.guiasDoLoteNaArea(db, itens, bufs, log);
       if (r.gravadas) resultado.areaDoCliente = r.gravadas;
       if (r.semArea.length) resultado.semAreaDoCliente = r.semArea;
-      if (r.avisos) resultado.avisosDaAreaDoCliente = r.avisos;
+      if (r.avisos) {
+        resultado.avisosDaAreaDoCliente = r.avisos;
+        // e no registro do envio (30/12/2026): é na aba "Enviados" que o Fiscal vê a guia que ficou ao lado de outra
+        if (resultado.registro) await db.collection('solicitacoesEmail').doc(resultado.registro).update({ avisosDaArea: r.avisos }).catch(err => log('o aviso da Área não foi para o registro do envio:', err.message));
+      }
       // o que foi por e-mail ou WhatsApp e não é guia, ou é guia sem vencimento ou valor lido (28/12/2026), vai para os Documentos da Área
       if (via === 'email' || via === 'zap') {
         const outros = itens.map((i, k) => ({ guia: NADS.guiaDoLote(i.vai, i.leitura), nome: i.vai.nome, buffer: bufs[k] })).filter(x => !x.guia);
@@ -641,6 +647,7 @@ async function dispararLote(db, ref, lote, deps) {
         para, enviados: anexos.map(a => a.nome), assunto, gmailId, enviadoEm: agora, criadoEm: agora,
         criadoPor: lote.disparadoPor || '', criadoPorUid: lote.disparadoPorUid || '',
       });
+      resultado.registro = registro.id;
       // a linha do Relatório: o e-mail já foi, então o erro aqui não vira erro do envio (fica no resultado, para conferir à mão)
       try {
         resultado.preenchidos = await gravarNoRelatorio(db, { competencia, codigo, grupo, valores: resultado.valores, guias: guiasQueSomam(itens), dia: diaEmBrasilia(new Date(agora)), agora, quem: 'robô (envio de ' + (lote.disparadoPor || 'guias') + ')' });
