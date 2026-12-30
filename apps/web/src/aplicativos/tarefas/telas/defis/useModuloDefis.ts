@@ -95,7 +95,8 @@ export function useModuloDefis() {
       const comFolha = dp?.dados ? defis.comODp(contabil, dp.dados) : contabil;
       const comServicos = totais?.dados?.tomados ? defis.comOsTomados(comFolha, totais.dados.tomados) : comFolha;
       const comDas = totais?.dados?.das ? defis.comODas(comServicos, totais.dados.das) : comServicos;
-      const apuracao = digitado ? defis.comODigitado(comDas, digitado.dados) : comDas;
+      const comConsumo = totais?.dados ? defis.comAsContasDeConsumo(comDas, totais.dados.entradas, contabil.mesesSemDados) : comDas;
+      const apuracao = digitado ? defis.comODigitado(comConsumo, digitado.dados) : comConsumo;
       const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false, celulas: digitado?.dados.celulas, ...(totais?.dados ? defis.fiscalDosTotais(ano, totais.dados) : {}) });
       const { abas } = await entregas.lerPlanilhaNoNavegador('defis.xlsx', bytes);
       if (valendo) setAberta({ ...desta, bytes, abas, erro: '', doAlterdata: { aluguel: comDas.meses.map(m => m.aluguel), parcelamento: comDas.meses.map(m => m.parcelamento) } });
