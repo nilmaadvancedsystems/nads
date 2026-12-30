@@ -15,6 +15,12 @@ robo/copias-limpeza-*/
 robo/arquivador-publicados.json
 robo/arquivador.lock
 robo/robo-*.lock
+# o robô do Alterdata num PC: a trava e o commit pelo qual saiu da última vez (30/12/2026, robo/alterdata-atualizar-pc.js)
+robo/alterdata-no-pc.lock
+robo/alterdata-no-pc.saiu.json
+# o que o Python compila sozinho (30/12/2026): versionado, travava o git pull do robô nos PCs
+__pycache__/
+*.pyc
 # sair com calma (07/11/2026, robo/ocupado.js): o pedido do atualizador, a prova de vida de cada processo e as partidas
 robo/sair.pedido
 robo/robo-vivo-*.json
