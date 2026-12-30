@@ -91,12 +91,12 @@ describe('a ponte dos exemplos da Área do Cliente', () => {
     parar();
   });
 
-  it('o checklist só chega ao cliente depois de ligado no cadastro da empresa, e o visto da equipe volta', () => {
+  it('desligar no cadastro tira o checklist do cliente, ligar devolve, e o visto da equipe volta', () => {
     const { tela, parar } = doisLados();
     // o nads de exemplo ainda não disse nada: o exemplo do cliente segue com a relação que ele traz
     expect(tela().relacao).not.toBeNull();
     // o cadastro da empresa de teste com o checklist desligado: nada sai (o papel do robô), e o cliente volta para a janela de sempre
-    let cadastro: em.cadastro.CadastroDaEmpresa = { ...em.cadastro.cadastroVazio('EMPRESA DE TESTE', 999999), fiscal: { segmentos: ['servico'] } };
+    let cadastro: em.cadastro.CadastroDaEmpresa = { ...em.cadastro.cadastroVazio('EMPRESA DE TESTE', 999999), fiscal: { segmentos: ['servico'] }, relacaoNaArea: false };
     const levar = () => ponteDaAreaDeExemplo.levarRelacao(ac.relacaoDoCadastro(cadastro, AGORA));
     levar();
     expect(tela().relacao).toBeNull();

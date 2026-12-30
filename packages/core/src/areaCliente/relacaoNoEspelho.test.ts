@@ -7,7 +7,7 @@ import { parametrosFiscaisQueValem } from '../empresas/fiscal';
 import { guiaDoComprovante } from './comprovanteDaGuia';
 import { competenciaDoEnvio, documentoDoEnvio } from './pendencias';
 import { andamentoDaRelacao, prefixoDaRelacao, relacaoDaEmpresa, situacaoDoItem } from './relacaoDeDocumentos';
-import { lerRelacaoDoEspelho, relacaoDoCadastro, relacaoDoDocumentoDoCadastro, relacaoPronta } from './relacaoNoEspelho';
+import { lerRelacaoDoEspelho, relacaoDoCadastro, relacaoDoDocumentoDoCadastro } from './relacaoNoEspelho';
 
 const HOJE = new Date(2026, 11, 29);
 const AGORA = new Date('2026-12-29T15:00:00Z');
@@ -17,42 +17,46 @@ const BB: ContaBancaria = { id: 'bb-1', marca: 'banco-do-brasil', nome: 'Banco d
 const base = (): CadastroDaEmpresa => ({ ...cadastroVazio('EMPRESA DE TESTE', 999999), fiscal: { segmentos: ['comercio'] }, prestaServico: true });
 
 describe('ligar o checklist na Área do Cliente', () => {
-  it('sem ligar, ou sem os bancos gravados, a empresa não tem relação pronta: nada vai ao cliente', () => {
-    expect(relacaoDoCadastro(base(), HOJE)).toBeNull();
-    expect(relacaoDoCadastro({ ...base(), bancos: [SICOOB] }, HOJE)).toBeNull();
-    expect(relacaoDoCadastro({ ...base(), relacaoNaArea: true }, HOJE)).toBeNull();
-    expect(relacaoPronta({ ...base(), relacaoNaArea: true, bancos: [] })).toBe(true);
+  it('vale para todas, com os bancos do cadastro ou os conhecidos; só a desligada não vai ao cliente', () => {
+    expect(relacaoDoCadastro(base(), HOJE)).toMatchObject({ segmentos: ['comercio'], bancos: [] });
+    expect(relacaoDoCadastro({ ...base(), bancos: [SICOOB] }, HOJE, [BB])!.bancos.map(b => b.nome)).toEqual(['Sicoob']);
+    expect(relacaoDoCadastro(base(), HOJE, [BB])!.bancos.map(b => b.nome)).toEqual(['Banco do Brasil']);
+    expect(relacaoDoCadastro({ ...base(), bancos: [SICOOB], relacaoNaArea: false }, HOJE)).toBeNull();
     expect(relacaoDoCadastro(null, HOJE)).toBeNull();
   });
 
-  it('ligar grava os bancos que a tela mostra e registra; quem já tinha os bancos fica com os dele', () => {
-    const ligado = ligarRelacaoNaArea(base(), true, [SICOOB], 'Fulano', AGORA);
+  const desligada = (): CadastroDaEmpresa => ({ ...base(), relacaoNaArea: false });
+
+  it('ligar de novo grava os bancos que a tela mostra e registra; quem já tinha os bancos fica com os dele', () => {
+    const ligado = ligarRelacaoNaArea(desligada(), true, [SICOOB], 'Fulano', AGORA);
     expect(ligado).toMatchObject({ relacaoNaArea: true, bancos: [SICOOB] });
     expect(ligado.historico[0]).toMatchObject({ por: 'Fulano', acao: 'Relação de documentos', detalhe: 'Checklist na Área do Cliente: ligado' });
-    expect(ligarRelacaoNaArea({ ...base(), bancos: [BB] }, true, [SICOOB], 'Fulano', AGORA).bancos).toEqual([BB]);
-    // ligar de novo não muda nada
+    expect(ligarRelacaoNaArea({ ...desligada(), bancos: [BB] }, true, [SICOOB], 'Fulano', AGORA).bancos).toEqual([BB]);
+    // ligar a que já está ligada não muda nada
+    const nova = base();
+    expect(ligarRelacaoNaArea(nova, true, [SICOOB], 'Fulano', AGORA)).toBe(nova);
     expect(ligarRelacaoNaArea(ligado, true, [], 'Fulano', AGORA)).toBe(ligado);
     const desligado = ligarRelacaoNaArea(ligado, false, [], 'Fulano', AGORA);
-    expect(desligado.relacaoNaArea).toBeUndefined();
+    expect(desligado.relacaoNaArea).toBe(false);
     expect(desligado.bancos).toEqual([SICOOB]);
     expect(relacaoDoCadastro(desligado, HOJE)).toBeNull();
   });
 
-  it('vai e volta do banco, e desligar apaga o campo', () => {
-    const ligado = ligarRelacaoNaArea(base(), true, [SICOOB], 'Fulano', AGORA);
+  it('vai e volta do banco, e desligar grava o não', () => {
+    const ligado = ligarRelacaoNaArea(desligada(), true, [SICOOB], 'Fulano', AGORA);
     expect(documentoDoCadastro(ligado).relacaoNaArea).toBe(true);
     expect(cadastroDoDocumento('EMPRESA DE TESTE', 999999, documentoDoCadastro(ligado)).relacaoNaArea).toBe(true);
-    // só o true liga
+    expect(cadastroDoDocumento('EMPRESA DE TESTE', 999999, documentoDoCadastro(desligada())).relacaoNaArea).toBe(false);
     expect(cadastroDoDocumento('X', 1, { relacaoNaArea: 'sim' }).relacaoNaArea).toBeUndefined();
-    const gravar = gravacaoDoCadastro(base(), ligado);
+    const gravar = gravacaoDoCadastro(desligada(), ligado);
     expect(gravar.campos).toMatchObject({ relacaoNaArea: true, bancos: [SICOOB] });
-    expect(gravacaoDoCadastro(ligado, ligarRelacaoNaArea(ligado, false, [], 'Fulano', AGORA)).apagar).toEqual(['relacaoNaArea']);
+    expect(gravacaoDoCadastro(ligado, ligarRelacaoNaArea(ligado, false, [], 'Fulano', AGORA)).campos).toMatchObject({ relacaoNaArea: false });
   });
 });
 
 describe('do cadastro para o espelho (o que o robô grava em resumo/relacao)', () => {
   const pronto = (): CadastroDaEmpresa => ({
-    ...ligarRelacaoNaArea(base(), true, [SICOOB, BB], 'Fulano', AGORA),
+    ...base(), bancos: [SICOOB, BB],
     relacaoDesmarcados: ['saidas'], relacaoConferidos: ['2026-11:entradas', '2026-01:entradas', '2025-12:entradas', 'torto'],
   });
 
@@ -107,8 +111,10 @@ describe('do cadastro para o espelho (o que o robô grava em resumo/relacao)', (
   it('do documento cru do banco (o que o robô lê) sai a mesma coisa', () => {
     const c = pronto();
     expect(relacaoDoDocumentoDoCadastro(999999, documentoDoCadastro(c), HOJE)).toEqual(relacaoDoCadastro(c, HOJE));
-    expect(relacaoDoDocumentoDoCadastro(999999, null, HOJE)).toBeNull();
-    expect(relacaoDoDocumentoDoCadastro(999999, { nome: 'X', relacaoNaArea: true, bancos: null }, HOJE)).toBeNull();
+    // sem cadastro nenhum, a lista de sempre; com o Entregas, os bancos dele
+    expect(relacaoDoDocumentoDoCadastro(999999, null, HOJE)).toMatchObject({ bancos: [], desmarcados: [] });
+    expect(relacaoDoDocumentoDoCadastro(Number.NaN, null, HOJE)).toBeNull();
+    expect(relacaoDoDocumentoDoCadastro(999999, { nome: 'X', relacaoNaArea: false }, HOJE)).toBeNull();
   });
 });
 

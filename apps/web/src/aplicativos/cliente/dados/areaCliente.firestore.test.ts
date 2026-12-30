@@ -186,7 +186,7 @@ describe('o que o cliente manda', () => {
     const { telas } = abrirComEspelho(criarRepoAreaClienteFirestore());
     expect(telas.at(-1)!.relacao).toBeNull();
     const banco = { id: 'sicoob-0001-123456', marca: 'sicoob', nome: 'Sicoob', agencia: '0001', conta: '123456', contaContabil: '10201' };
-    let cadastro = em.cadastro.ligarRelacaoNaArea({ ...em.cadastro.cadastroVazio('Padaria Boa Ltda', 999999), fiscal: { segmentos: ['comercio'] } }, true, [banco], 'Fulano', new Date('2026-12-29T15:00:00Z'));
+    let cadastro: import("@nads/core").empresas.cadastro.CadastroDaEmpresa = { ...em.cadastro.cadastroVazio('Padaria Boa Ltda', 999999), fiscal: { segmentos: ['comercio' as const] }, bancos: [banco] };
     const doRobo = () => ({ ...ac.relacaoDoDocumentoDoCadastro(999999, em.cadastro.documentoDoCadastro(cadastro), new Date(2026, 11, 29)), atualizadoEm: 'x' });
     ouvinte(RAIZ + '/resumo/relacao').proximo(docSnap(doRobo()));
     const itens = () => { const r = telas.at(-1)!.relacao!; return ac.relacaoDaEmpresa(r, r.desmarcados, '2026-11'); };

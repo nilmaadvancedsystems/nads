@@ -47,10 +47,10 @@ export function useDocumentos({ token, area, todasAsGuias, hoje }: DaCasca, tela
     documentos: area.secoes.documentos ? area.documentos : [], envios: area.envios, pagas: tela === 'guias' ? area.pagas : [],
   }), tela);
   const doLado = (l: 'recebidos' | 'enviados') => tudo.filter(i => (i.pasta === 'enviados') === (l === 'enviados'));
-  // começa em Enviados (o primeiro do menu); quem chega pela busca geral procurando o que recebeu cai em Recebidos
-  const lado = ladoEscolhido ?? (busca && !filtrarBiblioteca(doLado('enviados'), { pastas, mes, busca }).length && filtrarBiblioteca(doLado('recebidos'), { pastas, mes, busca }).length
-    // quem ainda não enviou nada abre no que o escritório mandou, e não numa lista vazia
-    || !doLado('enviados').length && doLado('recebidos').length ? 'recebidos' : 'enviados');
+  // começa em Recebidos, o primeiro do menu (30/12/2026: "Troca tbm para recebidos em primeiro, abra em recebidos e enviados dps");
+  // quem chega pela busca geral procurando o que mandou cai em Enviados
+  const achou = (l: 'recebidos' | 'enviados') => filtrarBiblioteca(doLado(l), { pastas, mes, busca }).length > 0;
+  const lado = ladoEscolhido ?? (busca && !achou('recebidos') && achou('enviados') ? 'enviados' : 'recebidos');
   const itens = tela === 'documentos' ? doLado(lado) : tudo;
   const n = contagemDasPastas(itens);
   const filtrados = filtrarBiblioteca(itens, { pastas, mes, busca });
