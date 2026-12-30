@@ -14,9 +14,10 @@ let falhas = 0, n = 0; const igual = (m, a, b) => { n++; if (JSON.stringify(a) !
   igual('a primeira vez lê todos os razões', await vez(HOJE), [5, ['p0', 'p1']]);
   igual('religou no mesmo dia: não lê nada', await vez(HOJE + 3600e3), [0, ['p0', 'p1']]);
   igual('no outro dia: só os que envelheceram; o que ainda roda fica', await vez(HOJE + DIA), [3, ['p0', 'p1', 'p2']]);
+  await vez(HOJE + 2 * DIA); await vez(HOJE + 5 * DIA);
   docs[4].x.status = 'pronto';
-  igual('o que rodava sai na seguinte', (await vez(HOJE + 2 * DIA))[1], ['p0', 'p1', 'p2', 'p4']);
-  fs.writeFileSync(marca, 'x'); igual('marca estragada: lê tudo de novo', (await vez(HOJE + 3 * DIA))[0], 5);
+  igual('o que ficou dias rodando sai quando termina', (await vez(HOJE + 6 * DIA))[1].filter(p => p !== 'p5'), ['p0', 'p1', 'p2', 'p4']);
+  fs.writeFileSync(marca, 'x'); igual('marca estragada: lê tudo de novo', (await vez(HOJE + 9 * DIA))[0], 5);
   fs.rmSync(d, { recursive: true, force: true });
   console.log(falhas ? falhas + ' FALHA(S) em ' + n : 'todos os ' + n + ' passaram (faxina dos razões)'); process.exit(falhas ? 1 : 0);
 })();

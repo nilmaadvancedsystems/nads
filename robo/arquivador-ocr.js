@@ -72,7 +72,7 @@ function criarTrabalhador() {
  * escaneados são lidos ao mesmo tempo (26/10/2026: um por vez segurava o lote inteiro).
  */
 async function obterTrabalhador() {
-  while (livres.length) { const t = livres.pop(); if (!t.morto) return t; criados--; }   // o que morreu parado não volta
+  while (livres.length) { const t = livres.pop(); if (!t.morto) return t; t.desenho.matar(); criados--; }   // o que morreu parado não volta
   if (criados < JUNTOS) {
     criados++;
     try { return await criarTrabalhador(); } catch (e) { criados--; acordar(); throw e; }

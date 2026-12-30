@@ -11,6 +11,7 @@ let falhas = 0, n = 0; const igual = (m, a, b) => { n++; if (JSON.stringify(a) !
   G.gravar('velho'); G.agora('na hora'); igual('na hora', ler(), 'na hora');
   await G.fim(); igual('a que estava no ar não passa por cima da mais nova', ler(), 'na hora');
   G.gravar('depois'); await G.fim(); igual('e segue gravando', ler(), 'depois');
+  G.gravar('não vale'); G.cancelar(); fs.unlinkSync(a); await G.fim(); igual('cancelada: não traz de volta o arquivo apagado', fs.existsSync(a), false);
   const R = require('./gravar-no-fundo').criar({ arquivo: path.join(d, 'nao', 'ha', 'x'), log: m => log.push(m) }); await R.gravar('1');
   igual('a falha vai para o log e não derruba', log.length, 1);
   fs.rmSync(d, { recursive: true, force: true });

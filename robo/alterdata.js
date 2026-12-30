@@ -788,11 +788,12 @@ async function limparRazoesAntigos(pedidos, log = () => {}, agoraMs = Date.now()
     if (antes && agoraMs - antes.em < 20 * 60 * 60 * 1000) return;
     const consulta = antes ? pedidos.where('criadoEm', '>=', new Date(Date.parse(antes.corte) - DIA).toISOString()).where('criadoEm', '<', corte) : pedidos.where('tipo', '==', 'razaoConta');
     const s = await consulta.select('tipo', 'criadoEm', 'status', 'partesApagadasEm').get();
-    let pedidosLimpos = 0, partes = 0;
+    let pedidosLimpos = 0, partes = 0, ate = corte;   // ate: a próxima volta ao mais antigo que ainda rodava (no máximo 45 dias)
+    const maisAntigo = new Date(agoraMs - 45 * DIA).toISOString();
     for (const doc of s.docs) {
       const x = doc.data();
       if (x.tipo !== 'razaoConta' || x.partesApagadasEm || !x.criadoEm || String(x.criadoEm) >= corte) continue;
-      if (['pendente', 'pendentePc', 'trabalhando'].includes(x.status)) continue;   // o que ainda roda nunca
+      if (['pendente', 'pendentePc', 'trabalhando'].includes(x.status)) { if (x.criadoEm < ate) ate = x.criadoEm > maisAntigo ? x.criadoEm : maisAntigo; continue; }   // o que ainda roda nunca
       const refs = await doc.ref.collection('partes').listDocuments();
       for (let i = 0; i < refs.length; i += 400) {
         const lote = doc.ref.firestore.batch();
@@ -802,7 +803,7 @@ async function limparRazoesAntigos(pedidos, log = () => {}, agoraMs = Date.now()
       await doc.ref.update({ partesApagadasEm: new Date().toISOString() });
       pedidosLimpos++; partes += refs.length;
     }
-    if (marca) { fs.mkdirSync(path.dirname(marca), { recursive: true }); fs.writeFileSync(marca, JSON.stringify({ corte, em: agoraMs })); }
+    if (marca) { fs.mkdirSync(path.dirname(marca), { recursive: true }); fs.writeFileSync(marca, JSON.stringify({ corte: ate, em: agoraMs })); }
     if (pedidosLimpos) log('Alterdata: apaguei o arquivo de ' + pedidosLimpos + ' razão(ões) com mais de ' + DIAS_DO_RAZAO + ' dias (' + partes + ' parte(s))');
   } catch (e) { log('Alterdata: não limpei os razões antigos:', e.message); }
 }
