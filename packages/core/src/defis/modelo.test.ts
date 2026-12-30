@@ -61,6 +61,8 @@ describe('o Excel da DEFIS montado pelo nads', () => {
     const tela = await preencherPlanilhaDaDefis(await modeloDaDefis(2026), apurarDefis(2026, [janeiro]), { empresa: 'X', cnpj: '11.222.333/0001-81', fiscal, irpj, manterSocios: false, socios: [['Ana Exemplo', 50], ['Bruno Exemplo', 30], ['Caio Exemplo', 20]], celulas: { 'DRE!N5': 70 } });
     const r = await numerosDoCliente(tela, 2026, 'FULANA EXEMPLO 00000000191');
     expect(r.empresa).toBe('FULANA EXEMPLO'); // o CPF do nome do MEI não vai para o cliente
+    for (const nome of ['FULANA EXEMPLO 000.000.001.91', 'FULANA EXEMPLO - 000.000.001-91', 'FULANA EXEMPLO (00000000191) ']) expect((await numerosDoCliente(tela, 2026, nome)).empresa).toBe('FULANA EXEMPLO');
+    expect((await numerosDoCliente(tela, 2026, 'EXEMPLO LTDA 11222333000181')).empresa).toBe('EXEMPLO LTDA 11222333000181');
     const contas = GRUPOS_DE_GASTO.flatMap(([, ids]) => ids);
     expect([...contas].sort()).toEqual(COLUNAS_DA_DRE.map(c => c.id).filter(id => id !== 'irpj').sort());
     const soma = (v: number[]) => v.reduce((a, b) => a + b, 0);

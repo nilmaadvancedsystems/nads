@@ -42,6 +42,17 @@ const igual = (n, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) ok++; 
   igual('voltou a caber num só: as partes velhas saem', [gravados['cadastro/_espelhos/plano/clientes'].n, apagados], [1, ['cadastro/_espelhos/plano/clientes-1', 'cadastro/_espelhos/plano/clientes-2']]);
   esp.parar();
 
+  // a espera (30/12/2026): 2 s depois da última mudança, nunca mais de 6 s depois da primeira
+  igual('a espera da gravação', [0, 1000, 4500, 6000, 9000].map(E.esperaDaGravacao), [2000, 2000, 1500, 0, 0]);
+  const esperas = [];
+  const e2 = E.criarEspelho('cadastro', 'cadastro', { db, log: () => {}, ouvir, agora: () => t, agendar: (f, ms) => { esperas.push(ms); agendado = f; return 1; }, cancelar: () => {} });
+  for (let i = 0; i < 5; i++) { chegou(foto({ a: { n: i } })); t += 1500; }
+  igual('mudança atrás de mudança não empurra a gravação sem fim', esperas, [2000, 2000, 2000, 1500, 0]);
+  await agendado();
+  chegou(foto({ a: { n: 9 } }));
+  igual('gravou: a conta recomeça', esperas[5], 2000);
+  e2.parar();
+
   console.log(falha ? '\n' + falha + ' falha(s), ' + ok + ' ok' : 'espelhos: ' + ok + ' ok');
   process.exit(falha ? 1 : 0);
 })().catch(e => { console.error('ERRO NO TESTE', e); process.exit(1); });

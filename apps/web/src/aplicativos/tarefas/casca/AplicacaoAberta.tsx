@@ -10,7 +10,7 @@ import { TopoProvider } from '../../../comum/topo';
 import { ABAS_DO_PAINEL, type AbaDoPainel } from '../telas/dp/abasDoPainel';
 import { registrarTelas } from './adiantarTela';
 import { CascaTarefas } from './CascaTarefas';
-import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, caminhoDeVolta, CARTEIRA_PARA_O_FINANCEIRO, ehDoPonto, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
+import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, caminhoDeVolta, AREA_CLIENTE_NA_TELA_NOVA, CARTEIRA_PARA_O_FINANCEIRO, ehDoPonto, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
 import { useOperador, type Operador } from './operador';
 import type { IdPaginaAdmin } from '../../admin/casca/navegacao';
 
@@ -65,6 +65,9 @@ const ConfiguracoesDoDp = pedaco(() => import('../telas/dp/ConfiguracoesDoDp'), 
 const HojeDaArea = pedaco(() => import('../telas/area-cliente/hoje/Hoje'), 'Hoje');
 const SolicitacoesDaArea = pedaco(() => import('../telas/area-cliente/solicitacoes/Solicitacoes'), 'Solicitacoes');
 const DocumentosDaArea = pedaco(() => import('../telas/area-cliente/documentos/Documentos'), 'Documentos');
+// a Área do Cliente por setor (30/12/2026, só no dev): o único ponto de troca entre a tela de antes e a nova
+const AreaDoSetor = pedaco(() => import('../telas/area-cliente/setor/AreaDoSetor'), 'AreaDoSetor');
+const AberturaDaArea = () => (useNovidade('area-cliente-por-setor') ? <AreaDoSetor /> : <HojeDaArea />);
 const ComunicadosAosClientes = pedaco(() => import('../telas/area-cliente/comunicados/Comunicados'), 'Comunicados');
 const AtendimentosDaArea = pedaco(() => import('../telas/area-cliente/atendimentos/Atendimentos'), 'Atendimentos');
 const ClientesDaArea = pedaco(() => import('../telas/area-cliente/clientes/Clientes'), 'Clientes');
@@ -106,7 +109,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     // as Configurações (28/10/2026): a Equipe e as páginas do admin (as Empresas têm rota própria, CadastroAberto)
     case 'cadastro': return pagina === 'usuarios' ? <UsuariosDoNads /> : pagina === 'robos' ? <CentralDosRobos /> : pagina === 'sona' ? <AjustesDaSona /> : pagina === 'gestao-de-documentos' ? <GestaoDeDocumentos /> : pagina === 'releitura' ? <ReleituraDosExtratos /> : <TelaDoAdmin pagina={pagina as IdPaginaAdmin} />;
     // a Área do Cliente refeita (26/11/2026): Hoje, Solicitações, Documentos, Comunicados e Clientes; o Mandei saiu (26/11/2026)
-    case 'area-cliente': return pagina === 'solicitacoes' ? <SolicitacoesDaArea /> : pagina === 'documentos' ? <DocumentosDaArea /> : pagina === 'comunicados' ? <ComunicadosAosClientes /> : pagina === 'atendimentos' ? <AtendimentosDaArea /> : pagina === 'clientes' ? <ClientesDaArea /> : <HojeDaArea />;
+    case 'area-cliente': return pagina === 'solicitacoes' ? <SolicitacoesDaArea /> : pagina === 'documentos' ? <DocumentosDaArea /> : pagina === 'comunicados' ? <ComunicadosAosClientes /> : pagina === 'atendimentos' ? <AtendimentosDaArea /> : pagina === 'clientes' ? <ClientesDaArea /> : <AberturaDaArea />;
     case 'financeiro': return <LoginLiberadoNoFinanceiro>{pagina === 'painel' ? <PainelFinanceiro /> : pagina === 'devedores' ? <Devedores /> : pagina === 'resultado' ? <PainelFinanceiro comResultado /> : pagina === 'extrato' || pagina === 'conciliacao' ? <ImportarExtrato /> : pagina === 'configuracoes' ? <ConfiguracoesDoFinanceiro /> : pagina === 'caixa' ? <Caixa /> : pagina === 'honorarios' ? <Honorarios /> : pagina === 'pagar' ? <ContasAPagar /> : pagina === 'comissoes-equipe' ? <ComissoesDaEquipe /> : pagina === 'holerites-equipe' ? <EnviarHolerites /> : pagina === 'insumos-equipe' ? <Insumos /> : pagina === 'equipe' ? <EquipeDoFinanceiro /> : pagina === 'boletos' ? <Boletos /> : pagina === 'plano' ? <PlanoDeContas /> : <NotasFiscais />}</LoginLiberadoNoFinanceiro>;
     // a entrega de documentos aos clientes, trazida do Entregas (16/10/2026)
     case 'entregas': return pagina === 'painel' ? <PainelDeEntregas /> : pagina === 'nova' ? <NovaEntrega /> : <RotaDeEntregas />;
@@ -162,6 +165,7 @@ export function AplicacaoAberta() {
   const [params] = useSearchParams();
   const tarefasNoInicioNovo = useNovidade('inicio-novo') && app === 'inicio' && params.get('aba') === 'tarefas';
   const arquivoFisicoNovo = useNovidade('arquivo-fisico-novo');
+  const areaPorSetor = useNovidade('area-cliente-por-setor');
   // o Mandei entrou na Área do Cliente (19/10/2026): os links antigos levam para lá, na mesma página
   if (app === 'minhas-empresas' && pagina === 'inicio') return <Navigate to={BASE + '/inicio'} replace />;
   // as tarefas foram para o Início (09/11/2026): os links antigos levam para lá, na mesma página
@@ -182,6 +186,8 @@ export function AplicacaoAberta() {
   if (!a) return <Navigate to={caminhoDeVolta(op)} replace />;
   // o Encontrar do Arquivo físico (23/12/2026): na tela nova a busca fica nas Prateleiras; o link antigo vai com o que procurava
   if (a.id === 'arquivo-fisico' && pagina === 'encontrar' && arquivoFisicoNovo) return <Navigate to={{ pathname: caminhoDaPagina('arquivo-fisico', 'caixas'), search: params.toString() }} replace />;
+  // a Área do Cliente por setor: Solicitações e Documentos viraram abas da abertura; o link antigo vai com o que ia abrir (?abrir=, ?relacao=)
+  if (a.id === 'area-cliente' && areaPorSetor && AREA_CLIENTE_NA_TELA_NOVA.includes(pagina)) return <Navigate to={{ pathname: caminhoDaPagina('area-cliente', 'hoje'), search: params.toString() }} replace />;
   // os links antigos do Cadastro (Sistema e agentes, Painel do robô e Uso do sistema foram para o site do admin; 22/10/2026) e
   // qualquer página que não existe caem, sem erro, na primeira página liberada, pelo redirecionamento abaixo (Empresas)
   // a página Links saiu (o link vive no Cadastro, na janela da empresa; 17/10/2026): o link antigo cai em Chamados, pelo redirecionamento abaixo
@@ -189,7 +195,7 @@ export function AplicacaoAberta() {
   if (!a.paginas.some(p => p.id === pagina && !p.emDesenvolvimento)) return <Navigate to={caminhoDaPagina(a.id, (a.paginas.find(p => !p.emDesenvolvimento) || a.paginas[0]).id)} replace />;
   return (
     <TopoProvider>
-      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci'} larga>
+      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || (a.id === 'area-cliente' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci'} larga>
         <NaEspera espera={a.id === 'lancatudo' ? <div className="lt-carregando" role="status"><InfinitoAnimado /><span>Carregando…</span></div> : undefined}><Tela app={a.id} pagina={pagina} /></NaEspera>
       </CascaTarefas>
     </TopoProvider>

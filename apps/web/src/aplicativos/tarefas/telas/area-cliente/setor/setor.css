@@ -1,0 +1,31 @@
+/* A Área do Cliente por setor (30/12/2026). Quase tudo é das peças do nads (a barra, o menu sublinhado, a tabela, os grupos
+   que abrem, a janela e o modal); aqui só o que é desta tela. */
+.setor .setor-abas{margin-bottom:16px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;}
+.setor .setor-abas .menu-item{white-space:nowrap;flex:none;}
+.setor-fila td{vertical-align:top;}
+.setor-oque{color:var(--ink-muted);}
+.setor-oque::after{content:" ·";}
+.setor-linha2{display:block;margin:2px 0 0;}
+.setor-so-celular{display:none;}
+.setor-barra-do-mes{margin-bottom:12px;}
+.setor-dica{margin:0 0 0 4px;}
+.setor-grupo-pe{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:10px 12px;}
+.setor-grupo-pe .hint{margin:0 auto 0 0;}
+.setor .fat-grupo-notas .btn-link{display:inline-flex;align-items:center;gap:6px;margin-right:10px;text-align:left;}
+@media (max-width:720px){
+  .setor .setor-so-pc,.setor .setor-fila .setor-so-pc{display:none;}
+  /* a fila no celular: cada linha vira um bloco (a empresa e a espera em cima, o que chegou embaixo), sem rolar para o lado */
+  .setor .setor-fila,.setor .setor-fila tbody{display:block;width:100%;}
+  .setor .setor-fila thead{display:none;}
+  .setor .setor-fila tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:10px 12px;border-bottom:1px solid var(--border);}
+  .setor .setor-fila tr:last-child{border-bottom:0;}
+  .setor .setor-fila td{display:block;padding:0;border:0;grid-column:1 / -1;min-width:0;}
+  .setor .setor-fila td:first-child{grid-column:1;grid-row:1;}
+  .setor .setor-fila td:last-child{grid-column:2;grid-row:1;}
+  .setor .setor-so-celular{display:block;}
+  .setor .tarefas-barra-topo .busca-curta{flex:1;min-width:140px;width:auto;}
+  .setor .setor-dica{flex-basis:100%;margin-left:0;}
+  .setor .area-grupos .fat-grupo-linha{grid-template-columns:14px minmax(0,1fr);row-gap:2px;}
+  .setor .area-grupos .fat-grupo-linha > .fraco{grid-column:2;text-align:left;}
+}
+.setor > .alerta-linha{margin-bottom:12px;}

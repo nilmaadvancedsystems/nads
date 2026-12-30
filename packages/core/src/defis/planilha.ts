@@ -102,27 +102,42 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(defis, 'C21', dados.estoque?.inicial ?? apuracao.estoqueInicial);
   por(defis, 'F21', dados.estoque?.final ?? apuracao.estoqueFinal);
   const { fiscal } = dados;
-  // o lado (compras ou vendas) sem nenhuma nota no Fiscal no ano fica com o do contábil (30/12/2026: saía zerado)
-  const comprasDoFiscal = fiscal && (fiscal.temColunas || Object.values(fiscal.entradas).some(Boolean)) ? fiscal : null;
-  const vendasDoFiscal = fiscal && Object.values(fiscal.saidas).some(Boolean) ? fiscal : null;
+  const { contabil } = apuracao;
+  // o lado (compras ou vendas) sem nenhuma nota no Fiscal no ano fica com o do contábil (30/12/2026: saía zerado); a
+  // devolução e a transferência que o Fiscal tiver valem do mesmo jeito
+  const comprasDoFiscal = fiscal?.temColunas ? fiscal : null;
+  const vendasDoFiscal = fiscal && (fiscal.saidas.venda || fiscal.saidas.servico) ? fiscal : null;
+  // com compras no Fiscal, o tipo (uso e consumo, frete, bem) que só o contábil tem também fica: sumia das despesas. Só
+  // quando o Fiscal não tem nenhuma nota dele no ano, para a mesma nota não contar duas vezes
+  const noAno = (l: readonly Partial<Record<ColunaDaDre, number>>[], ids: readonly ColunaDaDre[]) => l.some(m => ids.some(id => m[id]));
+  const soNoContabil = (tipo: 'usoConsumo' | 'cte' | 'ativo', ids: readonly ColunaDaDre[]) => !!comprasDoFiscal && !comprasDoFiscal.entradas[tipo] && !noAno(comprasDoFiscal.duplicatas, ids)
+    && (!!contabil.entradas[tipo] || (tipo === 'cte' && noAno(apuracao.meses, ids)));
+  const DO_TIPO = { usoConsumo: ['dupUsoPrazo', 'dupUsoVista'], cte: ['dupFretePrazo', 'dupFreteVista'], ativo: ['dupAtivoPrazo', 'dupAtivoVista'] } as const;
+  const tiposDoContabil = (['usoConsumo', 'cte', 'ativo'] as const).filter(t => soNoContabil(t, DO_TIPO[t]));
+  const colunasDoContabil = new Set<string>(tiposDoContabil.flatMap(t => DO_TIPO[t]));
   // o serviço tomado costuma não estar no livro do Fiscal, ou estar só uma parte: vale o maior
-  const servicoTomado = Math.max(fiscal?.entradas.servico ?? 0, apuracao.contabil.entradas.servico);
-  const quadro = { entradas: { ...(comprasDoFiscal ?? apuracao.contabil).entradas, servico: servicoTomado }, saidas: (vendasDoFiscal ?? apuracao.contabil).saidas };
+  const servicoTomado = Math.max(fiscal?.entradas.servico ?? 0, contabil.entradas.servico);
+  const quadro = {
+    entradas: {
+      ...(comprasDoFiscal ? { ...comprasDoFiscal.entradas, ...Object.fromEntries(tiposDoContabil.map(t => [t, contabil.entradas[t]])) }
+        : { ...contabil.entradas, devolucaoVenda: fiscal?.entradas.devolucaoVenda || contabil.entradas.devolucaoVenda, transferencia: fiscal?.entradas.transferencia || contabil.entradas.transferencia }),
+      servico: servicoTomado,
+    } as Record<Entrada, number>,
+    saidas: vendasDoFiscal ? vendasDoFiscal.saidas
+      : { ...contabil.saidas, devolucaoCompra: fiscal?.saidas.devolucaoCompra || contabil.saidas.devolucaoCompra, transferencia: fiscal?.saidas.transferencia || contabil.saidas.transferencia },
+  };
   for (const [tipo, l] of Object.entries(LINHAS_DAS_ENTRADAS)) por(dre, 'C' + l, quadro.entradas[tipo as Entrada]);
   for (const [tipo, l] of Object.entries(LINHAS_DAS_SAIDAS)) por(dre, 'C' + l, quadro.saidas[tipo as Saida]);
   // o bem parcelado sem nota (terreno, consórcio) vem do razão e soma ao que as notas ou o contábil dão
   const parcelado = (id: string, i: number) => (id === 'dupAtivoPrazo' ? apuracao.meses[i].dupAtivoPrazo : 0);
   const juntos = (a: number, b: number) => Math.round((a + b) * 100) / 100;
   const letraDe = (id: string) => COLUNAS_DA_DRE.find(c => c.id === id)!.letra;
-  if (fiscal?.temColunas) {
-    fiscal.duplicatas.forEach((m, i) => { for (const id of COLUNAS_DE_DUPLICATA) por(dre, letraDe(id) + (3 + i), juntos(m[id], parcelado(id, i))); });
-  } else {
-    apuracao.contabil.duplicatas.forEach((m, i) => {
-      for (const id of COLUNAS_DE_DUPLICATA) {
-        if (!m[id]) continue;
-        por(dre, letraDe(id) + (3 + i), juntos(m[id], parcelado(id, i)));
-        emLaranja(letraDe(id) + (3 + i));
-      }
+  for (const id of COLUNAS_DE_DUPLICATA) {
+    const doFiscal = comprasDoFiscal && !colunasDoContabil.has(id) ? comprasDoFiscal.duplicatas : null;
+    (doFiscal ?? contabil.duplicatas).forEach((m, i) => {
+      if (!doFiscal && !m[id]) return;
+      por(dre, letraDe(id) + (3 + i), juntos(m[id], parcelado(id, i)));
+      if (!doFiscal) emLaranja(letraDe(id) + (3 + i));
     });
   }
   // o faturamento da distribuição de lucro, pela competência (a linha 16 é dezembro do ano anterior)
@@ -144,10 +159,13 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   });
   // a planilha tem lugar para seis sócios; com mais que isso, ficam para preencher à mão
   if (dados.socios && dados.socios.length <= 6) {
+    // três sócios de 33,33% somam 99,99%: cada parte se acerta para fechar 100%
+    const somaDasPartes = dados.socios.reduce((x, [, parte]) => x + parte, 0);
+    const fecha = Math.abs(somaDasPartes - 100) < 0.001 ? 100 : somaDasPartes;
     dados.socios.forEach(([nome, parte], k) => {
       por(lucro, NOMES_DOS_SOCIOS[k], nome);
       por(lucro, ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'][k], nome);
-      por(lucro, PARTES_DOS_SOCIOS[k], Math.round(parte * 1e4) / 1e6);
+      por(lucro, PARTES_DOS_SOCIOS[k], fecha === 100 ? Math.round(parte * 1e4) / 1e6 : parte / fecha);
     });
   }
 
@@ -227,8 +245,8 @@ export async function numerosDoCliente(planilha: Uint8Array, ano: number, empres
   const atividade = (nome: string, [fat, irpj, pct, luc]: readonly string[]) => ({ nome, faturamento: n(lucro, fat + '29'), percentual: n(lucro, pct + '29'), irpj: n(lucro, irpj + '29'), lucro: n(lucro, luc + '29') });
   return {
     ano,
-    // o nome do MEI traz o CPF no fim, e CPF não vai para o cliente
-    empresa: empresa.replace(/[\s-]*\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/, ''),
+    // o nome do MEI traz o CPF (com traço, ponto ou nada antes do fim), e CPF não vai para o cliente
+    empresa: empresa.replace(/[\s(-]*(?<!\d)\d{3}\.?\d{3}\.?\d{3}[-.\s]?\d{2}(?!\d)\)?/g, '').trim(),
     cnpj: String(lucro.getCell('D10').value ?? '').replace(/^CNPJ:\s*/, ''),
     receitas: n(dre, 'C21'),
     despesas: n(dre, 'C22'),

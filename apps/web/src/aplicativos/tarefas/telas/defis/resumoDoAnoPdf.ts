@@ -14,9 +14,17 @@ const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'O
 const dinheiro = (v: number) => (v < 0 ? '-' : '') + 'R$ ' + formatos.brl(Math.abs(v));
 const porcento = (v: number) => (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
 /** 51.194 → "51 mil": o rótulo do alto da barra */
-const curto = (v: number) => (Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + ' mil' : String(Math.round(v)));
+const curto = (v: number) => (Math.abs(v) >= 999_500 ? (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + ' mil' : String(Math.round(v)));
 /** a fonte do PDF só tem as letras do português: o que passar disso (um emoji no nome digitado) derrubaria o arquivo */
 const limpo = (s: string) => s.replace(/[^\x20-\x7e\xa0-\xff]/g, '').trim();
+
+/** Os nomes na coluna estreita: o primeiro e o último; se dois ficarem iguais, as iniciais do meio separam ("MARIA A. SANTOS"). */
+export function nomesCurtos(nomes: readonly string[]): string[] {
+  const partes = nomes.map(n => limpo(n).split(/\s+/));
+  const curtos = partes.map(p => (p.length > 2 ? p[0] + ' ' + p[p.length - 1] : p.join(' ')));
+  return curtos.map((n, i) => (curtos.filter(x => x === n).length < 2 || partes[i].length < 3 ? n
+    : [partes[i][0], ...partes[i].slice(1, -1).filter(x => !/^(DA|DE|DO|DAS|DOS|E)$/i.test(x)).map(x => x[0] + '.'), partes[i][partes[i].length - 1]].join(' ')));
+}
 
 export async function desenharResumoDoAno(r: defis.NumerosDoCliente): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
@@ -161,10 +169,10 @@ export async function desenharResumoDoAno(r: defis.NumerosDoCliente): Promise<Ui
   const numero = (v: number, x: number, yy: number, f: PDFFont, cor: RGB) => { const [t, tam] = cabendo(formatos.brl(v), wColuna - 6, 10, f, 6); aDireita(v ? t : '-', x, yy, tam, f, cor); };
   cabecalho(24);
   texto('Mês', MARGEM + 10, y + 15.5, 9.5, negrito, branco);
+  const curtos = nomesCurtos(r.socios.map(s => s.nome));
   r.socios.forEach((s, k) => {
-    // com muitos sócios, só o primeiro e o último nome
-    const partes = limpo(s.nome).split(/\s+/);
-    const [n, t] = cabendo(negrito.widthOfTextAtSize(limpo(s.nome), 9.5) > wColuna - 8 && partes.length > 2 ? partes[0] + ' ' + partes[partes.length - 1] : s.nome, wColuna - 8, 9.5, negrito);
+    // o nome que não cabe fica com o primeiro e o último
+    const [n, t] = cabendo(negrito.widthOfTextAtSize(limpo(s.nome), 9.5) > wColuna - 8 ? curtos[k] : s.nome, wColuna - 8, 9.5, negrito);
     aDireita(n, xDe(k), y + 15.5, t, negrito, branco);
   });
   aDireita('Total', xDe(r.socios.length), y + 15.5, 9.5, negrito, branco);
