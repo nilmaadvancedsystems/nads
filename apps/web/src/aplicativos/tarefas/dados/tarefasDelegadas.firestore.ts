@@ -10,7 +10,7 @@
 // salvou às 17:28 vendo ainda o Savio como responsável, que já tinha devolvido a tarefa às 17:27): o que muda parte da
 // tarefa como está no banco agora, e depois de cada gravação a lista é relida do banco.
 import {
-  arrayRemove, arrayUnion, Bytes, collection, deleteDoc as deleteDocBruto, doc, getDoc, getDocFromServer, getDocs, getDocsFromServer, limit, orderBy, query, setDoc as setDocBruto,
+  arrayRemove, arrayUnion, Bytes, collection, deleteDoc as deleteDocBruto, doc, getDoc, getDocFromServer, getDocs, limit, orderBy, query, setDoc as setDocBruto,
   updateDoc as updateDocBruto, where,
 } from 'firebase/firestore';
 import { entregas, escutasDoBanco, tarefas } from '@nads/core';
@@ -91,17 +91,32 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       return daTarefa(id);
     }
   }
-  /** relê a lista do banco depois de gravar (se o ouvinte parou, a tela não fica com o que era antes) */
-  async function reler() {
+  /**
+   * relê a tarefa do banco depois de gravar (se o ouvinte parou, a tela não fica com o que era antes). Só ela: até 30/12/2026 relia a
+   * lista inteira da pessoa, até 500 leituras a cada comentário, ok ou anexo; o que os outros mudaram vem pelo ouvinte
+   */
+  async function reler(id: string) {
     const q = quem();
     // no modo desenvolvedor nada foi ao banco: reler apagaria da tela o que a pessoa fez
     if (!q || !estado || estado.uid !== q.uid || modoDesenvolvedor()) return;
+    let t: TarefaDelegada | null = null;
     try {
-      const s = await getDocsFromServer(daPessoa(q.uid));
-      if (estado?.uid !== q.uid) return;
-      estado = { uid: q.uid, carregadas: true, tarefas: s.docs.map(x => d.lerTarefa(x.id, x.data())) };
-      mudou();
-    } catch { /* sem rede: fica o que o ouvinte trouxer */ }
+      const s = await getDocFromServer(doc(db, COLECAO, id));
+      const dados = s.data();
+      if (s.exists() && dados && Array.isArray(dados.pessoas) && dados.pessoas.includes(q.uid)) t = d.lerTarefa(s.id, dados);
+    } catch (e) {
+      // negada: a tarefa passou para outra pessoa e não é mais desta; sem rede, fica o que o ouvinte trouxer
+      if ((e as { code?: string } | null)?.code !== 'permission-denied') return;
+    }
+    if (estado?.uid === q.uid) trocarNaLista(id, t);
+  }
+  /** a tarefa como ficou, no lugar da que estava na lista; null = saiu da lista */
+  function trocarNaLista(id: string, t: TarefaDelegada | null) {
+    if (!estado) return;
+    const tem = estado.tarefas.some(x => x.id === id);
+    if (!tem && !t) return;
+    estado = { ...estado, tarefas: !t ? estado.tarefas.filter(x => x.id !== id) : tem ? estado.tarefas.map(x => (x.id === id ? t : x)) : [...estado.tarefas, t] };
+    mudou();
   }
   /** liga o ouvinte da lista da pessoa (negada, tenta de novo: ouvirInsistindo.firestore.ts) */
   function ligar(este: NonNullable<typeof estado>) {
@@ -215,7 +230,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
         await updateDoc(ref, { anexos: novos, historico: arrayUnion(...novos.map(a => d.historicoDoAnexo('anexou', a.nome, por.nome, em))), atualizadaEm: em });
         await paraODrive(ref.id, anexos, novos);
       }
-      await reler();
+      await reler(ref.id);
       return ref.id;
     },
     async salvar(id, mudadas, descricaoDePartida) {
@@ -234,7 +249,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
         ...campos, ...('responsavel' in campos || 'participantes' in campos ? { pessoas: d.quemVe(t) } : {}), atualizadaEm: em, historico: historicoNovo(antes, linhas),
       });
       naTela(t);
-      await reler();
+      await reler(id);
     },
     async marcarContaFeita(id, conta, feita) {
       const por = eu();
@@ -244,7 +259,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
         'etapaDelegada.feitas': feita ? arrayUnion(conta.codigo) : arrayRemove(conta.codigo),
         historico: historicoNovo(t, [d.historicoDaContaFeita(conta, feita, por.nome, em)]), atualizadaEm: em,
       });
-      await reler();
+      await reler(id);
     },
     async marcarVisualizada(id) {
       // só a hora (sem histórico nem atualizadaEm: abrir não é mudar a tarefa); quem já marcou não grava de novo
@@ -260,7 +275,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       await updateDoc(doc(db, COLECAO, id), {
         pareceres: arrayUnion({ por: por.nome, em, texto: d.limparTexto(texto) }), historico: historicoNovo(t, [d.historicoDoParecer(por.nome, em)]), atualizadaEm: em,
       });
-      await reler();
+      await reler(id);
     },
     // a cobrança e a resposta (13/11/2026) vão nos pareceres, que a regra do nadsTarefasDelegadas já aceita (sem campo novo)
     async cobrar(id, texto) {
@@ -272,7 +287,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       await updateDoc(doc(db, COLECAO, id), {
         pareceres: arrayUnion(d.notaDaCobranca(texto, por.nome, em)), historico: historicoNovo(t, [d.historicoDaCobranca(por.nome, em, t.responsavel.nome)]), atualizadaEm: em,
       });
-      await reler();
+      await reler(id);
     },
     async responderCobranca(id, texto) {
       const por = eu();
@@ -283,7 +298,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       await updateDoc(doc(db, COLECAO, id), {
         pareceres: arrayUnion(d.notaDaResposta(texto, por.nome, em)), historico: historicoNovo(t, [d.historicoDaRespostaDaCobranca(por.nome, em)]), atualizadaEm: em,
       });
-      await reler();
+      await reler(id);
     },
     // o ok na resposta (24/11/2026) também vai nos pareceres (tipo 'ciente'): a regra não muda
     async darOk(id) {
@@ -292,7 +307,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       if (!d.podeDarOk(t, por.uid)) throw new Error('Não tem resposta esperando o seu ok.');
       const em = new Date().toISOString();
       await updateDoc(doc(db, COLECAO, id), { pareceres: arrayUnion(d.notaDoOk(por.nome, em)), historico: historicoNovo(t, [d.historicoDoOk(por.nome, em)]), atualizadaEm: em });
-      await reler();
+      await reler(id);
     },
     // o pedido de mais tempo (16/11/2026) também vai nos pareceres: a regra não muda
     async adiarCobranca(id, minutos, justificativa) {
@@ -304,7 +319,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       await updateDoc(doc(db, COLECAO, id), {
         pareceres: arrayUnion(d.notaDoAdiamento(minutos, justificativa, por.nome, em)), historico: historicoNovo(t, [d.historicoDoAdiamento(por.nome, em, minutos)]), atualizadaEm: em,
       });
-      await reler();
+      await reler(id);
     },
     async anexar(id, arquivos) {
       const por = eu();
@@ -316,7 +331,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
         anexos: arrayUnion(...novos), historico: historicoNovo(t, novos.map(a => d.historicoDoAnexo('anexou', a.nome, por.nome, em))), atualizadaEm: em,
       });
       await paraODrive(id, arquivos, novos);
-      await reler();
+      await reler(id);
     },
     async fixarLink(id, url) {
       const por = eu();
@@ -326,7 +341,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       const em = new Date().toISOString();
       const nova = d.comLink(t, url, por.nome, em);
       await updateDoc(doc(db, COLECAO, id), { links: nova.links, historico: historicoNovo(t, [d.historicoDoLink('fixou', url.trim(), por.nome, em)]), atualizadaEm: em });
-      await reler();
+      await reler(id);
     },
     async tirarLink(id, url) {
       const por = eu();
@@ -334,7 +349,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       if (!(t.links || []).some(l => l.url === url)) return;
       const em = new Date().toISOString();
       await updateDoc(doc(db, COLECAO, id), { links: (t.links || []).filter(l => l.url !== url), historico: historicoNovo(t, [d.historicoDoLink('tirou', url, por.nome, em)]), atualizadaEm: em });
-      await reler();
+      await reler(id);
     },
     async tirarAnexo(id, anexoId) {
       const por = eu();
@@ -347,7 +362,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
         anexos: t.anexos.filter(x => x.id !== anexoId), historico: historicoNovo(t, [d.historicoDoAnexo('tirou', a.nome, por.nome, em)]), atualizadaEm: em,
       });
       for (let n = 0; n < a.partes; n++) await deleteDoc(parte(id, anexoId, n));
-      await reler();
+      await reler(id);
     },
     async baixarAnexo(id, anexoId) {
       const a = daTarefa(id).anexos.find(x => x.id === anexoId);
@@ -374,7 +389,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       // os pedaços antes (a regra deles olha a tarefa, que ainda existe), depois a tarefa
       for (const a of t.anexos) for (let n = 0; n < a.partes; n++) await deleteDoc(parte(id, a.id, n));
       await deleteDoc(doc(db, COLECAO, id));
-      await reler();
+      if (!modoDesenvolvedor()) trocarNaLista(id, null);
     },
     daEquipe(uids) {
       const chave = [...uids].sort().join(',');

@@ -85,10 +85,23 @@ export async function pedirImportacao(p: PedidoDeImportacao, quem: string): Prom
   });
 }
 
+/**
+ * As importações que deram certo, nesta aba (30/12/2026, consumo do banco): o pronto não muda mais, e cada botão que voltava à tela
+ * (trocar de aba, de mês, de banco) lia o pedido de novo. O erro e o cancelado ficam de fora: o
+ * pedido ainda pode mudar (a importação cancelada que já andava pode virar pronto).
+ */
+const terminadas = new Map<string, ImportacaoNoAlterdata>();
+
 /** Acompanha o pedido; devolve o desligar. */
 export function acompanharImportacao(id: string, chegou: (i: ImportacaoNoAlterdata) => void, falhou: (e: Error) => void): () => void {
   if (id.startsWith('exemplo-')) return acompanharExemplo(id, chegou);
-  return ouvirPedidoAlterdata(id, d => chegou(doBanco(id, d)), falhou);
+  const pronta = terminadas.get(id);
+  if (pronta) { chegou(pronta); return () => undefined; }
+  return ouvirPedidoAlterdata(id, d => {
+    const i = doBanco(id, d);
+    if (i.status === 'pronto') terminadas.set(id, i);
+    chegou(i);
+  }, falhou);
 }
 
 // ── nos exemplos: o robô de mentira (fila, os passos do roteiro, pronto)
