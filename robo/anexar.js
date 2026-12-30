@@ -7,13 +7,14 @@ const path = require('path');
 let seguram = 0;
 const abertos = new Map();      // caminho -> { fd, ino, em (a última conferência) }
 
-function fechar(arquivo) { const a = abertos.get(arquivo); if (!a) return; abertos.delete(arquivo); try { fs.closeSync(a.fd); } catch (e) { /* já foi */ } }
+// fechar sem esperar (30/12/2026): a linha já está gravada, e o fechamento, que o Windows demora a devolver, era 27% do tempo do programa
+function fechar(arquivo) { const a = abertos.get(arquivo); if (!a) return; abertos.delete(arquivo); fs.close(a.fd, () => {}); }
 const inoDe = arquivo => { try { return fs.statSync(arquivo, { bigint: true }).ino; } catch (e) { return null; } };
 
 function anexar(arquivo, texto) {
   if (!seguram) { fs.mkdirSync(path.dirname(arquivo), { recursive: true }); fs.appendFileSync(arquivo, texto); return; }
   let a = abertos.get(arquivo);
-  // outro programa trocou o arquivo (renomeou, refez)? Abre o que está no lugar agora. Só de tempo em tempo: olhar o caminho logo depois de escrever custa 38 ms lá
+  // outro programa trocou o arquivo (renomeou, refez)? Abre o que está no lugar agora. Só de tempo em tempo: olhar o caminho logo depois de escrever custa 38 ms lá, e muito mais com o disco ocupado
   if (a && Date.now() - a.em >= module.exports.confereMs) { if (inoDe(arquivo) !== a.ino) { fechar(arquivo); a = null; } else a.em = Date.now(); }
   if (!a) {
     fs.mkdirSync(path.dirname(arquivo), { recursive: true });
@@ -26,4 +27,4 @@ function anexar(arquivo, texto) {
 function segurar() { seguram++; }
 function soltar() { if (seguram && !--seguram) for (const k of [...abertos.keys()]) fechar(k); }
 
-module.exports = { anexar, segurar, soltar, confereMs: 2000, _abertos: abertos };
+module.exports = { anexar, segurar, soltar, confereMs: 30000, _abertos: abertos };

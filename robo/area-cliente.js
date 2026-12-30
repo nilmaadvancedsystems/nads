@@ -120,27 +120,27 @@ async function desfazerBaixaDaArea(db, id, qual, { arquivo, em, motivo }) {
 // ---------- as certidões e o acervo do escritório, lidos do Drive ----------
 // A pasta deste ano e a do anterior (30/12/2026): em 1º de janeiro a certidão válida e o documento guardados no ano que passou
 // continuam na Área. A pasta que não existe é uma lista vazia; a leitura que falhou (o Drive fora do ar) joga erro, e quem chama
-// não apaga nada do espelho.
+// não apaga nada do espelho. Tudo sem parar o programa: abrir estas pastas no G: era um terço do tempo do arquivador depois de religar.
 
 /** O conteúdo da pasta; [] = ela não existe. */
-function listarPasta(pasta, drive) {
-  try { return fs.readdirSync(pasta, { withFileTypes: true }); }
+async function listarPasta(pasta, drive) {
+  try { return await fs.promises.readdir(pasta, { withFileTypes: true }); }
   catch (e) { if (e.code === 'ENOENT' && fs.existsSync(drive)) return []; throw e; }
 }
 
 /** O tamanho e a data do arquivo; null = saiu da pasta agora há pouco. */
-function dadosDoArquivo(arquivo, drive) {
-  try { return fs.statSync(arquivo); }
+async function dadosDoArquivo(arquivo, drive) {
+  try { return await fs.promises.stat(arquivo); }
   catch (e) { if (e.code === 'ENOENT' && fs.existsSync(drive)) return null; throw e; }
 }
 
 /** As pastas da empresa, a deste ano primeiro: [{ ano, pasta }]. */
-function pastasDaEmpresa(codigo, drive, hoje) {
+async function pastasDaEmpresa(codigo, drive, hoje) {
   const r = [];
   let anos = 0;
   for (const ano of [hoje.getFullYear(), hoje.getFullYear() - 1]) {
     const raiz = path.join(drive, String(ano));
-    const itens = listarPasta(raiz, drive);
+    const itens = await listarPasta(raiz, drive);
     if (itens.length) anos++;
     const cliente = itens.find(d => d.isDirectory() && d.name.startsWith(codigo + ' - '));
     if (cliente) r.push({ ano, pasta: path.join(raiz, cliente.name) });
@@ -151,33 +151,33 @@ function pastasDaEmpresa(codigo, drive, hoje) {
 }
 
 /** O que a equipe pôs em ÁREA DO CLIENTE\DO ESCRITÓRIO (até 60, os deste ano na frente; nome repetido: vale o deste ano). */
-function arquivosDoEscritorio(codigo, { drive = DRIVE, hoje = new Date() } = {}) {
+async function arquivosDoEscritorio(codigo, { drive = DRIVE, hoje = new Date() } = {}) {
   const P = doCore();
   const achados = new Map();
-  const ler = (pasta, sub) => {
-    for (const it of listarPasta(pasta, drive)) {
-      if (it.isDirectory()) { if (!sub) ler(path.join(pasta, it.name), it.name); continue; }
+  const ler = async (pasta, sub) => {
+    for (const it of await listarPasta(pasta, drive)) {
+      if (it.isDirectory()) { if (!sub) await ler(path.join(pasta, it.name), it.name); continue; }
       if (!it.isFile() || it.name.startsWith('.') || /^desktop\.ini$/i.test(it.name)) continue;
-      const st = dadosDoArquivo(path.join(pasta, it.name), drive);
+      const st = await dadosDoArquivo(path.join(pasta, it.name), drive);
       if (!st) continue;
       const id = P.idDoDocumentoDoEscritorio(Number(codigo), (sub ? sub + '/' : '') + it.name);
       if (!achados.has(id)) achados.set(id, { id, nome: it.name, area: P.areaDaSubpasta(sub), arquivo: path.join(pasta, it.name), tamanho: st.size, enviadoEm: st.mtime.toISOString() });
     }
   };
-  for (const { pasta } of pastasDaEmpresa(codigo, drive, hoje)) ler(path.join(pasta, PASTA_DOS_RECEBIDOS, P.PASTA_DO_ESCRITORIO), '');
+  for (const { pasta } of await pastasDaEmpresa(codigo, drive, hoje)) await ler(path.join(pasta, PASTA_DOS_RECEBIDOS, P.PASTA_DO_ESCRITORIO), '');
   return [...achados.values()].slice(0, 60);
 }
 
 /** A última certidão de cada órgão, entre as deste ano e as do anterior (destas, a já vencida não volta). */
-function certidoesDaPasta(codigo, { drive = DRIVE, hoje = new Date() } = {}) {
+async function certidoesDaPasta(codigo, { drive = DRIVE, hoje = new Date() } = {}) {
   const P = doCore();
   const arquivos = [];
-  for (const { ano, pasta } of pastasDaEmpresa(codigo, drive, hoje)) {
+  for (const { ano, pasta } of await pastasDaEmpresa(codigo, drive, hoje)) {
     const base = path.join(pasta, 'SOCIETÁRIO', 'CERTIDÕES');
-    for (const o of listarPasta(base, drive).filter(d => d.isDirectory())) {
-      for (const it of listarPasta(path.join(base, o.name), drive)) {
+    for (const o of (await listarPasta(base, drive)).filter(d => d.isDirectory())) {
+      for (const it of await listarPasta(path.join(base, o.name), drive)) {
         if (!it.isFile() || !/\.pdf$/i.test(it.name)) continue;
-        const st = dadosDoArquivo(path.join(base, o.name, it.name), drive);
+        const st = await dadosDoArquivo(path.join(base, o.name, it.name), drive);
         if (!st) continue;
         const c = { orgao: P.orgaoDaCertidao(o.name), nome: it.name, modificadoEm: st.mtime.toISOString(), arquivo: path.join(base, o.name, it.name), tamanho: st.size };
         const { validoAte } = P.ultimaPorOrgao([c])[0];
@@ -734,7 +734,7 @@ function iniciarAreaDoCliente(db, log) {
     let leituraFalhou = false;
     for (const e of empresas) {
       let arquivos = [];
-      try { arquivos = arquivosDoEscritorio(e.codigo); }
+      try { arquivos = await arquivosDoEscritorio(e.codigo); }
       catch (err) { leituraFalhou = true; log('Do escritório: a pasta da ' + e.codigo + ' não foi lida, nada sai do espelho -', err.message); }
       for (const d of arquivos) {
         if (vivos.has(d.id)) continue;
@@ -797,7 +797,7 @@ function iniciarAreaDoCliente(db, log) {
     let gravados = 0;
     const vivos = new Set();
     for (const e of empresas) {
-      for (const c of certidoesDaPasta(e.codigo)) {
+      for (const c of await certidoesDaPasta(e.codigo)) {
         const doc = { tipo: 'certidao', id: c.id, nome: 'Certidão ' + c.orgao + '.pdf', orgao: c.orgao, validoAte: c.validoAte || '', tamanho: c.tamanho, partes: c.tamanho > MAIOR_ARQUIVO_DP ? 0 : pedacosDe(c.tamanho) };
         // a mesma certidão (o mesmo arquivo) não é lida de novo: o hash leva o nome do arquivo e a data dele
         const marca = Object.assign({}, doc, { de: c.nome + '|' + c.modificadoEm });

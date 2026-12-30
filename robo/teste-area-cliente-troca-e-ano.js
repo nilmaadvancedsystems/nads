@@ -61,7 +61,7 @@ const limpar = db => A.limparEspelhosOrfaos(db, new Set([NOVO]), () => {}, { so:
 
 // ---------- o Drive de mentira: 2026 e 2027 ----------
 const por = (ano, ...p) => { const a = path.join(drive, String(ano), '58 - EMPRESA DE TESTE', ...p); fs.mkdirSync(path.dirname(a), { recursive: true }); fs.writeFileSync(a, ano + p.join('')); return a; };
-const joga = f => { try { f(); return ''; } catch (e) { return 'erro'; } };
+const joga = async f => { try { await f(); return ''; } catch (e) { return 'erro'; } };
 
 (async () => {
   // ---------- 1. a troca do link ----------
@@ -85,17 +85,17 @@ const joga = f => { try { f(); return ''; } catch (e) { return 'erro'; } };
   por(2026, 'SOCIETÁRIO', 'CERTIDÕES', 'FEDERAL', 'VENC 15-04-2027.pdf');
   por(2026, 'SOCIETÁRIO', 'CERTIDÕES', 'MUNICIPAL', 'VENC 10-12-2026.pdf');
   const doAnoPassado = por(2026, 'ÁREA DO CLIENTE', 'DO ESCRITÓRIO', 'FISCAL', 'Aviso.pdf');
-  igual('1º de janeiro, sem a pasta do ano novo: a certidão válida continua; a já vencida não volta', A.certidoesDaPasta(58, o).map(c => [c.id, c.validoAte]), [['cert-58-federal', '2027-04-15']]);
-  igual('1º de janeiro: o documento do escritório continua', A.arquivosDoEscritorio(58, o).map(d => d.arquivo), [doAnoPassado]);
-  igual('empresa sem pasta: lista vazia, sem erro', [A.certidoesDaPasta(5, o), A.arquivosDoEscritorio(5, o)], [[], []]);
+  igual('1º de janeiro, sem a pasta do ano novo: a certidão válida continua; a já vencida não volta', (await A.certidoesDaPasta(58, o)).map(c => [c.id, c.validoAte]), [['cert-58-federal', '2027-04-15']]);
+  igual('1º de janeiro: o documento do escritório continua', (await A.arquivosDoEscritorio(58, o)).map(d => d.arquivo), [doAnoPassado]);
+  igual('empresa sem pasta: lista vazia, sem erro', [await A.certidoesDaPasta(5, o), await A.arquivosDoEscritorio(5, o)], [[], []]);
 
   por(2027, 'SOCIETÁRIO', 'CERTIDÕES', 'FEDERAL', 'VENC 20-06-2027.pdf');
   const deste = por(2027, 'ÁREA DO CLIENTE', 'DO ESCRITÓRIO', 'FISCAL', 'Aviso.pdf');
-  igual('uma certidão por órgão, a de validade mais longe entre os dois anos', A.certidoesDaPasta(58, o).map(c => c.validoAte), ['2027-06-20']);
-  igual('o mesmo nome nos dois anos: vale o deste ano', A.arquivosDoEscritorio(58, o).map(d => d.arquivo), [deste]);
+  igual('uma certidão por órgão, a de validade mais longe entre os dois anos', (await A.certidoesDaPasta(58, o)).map(c => c.validoAte), ['2027-06-20']);
+  igual('o mesmo nome nos dois anos: vale o deste ano', (await A.arquivosDoEscritorio(58, o)).map(d => d.arquivo), [deste]);
   for (let i = 0; i < 60; i++) por(2027, 'ÁREA DO CLIENTE', 'DO ESCRITÓRIO', 'DP', 'doc' + i + '.pdf');
   por(2026, 'ÁREA DO CLIENTE', 'DO ESCRITÓRIO', 'CONTÁBIL', 'antigo.pdf');
-  const muitos = A.arquivosDoEscritorio(58, o);
+  const muitos = await A.arquivosDoEscritorio(58, o);
   igual('o limite de 60 vale depois de juntar, com os deste ano na frente', [muitos.length, muitos.every(d => d.arquivo.includes(path.sep + '2027' + path.sep))], [60, true]);
 
   // a pasta que nasce no ano novo leva o nome da do ano anterior (30/12/2026), na Área e no FGTS
@@ -141,7 +141,7 @@ const joga = f => { try { f(); return ''; } catch (e) { return 'erro'; } };
   // o Drive fora do ar (ou ainda subindo, vazio) não é pasta vazia
   const fora = { drive: path.join(raiz, 'nao-existe'), hoje };
   fs.mkdirSync(path.join(raiz, 'vazio'));
-  igual('Drive fora do ar: joga erro em vez de dizer que não há nada', [joga(() => A.certidoesDaPasta(58, fora)), joga(() => A.arquivosDoEscritorio(58, fora)), joga(() => A.certidoesDaPasta(58, { drive: path.join(raiz, 'vazio'), hoje }))], ['erro', 'erro', 'erro']);
+  igual('Drive fora do ar: joga erro em vez de dizer que não há nada', [await joga(() => A.certidoesDaPasta(58, fora)), await joga(() => A.arquivosDoEscritorio(58, fora)), await joga(() => A.certidoesDaPasta(58, { drive: path.join(raiz, 'vazio'), hoje }))], ['erro', 'erro', 'erro']);
   const noEspelho = new Set(['esc-1', 'esc-2', 'nfse-1', 'nfse-2']);
   const sai = (vivos, falhou) => { const r = A.saidaDoEscritorio(noEspelho, new Set(vivos), falhou); return [r.saem, [...r.ficam].sort()]; };
   igual('com a leitura boa, o que a equipe tirou sai', sai(['esc-1', 'nfse-1'], false), [['esc-2', 'nfse-2'], ['esc-1', 'nfse-1']]);

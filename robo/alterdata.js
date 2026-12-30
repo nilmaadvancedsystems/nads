@@ -735,8 +735,9 @@ function iniciarAlterdata(db, log) {
   // os razões não ficam guardados (Vitor, 17/12/2026: "de 7 em 7 dias, exclua os razões, não faz sentido ficar armazenando"): o
   // conteúdo (partes/) dos pedidos de razão com mais de 7 dias é apagado; o pedido fica, só sem o arquivo. Roda ao ligar e a cada
   // 24 h, então nenhum razão passa de 7 dias. Só o razão: balancetes e o resto não mexem
-  limparRazoesAntigos(pedidos, log);
-  setInterval(() => limparRazoesAntigos(pedidos, log), 24 * 60 * 60 * 1000).unref();
+  const marcaDosRazoes = path.join(path.dirname(PASTA_PEDIDOS), 'razoes-limpos.json');
+  limparRazoesAntigos(pedidos, log, Date.now(), marcaDosRazoes);
+  setInterval(() => limparRazoesAntigos(pedidos, log, Date.now(), marcaDosRazoes), 24 * 60 * 60 * 1000).unref();
   setInterval(async () => {
     await diagnostico();
     // os pedidos do SCI não dependem do Contábil: com algum pendente, a fila também anda
@@ -775,14 +776,22 @@ function iniciarAlterdata(db, log) {
 
 const DIAS_DO_RAZAO = 7;
 /** Apaga o arquivo (partes/) dos pedidos de razão (tipo razaoConta) criados há mais de 7 dias; marca partesApagadasEm no pedido. */
-async function limparRazoesAntigos(pedidos, log = () => {}, agoraMs = Date.now()) {
+async function limparRazoesAntigos(pedidos, log = () => {}, agoraMs = Date.now(), marca = null) {
   try {
-    const corte = new Date(agoraMs - DIAS_DO_RAZAO * 24 * 60 * 60 * 1000).toISOString();
-    const s = await pedidos.where('tipo', '==', 'razaoConta').select('criadoEm', 'status', 'partesApagadasEm').get();
+    const DIA = 24 * 60 * 60 * 1000;
+    const corte = new Date(agoraMs - DIAS_DO_RAZAO * DIA).toISOString();
+    // (30/12/2026) lia todos os pedidos de razão já feitos (3.266) a cada religada. A marca guarda até onde já limpou: no mesmo dia não lê
+    // nada, e no outro só os criados de lá para cá, com um dia de folga (o que ainda rodava na vez passada)
+    let antes = null;
+    try { antes = JSON.parse(fs.readFileSync(marca, 'utf8')); } catch (e) { /* a primeira vez lê tudo */ }
+    if (!antes || !(antes.em <= agoraMs) || !Number.isFinite(Date.parse(antes.corte))) antes = null;
+    if (antes && agoraMs - antes.em < 20 * 60 * 60 * 1000) return;
+    const consulta = antes ? pedidos.where('criadoEm', '>=', new Date(Date.parse(antes.corte) - DIA).toISOString()).where('criadoEm', '<', corte) : pedidos.where('tipo', '==', 'razaoConta');
+    const s = await consulta.select('tipo', 'criadoEm', 'status', 'partesApagadasEm').get();
     let pedidosLimpos = 0, partes = 0;
     for (const doc of s.docs) {
       const x = doc.data();
-      if (x.partesApagadasEm || !x.criadoEm || String(x.criadoEm) >= corte) continue;
+      if (x.tipo !== 'razaoConta' || x.partesApagadasEm || !x.criadoEm || String(x.criadoEm) >= corte) continue;
       if (['pendente', 'pendentePc', 'trabalhando'].includes(x.status)) continue;   // o que ainda roda nunca
       const refs = await doc.ref.collection('partes').listDocuments();
       for (let i = 0; i < refs.length; i += 400) {
@@ -793,6 +802,7 @@ async function limparRazoesAntigos(pedidos, log = () => {}, agoraMs = Date.now()
       await doc.ref.update({ partesApagadasEm: new Date().toISOString() });
       pedidosLimpos++; partes += refs.length;
     }
+    if (marca) { fs.mkdirSync(path.dirname(marca), { recursive: true }); fs.writeFileSync(marca, JSON.stringify({ corte, em: agoraMs })); }
     if (pedidosLimpos) log('Alterdata: apaguei o arquivo de ' + pedidosLimpos + ' razão(ões) com mais de ' + DIAS_DO_RAZAO + ' dias (' + partes + ' parte(s))');
   } catch (e) { log('Alterdata: não limpei os razões antigos:', e.message); }
 }
