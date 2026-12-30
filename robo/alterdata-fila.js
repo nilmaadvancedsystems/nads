@@ -42,6 +42,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { trava: travaDoVitor } = require('./travas-do-vitor');
+const MANTER_ENTRE_RAZOES = false;
 
 const agora = () => new Date().toISOString();
 const competenciaValida = c => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(c || ''));
@@ -995,7 +996,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         && L.conciliadas.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'status'].includes(k)) && ['D', 'C'].includes(x.lado)
           && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
           && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
-        && Array.isArray(L.itens) && L.itens.length <= 40 && L.itens.length < L.conciliadas.length
+        && Array.isArray(L.itens) && L.itens.length <= 120 && L.itens.length < L.conciliadas.length
         && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'linha', 'pesquisa'].includes(k))
           && (x.pesquisa === undefined || (typeof x.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'\/<>-]{1,60}$/.test(x.pesquisa))) && ['D', 'C'].includes(x.lado)
           && Number.isInteger(x.linha) && x.linha >= 1 && x.linha <= 12
@@ -1116,7 +1117,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // a Consulta fica aberta entre razões seguidos da mesma empresa (22/12/2026, o Vitor: "ele tá indo e voltando demais"; em dois dias
     // o robô fechou e reabriu a Consulta 92 vezes, 14 s cada): se o próximo da fila é outro razaoConta desta empresa, o roteiro não
     // fecha a tela no fim (o "manter" do conferir rescisões) e o seguinte continua dali, trocando só o que mudou
-    const manter = razaoConta && !soConsultar && await proximoNaMesmaConsulta(codigo);
+    // 30/12/2026, a 389: com a tela que ficou aberta de um razão, o Salvar do razão seguinte não grava o arquivo e o robô perde 2 min
+    // até tentar de novo; reabrir a Consulta custa 14 s. Desligado até achar por quê
+    const manter = MANTER_ENTRE_RAZOES && razaoConta && !soConsultar && await proximoNaMesmaConsulta(codigo);
     let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa, lancamento, ...(manter ? { manter: true } : {}) }, passo, clique, id);
     // o F7 linha a linha conferido no razão (21/12/2026, a RENATA da 429: o robô disse "F7 em 39 de 39" e "3 de 3", e uma linha ficou
     // aberta nas duas vezes; o Vitor: "Corrige o F7"): a grade não se lê, então exporta o razão, olha a Status conciliação de cada
