@@ -3329,7 +3329,8 @@ html.tabelas-compactas thead th{padding-top:6px;padding-bottom:6px;}
   --cabecalho-dev:light-dark(#0550AE, #0D419D);--cabecalho-dev-borda:light-dark(#033D8B, #1158C7);}
 :root[data-dev] .gh-header{--header-bg:var(--cabecalho-dev);--ink:#FFFFFF;--ink-muted:#FFFFFFCC;--border:var(--cabecalho-dev-borda);
   --btn-bg:#FFFFFF1F;--btn-border:#FFFFFF4D;--btn-hover:#FFFFFF2E;--hover-bg:#FFFFFF2E;--tab-active:#FFFFFF;}
-:root[data-dev] .gh-header .popover{--ink:var(--ink-pagina);--ink-muted:var(--ink-muted-pagina);--border:var(--border-pagina);--btn-bg:var(--btn-bg-pagina);
+/* o menu do perfil também volta às cores da página (29/12/2026, "bugado": a letra saía branca no fundo claro) */
+:root[data-dev] .gh-header :is(.popover,.perfil-popup,.gh-avatar){--ink:var(--ink-pagina);--ink-muted:var(--ink-muted-pagina);--border:var(--border-pagina);--btn-bg:var(--btn-bg-pagina);
   --btn-border:var(--btn-border-pagina);--btn-hover:var(--btn-hover-pagina);--hover-bg:var(--hover-bg-pagina);--tab-active:var(--tab-active-pagina);}
 /* o Próximo e o Avançar no cabeçalho azul: brancos, com a seta azul */
 :root[data-dev] .gh-header .gh-topo-btn.gh-topo-proximo{background:#FFFFFF;color:var(--cabecalho-dev);}
@@ -10337,6 +10338,8 @@ html[data-visual="cristal"]{
 .gh-header::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--vidro-reflexo), var(--vidro-barra);
   -webkit-backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao));backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao));
   box-shadow:inset 0 -1px 0 light-dark(rgba(255,255,255,.6), rgba(255,255,255,.04));}
+/* no modo desenvolvedor o vidro da barra é azul: sem isso o texto branco do cabeçalho ficava sobre o fundo claro */
+&[data-dev]:not(.natal) .gh-header::before{background:var(--cabecalho-dev);}
 /* os menus: o vidro regular, o aro que pega a luz e os itens nos cantos concêntricos */
 .popover,.ctx-menu{background:var(--vidro-menu);border:none;border-radius:16px;
   -webkit-backdrop-filter:blur(22px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));backdrop-filter:blur(22px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));

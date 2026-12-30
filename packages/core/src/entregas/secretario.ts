@@ -12,6 +12,8 @@ import { semAcento } from './documentos';
 export const TAMANHO_DA_PARTE = 900 * 1024;
 /** Até quanto um arquivo vai por aqui. */
 export const MAX_ENVIO = 25 * 1024 * 1024;
+/** O "Enviar para o Claudio Secretário" (30/12/2026: "da pra aumentar um pouco isso ai?"). O mesmo limite está na regra do banco e no robô (robo/envios-do-nads.js). */
+export const MAX_ENVIO_SECRETARIO = 50 * 1024 * 1024;
 /** Quantos arquivos por vez. */
 export const MAX_ARQUIVOS_POR_ENVIO = 30;
 export const PASTA_SEM_CLIENTE = 'Enviados pelo nads';
@@ -66,9 +68,9 @@ export function nomeParaEnviar(nome: string): string {
 }
 
 /** O que impede de mandar este arquivo (ou '' quando pode). */
-export function problemaDoArquivo(a: { nome: string; tamanho: number }): string {
+export function problemaDoArquivo(a: { nome: string; tamanho: number }, max = MAX_ENVIO): string {
   if (!a.tamanho) return 'está vazio';
-  if (a.tamanho > MAX_ENVIO) return 'passa de ' + MAX_ENVIO / 1024 / 1024 + ' MB';
+  if (a.tamanho > max) return 'passa de ' + max / 1024 / 1024 + ' MB';
   return '';
 }
 

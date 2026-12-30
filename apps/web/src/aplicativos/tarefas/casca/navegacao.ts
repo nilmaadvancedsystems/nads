@@ -362,13 +362,8 @@ export const podeMexerNoCadastro = (op: Operador | null) => !!op && (op.admin ||
 export const podeAjustarAEmpresa = (op: Operador | null) => !!op && (podeMexerNoCadastro(op) || op.nivel === 'junior');
 const ABAS_DE_QUEM_SO_AJUSTA = ['empresa', 'particularidades', 'contabil', 'fiscal', 'contato'];
 
-/**
- * Quem tem o módulo Minhas empresas: o Fiscal não (30/12/2026, o dono: "remove as minhas empresas do fiscal"); quem vê os
- * outros setores (o diretor e o admin) continua com ele.
- */
-export const temMinhasEmpresas = (op: Operador | null) => !!op && (op.departamento !== 'fiscal' || podeVerOutrosSetores(op));
 /** A tela para onde se volta quando a pedida não é da pessoa: Minhas empresas; para quem não tem, o Início. */
-export const caminhoDeVolta = (op: Operador | null) => (temMinhasEmpresas(op) ? caminhoDaPagina('minhas-empresas', 'empresas') : BASE + '/inicio');
+export const caminhoDeVolta = (op: Operador | null) => (op && !semMinhasEmpresas(op) ? caminhoDaPagina('minhas-empresas', 'empresas') : BASE + '/inicio');
 
 /** Só o nível Diretor: o admin sem esse nível não conta para o Financeiro (30/10/2026: "remova o acesso de admin ao financeiro"). */
 export const temNivelDiretor = (op: Operador | null) => usuarios.nivelDeDiretor(op?.nivel);
@@ -414,6 +409,14 @@ const veOPonto = (op: Operador) => usuarios.nivelDeDiretor(op.nivel) && novidade
 /** as páginas do Ponto, dentro do DP (08/12/2026) */
 export const ehDoPonto = (pagina: string) => pagina.startsWith('ponto-');
 
+/**
+ * O Fiscal não vê Minhas empresas (30/12/2026: 'Remove ou oculta a funcao "minhas empresas" para quem tem o cargo do fiscal'): sai do
+ * menu, e o link da lista leva ao Início. O Diretor e o admin, que abrem os outros setores, continuam vendo. A página de uma
+ * empresa (/minhas-empresas/empresa/<código>), que as tarefas e a busca abrem, continua.
+ */
+export const semMinhasEmpresas = (op: Pick<Operador, 'admin' | 'departamento' | 'nivel'>) =>
+  op.departamento === 'fiscal' && !op.admin && !usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('fiscal-sem-minhas-empresas');
+
 /** O Arquivo físico na tela nova (23/12/2026): os nomes das páginas no menu; os ids e os endereços são os de hoje. */
 const ARQUIVO_FISICO_NOVO: Record<string, Pick<Pagina, 'rotulo' | 'titulo'>> = {
   caixas: { rotulo: 'Prateleiras', titulo: 'Prateleiras' }, arquivar: { rotulo: 'A arquivar', titulo: 'A arquivar' },
@@ -425,8 +428,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
   return APLICACOES.filter(a =>
     // o Início voltou para todos (Vitor, 06/11/2026, à tarde: "eles também não têm acesso à aba Início, resolva"; de manhã
     // tinha saído): todo o escritório vê o mural de avisos
-    (a.id !== 'minhas-empresas' || temMinhasEmpresas(op)) &&
     (a.id !== 'fiscal' || op.admin || op.departamento === 'fiscal') &&
+    (a.id !== 'minhas-empresas' || !semMinhasEmpresas(op)) &&
     // o Diretor de outro setor entra no DP só pelo Ponto (as outras páginas saem abaixo)
     (a.id !== 'dp' || veODp(op) || veOPonto(op)) &&
     (a.id !== 'contabil' || op.admin || op.departamento === 'contabil') &&
@@ -573,7 +576,7 @@ export function inicioEscolhido(): string {
   try { const v = localStorage.getItem(CHAVE_INICIO); return INICIOS.some(i => i.valor === v) ? v as string : 'inicio'; } catch { return 'inicio'; }
 }
 /** As telas em que a Tarefas pode abrir, para esta pessoa. */
-export const iniciosDe = (op: Operador | null) => INICIOS.filter(i => i.valor !== 'empresas' || temMinhasEmpresas(op));
+export const iniciosDe = (op: Operador | null) => INICIOS.filter(i => i.valor !== 'empresas' || (!!op && !semMinhasEmpresas(op)));
 export function caminhoDoInicio(op: Operador): string {
   const i = iniciosDe(op).find(x => x.valor === inicioEscolhido()) || INICIOS[0];
   // o Gmail tem dono (departamento): sem acesso, abre em Minhas empresas

@@ -459,6 +459,11 @@ function iniciar(opcoes) {
   // a passada
   // ---------------------------------------------------------------------------------------------------------------------
   const mudados = new Set();
+  const compactados = require('./arquivador-compactado-grande').criar({
+    origem: o.origem, controle: pasta, log: o.log, atividade, grande: o.compactadoGrande,
+    fazendo: t => { if (o.painel) o.painel.fazendo('arquivador-novo-extrair', t); },
+    aposExtrair: rel => { mudados.add(rel); },
+  });
   let ultimaInteiraEm = 0;
   let modoDaInteira = '';        // 'P'/'S' da última passada inteira que chegou ao fim
   let vez = [];                  // os pedidos do site (exclusivo) que esperam o fim do lote
@@ -785,7 +790,9 @@ function iniciar(opcoes) {
     const porOrigem = new Map();
     for (const x of itens) { if (!porOrigem.has(x.org.id)) porOrigem.set(x.org.id, { org: x.org, vs: [] }); porOrigem.get(x.org.id).vs.push(x.v); }
     for (const { org, vs } of porOrigem.values()) {
-      const lote = vs.filter(v => zipInteiro(org.raiz, v.rel)).map(v => v.rel);
+      // o compactado grande (30/12/2026) é extraído no fundo e volta como pasta: não entra no lote
+      const grande = v => { if (!org.principal || !compactados.ehGrande(v.rel, v.tam)) return false; if (cfg.emProducao) void compactados.pedir(v.rel); return true; };
+      const lote = vs.filter(v => !grande(v) && zipInteiro(org.raiz, v.rel)).map(v => v.rel);
       if (!lote.length) continue;
       const porRel = new Map(vs.map(v => [v.rel, v]));
       const esperaVencida = rel => { const v = porRel.get(rel); const e = v && estado.aguardando[chaveDe(org, rel, v)]; return !!e && Date.now() - e.desde >= esperaMs; };
@@ -1043,7 +1050,7 @@ function iniciar(opcoes) {
     if (observador || parado || Date.now() - tentouVigiarEm < 10 * 60000) return;
     tentouVigiarEm = Date.now();
     try {
-      observador = fs.watch(realDe(o.origem), { recursive: true }, (ev, nome) => { mudados.add(nome ? String(nome) : '*'); if (mudados.size > 20000) mudados.add('*'); clearTimeout(acordar); acordar = setTimeout(() => { void ciclo(); }, 5000); });
+      observador = fs.watch(realDe(o.origem), { recursive: true }, (ev, nome) => { if (nome && /^_/.test(String(nome))) return; /* fora da leitura: a extração de um .rar grande avisaria milhares */ mudados.add(nome ? String(nome) : '*'); if (mudados.size > 20000) mudados.add('*'); clearTimeout(acordar); acordar = setTimeout(() => { void ciclo(); }, 5000); });
       observador.on('error', e => { o.log('fs.watch caiu (segue a varredura de minuto):', e.message); try { observador.close(); } catch (x) { /* já fechou */ } observador = null; mudados.add('*'); });
     } catch (e) { observador = null; o.log('fs.watch não ligou (segue a varredura de minuto):', e.message); }
   }
@@ -1059,6 +1066,10 @@ function iniciar(opcoes) {
   const timer = o.umaVez ? null : setInterval(() => { void ciclo(); }, (lerConfig(CONFIG, configBanco).intervaloMs) || INTERVALO_MS);
   const timerContagem = o.umaVez ? null : setInterval(() => { void contarPasta(); }, 10 * 60000);
   if (!o.umaVez) setTimeout(() => { void contarPasta(); }, 30000);
+  // os compactados grandes da raiz: ao ligar e a cada 10 min, sem esperar a passada
+  const olharGrandes = () => { if (lerConfig(CONFIG, configBanco).emProducao && !outraExecucao()) void compactados.olharRaiz(); };
+  const timerGrandes = o.umaVez ? null : setInterval(olharGrandes, 10 * 60000);
+  if (!o.umaVez) setTimeout(olharGrandes, 60000);
   if (o.painel) o.painel.modulo('arquivador-novo', 'Arquivador novo (por evento)', true, lerConfig(CONFIG, configBanco).modo);
   o.log('vigiando ' + o.origem + ' (modo ' + lerConfig(CONFIG, configBanco).modo + ') · controle em ' + o.controle);
   if (!fs.existsSync(CONFIG) && !fs.existsSync(path.join(o.controle, 'MANIFESTO', 'manifesto.jsonl'))) {
@@ -1073,8 +1084,8 @@ function iniciar(opcoes) {
     _listar: async (raiz) => { const out = []; for await (const p of andarEmFluxo(raiz || o.origem)) out.push(...p); return out; },
     _modoAnunciado: () => modoAnunciado, _limparPastasVazias: r => limparPastasVazias(r || o.origem), _contarPasta: () => { if (estado.contagem) delete estado.contagem['G:']; return contarPasta(); }, _contados: () => contados('G:'),
     _tentativas: () => estado.tentativas, _limparTentativas: (os, forcar) => { if (forcar) delete estado.tentativasLimpasEm; return limparTentativas(os || origensDe(lerConfig(CONFIG, configBanco))); },
-    _mudados: () => mudados, _decididos: () => estado.decididos, _recentes: () => recentes, _grupos: () => gruposNi, _conferirNaoIdentificados: f => conferirNaoIdentificados(f), _lembrar: e => lembrarGrupo(e),
-    parar: () => { parado = true; if (pedidos) pedidos.parar(); if (timer) clearInterval(timer); if (timerContagem) clearInterval(timerContagem); clearTimeout(acordar); if (observador) observador.close(); soltarTrava(); void acomp.parar(); },
+    _mudados: () => mudados, _compactados: compactados, _decididos: () => estado.decididos, _recentes: () => recentes, _grupos: () => gruposNi, _conferirNaoIdentificados: f => conferirNaoIdentificados(f), _lembrar: e => lembrarGrupo(e),
+    parar: () => { parado = true; if (pedidos) pedidos.parar(); if (timer) clearInterval(timer); if (timerContagem) clearInterval(timerContagem); if (timerGrandes) clearInterval(timerGrandes); compactados.parar(); clearTimeout(acordar); if (observador) observador.close(); soltarTrava(); void acomp.parar(); },
   };
 }
 

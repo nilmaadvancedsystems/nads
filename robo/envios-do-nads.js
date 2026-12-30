@@ -31,8 +31,11 @@ const driveArquivos = USAR_DRIVE_API ? require('./drive-arquivos.js') : null;
 const anexosDeNotificacao = USAR_DRIVE_API ? require('./anexos-de-notificacao.js') : null;
 
 const PASTA_SEM_CLIENTE = 'Enviados pelo nads';
-const MAX_BYTES = 25 * 1024 * 1024;
-const MAX_PARTES = 30;
+// 50 MB (30/12/2026, eram 25): o mesmo limite da regra do banco e da tela (MAX_ENVIO_SECRETARIO no core)
+const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_PARTES = 60;
+// a máquina da nuvem tem 1 GB de memória: arquivo a partir deste tamanho é tratado um de cada vez
+const GRANDE_BYTES = 10 * 1024 * 1024;
 // envio que ficou pela metade (a pessoa fechou a tela no meio) e resposta velha: some do banco
 const ABANDONADO_MS = 2 * 36e5;
 // a resposta (sem os pedaços, que já foram apagados) fica 30 dias: a tela mostra onde o arquivo foi parar
@@ -42,16 +45,24 @@ const ESPERA_MS = 15 * 60 * 1000;
 const PEDACO_PDF_CLIENTE = 700 * 1024;
 
 // Confere o envio e junta os pedaços. Devolve { erro } ou { buffer, nome, competencia }.
-function montarEnvio(envio, pedacos) {
+// pegar(i) devolve o pedaço i (ou null): vem um de cada vez, direto para o lugar dele no arquivo, para um arquivo de 50 MB
+// não ocupar a memória duas vezes.
+async function montarEnvio(envio, pegar) {
   if (!envio || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(envio.competencia || '')) return { erro: 'competência inválida' };
   const n = Number(envio.partes);
   if (!Number.isInteger(n) || n < 1 || n > MAX_PARTES) return { erro: 'quantidade de partes inválida' };
-  if (pedacos.length !== n) return { erro: 'faltam partes do arquivo (' + pedacos.length + ' de ' + n + ')' };
-  const ordenados = pedacos.slice().sort((a, b) => a.n - b.n);
-  if (ordenados.some((p, i) => p.n !== i)) return { erro: 'partes fora de ordem' };
-  const buffer = Buffer.concat(ordenados.map(p => Buffer.from(p.dados || [])));
-  if (!buffer.length || buffer.length > MAX_BYTES) return { erro: 'tamanho fora do limite' };
-  if (buffer.length !== Number(envio.tamanho)) return { erro: 'o arquivo chegou incompleto' };
+  const tamanho = Number(envio.tamanho);
+  if (!Number.isInteger(tamanho) || tamanho < 1 || tamanho > MAX_BYTES) return { erro: 'tamanho fora do limite' };
+  const buffer = Buffer.alloc(tamanho);
+  let lidos = 0;
+  for (let i = 0; i < n; i++) {
+    const dados = await pegar(i);
+    if (!dados) return { erro: 'faltam partes do arquivo (' + i + ' de ' + n + ')' };
+    if (lidos + dados.length > tamanho) return { erro: 'o arquivo chegou incompleto' };
+    buffer.set(dados, lidos);
+    lidos += dados.length;
+  }
+  if (lidos !== tamanho) return { erro: 'o arquivo chegou incompleto' };
   const nome = String(envio.nome || '').split(/[\\/]/).pop().trim() || 'arquivo';
   return { buffer, nome, competencia: envio.competencia };
 }
@@ -410,7 +421,8 @@ function iniciarEnviosDoNads(db, log) {
   const tratando = new Set();
 
   async function apagarPartes(ref) {
-    const ps = await ref.collection('partes').get();
+    // só os nomes dos pedaços, sem baixar o arquivo de novo para apagar
+    const ps = await ref.collection('partes').select().get();
     await Promise.all(ps.docs.map(d => d.ref.delete()));
   }
 
@@ -433,8 +445,10 @@ function iniciarEnviosDoNads(db, log) {
       // o anexo de notificação só a nuvem grava (pela API): o robô do PC deixa o envio na fila
       if (envio.anexoDe && !anexosDeNotificacao) return;
       await doc.ref.update({ status: 'gravando', gravandoEm: new Date().toISOString() });
-      const ps = await doc.ref.collection('partes').get();
-      const c = montarEnvio(envio, ps.docs.map(d => ({ n: Number(d.id), dados: d.get('dados') })));
+      const c = await montarEnvio(envio, async i => {
+        const p = await doc.ref.collection('partes').doc(String(i)).get();
+        return p.exists ? p.get('dados') : null;
+      });
       if (c.erro) {
         await apagarPartes(doc.ref);
         await doc.ref.update({ status: 'erro', erro: c.erro, prontoEm: new Date().toISOString() });
@@ -541,11 +555,21 @@ function iniciarEnviosDoNads(db, log) {
     } finally { tratando.delete(doc.id); }
   }
 
+  // o arquivo grande espera o grande anterior terminar (os pequenos não esperam); quem já está na fila não entra de novo
+  const naFila = new Set();
+  let fila = Promise.resolve();
+  function tratarNaVez(d) {
+    if (!(Number(d.get('tamanho')) >= GRANDE_BYTES)) return void tratar(d);
+    if (naFila.has(d.id) || tratando.has(d.id)) return;
+    naFila.add(d.id);
+    fila = fila.then(() => { naFila.delete(d.id); return tratar(d); }).catch(err => log('envio pelo nads:', err.message));
+  }
+
   // os extratos do mês na frente (19/10/2026: "priorize eles acima de todos"), depois os outros
   ouvir('envios do nads', () => envios.where('status', '==', 'pendente').limit(20), snap => {
     // (o comprovante do mês também: Vitor, 27/10/2026)
     const ehExtrato = d => (extratoDoNome(d.get('nome')) || comprovanteDoNome(d.get('nome')) ? 0 : 1);
-    snap.docs.slice().sort((a, b) => ehExtrato(a) - ehExtrato(b)).forEach(d => { tratar(d); });
+    snap.docs.slice().sort((a, b) => ehExtrato(a) - ehExtrato(b)).forEach(tratarNaVez);
   }, log);
 
   // limpeza: envio abandonado no meio (com os pedaços) e respostas velhas

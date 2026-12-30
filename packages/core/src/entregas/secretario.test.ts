@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clienteNoTexto, destinoDaAjuda, mesNoTexto, ondeVaiNaAjuda, andamentoDoEnvio, envioFeitoDoDocumento, pastaPeloCaminho, situacaoDoEnvioFeito, competenciaDe, competenciaValida, MAX_ENVIO, nomeParaEnviar, ondeVai, partesDoArquivo, problemaDoArquivo } from '.';
+import { clienteNoTexto, destinoDaAjuda, mesNoTexto, ondeVaiNaAjuda, andamentoDoEnvio, envioFeitoDoDocumento, pastaPeloCaminho, situacaoDoEnvioFeito, competenciaDe, competenciaValida, MAX_ENVIO, MAX_ENVIO_SECRETARIO, nomeParaEnviar, ondeVai, partesDoArquivo, problemaDoArquivo, TAMANHO_DA_PARTE } from '.';
 
 describe('Ajudar o Claude', () => {
   const a = { nome: 'ALFA COMERCIO LTDA', cliente: '1 - ALFA COMERCIO LTDA', codigo: '1' };
@@ -52,6 +52,10 @@ describe('envio para o Claudio Secretario', () => {
     expect(nomeParaEnviar('')).toBe('arquivo');
     expect(problemaDoArquivo({ nome: 'a', tamanho: 0 })).toBe('está vazio');
     expect(problemaDoArquivo({ nome: 'a', tamanho: MAX_ENVIO + 1 })).toBe('passa de 25 MB');
+    expect(problemaDoArquivo({ nome: 'a', tamanho: MAX_ENVIO + 1 }, MAX_ENVIO_SECRETARIO)).toBe('');
+    expect(problemaDoArquivo({ nome: 'a', tamanho: MAX_ENVIO_SECRETARIO + 1 }, MAX_ENVIO_SECRETARIO)).toBe('passa de 50 MB');
+    // a regra do banco aceita até 60 pedaços
+    expect(Math.ceil(MAX_ENVIO_SECRETARIO / TAMANHO_DA_PARTE)).toBeLessThanOrEqual(60);
     expect(problemaDoArquivo({ nome: 'a', tamanho: 10 })).toBe('');
     expect(competenciaDe(new Date(2026, 8, 30))).toBe('2026-09');
     expect(competenciaValida('2026-13')).toBe(false);
