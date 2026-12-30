@@ -693,7 +693,7 @@ function peloGoogle() {
   const origem = require('./arquivador-continuo').ORIGEM;
   try {
     const D = require('./drive-arquivos'), drive = D.getDrive();
-    r.leitor = require('./leitura-pelo-google').criar({ raiz: origem, drive, raizId: () => D.pastaRaiz(drive), log: diz });
+    r.leitor = require('./leitura-pelo-google').criar({ raiz: origem, drive, raizId: () => D.pastaRaiz(drive), log: diz, maxGuardados: 1200, maxBytes: 300 * 1024 * 1024 });
   } catch (err) { log('leitura pelo Google: não liguei (' + (err && err.message || err) + '); leio pelo G:'); return r; }
   if (process.env.ARQUIVADOR_MOVER_GOOGLE === '0') return r;
   const G = require('./gmail-client');

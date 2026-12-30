@@ -149,11 +149,14 @@ function textoDoLadoALado(r) {
 const DESTINOS_MIN = 4, DESTINOS_MAX = 48, DESTINOS_INICIO = 16, DESTINOS_PASSO = 8, DESTINOS_ESPERA = 6;
 /**
  * Quantos destinos ao mesmo tempo no próximo lote. e: { agora, antes: { juntos, vazao } do lote anterior ou null, espera: lotes sem tentar subir };
- * m: { movidos, erros, vazao (por minuto) }. Devolve { agora, antes, espera, motivo }.
+ * m: { movidos, erros, vazao (por minuto), peloGoogle }. Devolve { agora, antes, espera, motivo }.
+ * Quando quase tudo foi pelo Google (30/12/2026), a vazão não decide: ela muda com o tipo do lote, e o robô caiu de 24 para 6 sem nenhuma recusa. Quem freia lá é o
+ * próprio Google (429/403, no limitador do mover-pelo-google.js); aqui, só os erros.
  */
 function ajustarDestinos(e, m) {
   const este = { juntos: e.agora, vazao: m.vazao }, a = e.antes;
-  if (m.erros > Math.max(1, m.movidos * 0.05)) return { agora: Math.max(DESTINOS_MIN, Math.floor(e.agora / 2)), antes: null, espera: DESTINOS_ESPERA, motivo: 'erros' };
+  if (m.erros > Math.max(1, m.movidos * 0.05)) return { agora: Math.max(DESTINOS_MIN, Math.floor(e.agora / 2)), antes: null, espera: DESTINOS_ESPERA, porErro: true, motivo: 'erros' };
+  if (m.peloGoogle) return e.espera > 0 && e.agora < DESTINOS_MAX && e.porErro ? { agora: e.agora, antes: null, espera: e.espera - 1, porErro: true, motivo: '' } : { agora: DESTINOS_MAX, antes: null, espera: 0, motivo: 'direto no Google' };
   if (a && m.vazao < a.vazao * 0.5) return { agora: Math.max(DESTINOS_MIN, Math.floor(e.agora / 2)), antes: este, espera: DESTINOS_ESPERA, motivo: 'o Drive freou' };
   if (a && e.agora > a.juntos && m.vazao < a.vazao * 0.9) return { agora: a.juntos, antes: null, espera: DESTINOS_ESPERA, motivo: 'com mais não rendeu' };
   if (e.espera > 0) return { agora: e.agora, antes: este, espera: e.espera - 1, motivo: '' };
@@ -409,7 +412,7 @@ function iniciar(opcoes) {
   // o Drive respondendo rápido (menos de 1,5 s por arquivo em três lotes seguidos), o lote sobe para LOTE_RAPIDO
   // 26/10/2026 (a migração de ~307 mil): sem pausa no primeiro degrau; só o Drive muito lento espaça os lotes (1 min)
   const RITMOS = [{ lote: null, esperaMs: 0 }, { lote: 20, esperaMs: 0 }, { lote: 10, esperaMs: 60000 }];
-  const LOTE_RAPIDO = 100, LOTE_MAXIMO = 200;   // 30/12/2026: seis lotes folgados seguidos, 200
+  const LOTE_RAPIDO = 100, LOTE_MAXIMO = 200, LOTE_GOOGLE = 400;   // 30/12/2026: seis lotes folgados seguidos, 200; movendo direto no Google, três e 400
   const LOTE_OCR = +(process.env.ARQ_LOTE_OCR || 12);   // escaneados por lote do OCR (3 trabalhadores: 4 rodadas)
   let nivelRitmo = 0, rapidos = 0, proximoCicloEm = 0, folgados = 0;
   function medirRitmo(varreduraMs, porArquivoMs) {
@@ -430,23 +433,24 @@ function iniciar(opcoes) {
   // os destinos ao mesmo tempo no G: (26/10/2026). Desde 30/12/2026 (o dono: "vamos colocar o máximo que dá, caso freie a gente reduz") quem decide é
   // a vazão, arquivos por minuto, e não o tempo de cada um, que cresce sozinho com mais gente na fila: sobe enquanto rende, volta quando render menos
   // ou der erro, e depois de recuar espera alguns lotes antes de tentar subir de novo
-  let destinosAgora = DESTINOS_INICIO, destinosAntes = null, destinosEspera = 0;
-  function freioDosDestinos(res) {
+  let destinosAgora = DESTINOS_INICIO, destinosAntes = null, destinosEspera = 0, destinosPorErro = false, pelaApi = false;
+  function freioDosDestinos(res, por) {
+    if (por && por.google + por.g >= 10) pelaApi = por.google >= por.g * 4;
     const tempos = res.tempos || {}, t = tempos.porAcao || {};
     const movidos = Object.values(t).reduce((s, v) => s + v.n, 0);
     const erros = A.planos(res).filter(x => x.erro && !x.temporario).length;
     if (!movidos || (movidos < 20 && erros <= 1)) return;   // lote pequeno não mede nada
-    const r = ajustarDestinos({ agora: destinosAgora, antes: destinosAntes, espera: destinosEspera }, { movidos, erros, vazao: movidos / Math.max(1, tempos.gravacaoMs || 0) * 60000 });
+    const r = ajustarDestinos({ agora: destinosAgora, antes: destinosAntes, espera: destinosEspera, porErro: destinosPorErro }, { movidos, erros, peloGoogle: pelaApi, vazao: movidos / Math.max(1, tempos.gravacaoMs || 0) * 60000 });
     if (r.agora !== destinosAgora) o.log('destinos juntos no G: ' + destinosAgora + ' → ' + r.agora + ' (' + r.motivo + '; ' + erros + ' erro(s), ' + Math.round(movidos / Math.max(1, tempos.gravacaoMs || 0) * 60000) + ' por minuto)');
-    destinosAgora = r.agora; destinosAntes = r.antes; destinosEspera = r.espera;
+    destinosAgora = r.agora; destinosAntes = r.antes; destinosEspera = r.espera; destinosPorErro = !!r.porErro;
   }
   const destinosJuntos = () => (nivelRitmo === 0 ? destinosAgora : nivelRitmo === 1 ? Math.min(destinosAgora, 4) : 2);
-  const loteAgora = (cfg, porPedido) => porPedido ? 400 : nivelRitmo ? Math.min(cfg.lote, RITMOS[nivelRitmo].lote) : folgados >= 6 ? Math.max(cfg.lote, LOTE_MAXIMO) : folgados >= 3 ? Math.max(cfg.lote, LOTE_RAPIDO) : cfg.lote;
+  const loteAgora = (cfg, porPedido) => porPedido ? 400 : nivelRitmo ? Math.min(cfg.lote, RITMOS[nivelRitmo].lote) : folgados >= 3 && pelaApi ? Math.max(cfg.lote, LOTE_GOOGLE) : folgados >= 6 ? Math.max(cfg.lote, LOTE_MAXIMO) : folgados >= 3 ? Math.max(cfg.lote, LOTE_RAPIDO) : cfg.lote;
 
   // (30/12/2026, a carga de ~238 mil do Fiscal) o G: em "transmitir" baixa o arquivo quando alguém o lê: enquanto um lote é decidido e gravado, os do lote seguinte
   // já são lidos (e o conteúdo jogado fora: fica no cache do Drive). Só no ritmo normal e só os pequenos. O lote espera a leitura adiantada dos arquivos dele
   // terminar antes de começar: ninguém move um arquivo que ainda está aberto
-  const LEITURAS_JUNTAS = o.leitor ? 48 : 24, AQUECER_JUNTOS = o.leitor ? 32 : 12, AQUECER_MAX = 2 * 1024 * 1024;
+  const LEITURAS_JUNTAS = o.leitor ? 48 : 24, AQUECER_JUNTOS = o.leitor ? 48 : 12, AQUECER_MAX = 2 * 1024 * 1024;
   const leiturasJuntas = () => (nivelRitmo === 0 ? LEITURAS_JUNTAS : nivelRitmo === 1 ? 8 : 4);
   const aquecer = { fila: [], lendo: new Map() };
   function adiantarLeituras() {
@@ -834,7 +838,7 @@ function iniciar(opcoes) {
       registrar(res, lote, porRel, cfg, resumo, modoChave, versaoIdx, org);
       adiantarLeituras();
       const lidos = o.leitor && org.principal ? o.leitor.contar() : null, movidosPor = o.mover && org.principal ? o.mover.contar() : null;
-      if (cfg.emProducao) freioDosDestinos(res);
+      if (cfg.emProducao) freioDosDestinos(res, movidosPor);
       // os escaneados deste lote: para a fila do OCR da passada (não contam como feitos ainda)
       const adiados = res.itens.filter(x => x.acao === 'AGUARDANDO_OCR').map(x => porRel.get(x.rel)).filter(Boolean);
       if (op.filaOcr) for (const v of adiados) op.filaOcr.push({ org, v });
