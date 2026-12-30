@@ -6,10 +6,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { RepoEntregasDeDocumentos } from '../../dados/entregasDeDocumentos';
 import { useNovaEntrega } from './useNovaEntrega';
 
-const m = vi.hoisted(() => ({ repo: null as unknown, retorno: { aviso: () => undefined, modal: async () => false }, lerPdf: null as unknown as (f: File) => Promise<{ texto: string; imagem: string | null }> }));
+const m = vi.hoisted(() => ({ repo: null as unknown, retorno: { aviso: () => undefined, modal: async () => false }, op: { admin: true }, lerPdf: null as unknown as (f: File) => Promise<{ texto: string; imagem: string | null }> }));
 vi.mock('../../dados/repo', () => ({ useEntregasDeDocumentos: () => m.repo }));
 vi.mock('@nads/ui', () => ({ useRetorno: () => m.retorno }));
-vi.mock('../../casca/operador', () => ({ useOperador: () => ({ operador: { admin: true } }) }));
+vi.mock('../../casca/operador', () => ({ useOperador: () => ({ operador: m.op }) }));
 // o "PDF" dos testes é o próprio texto
 vi.mock('./arquivosDaEntrega', () => ({ lerPdfDaGuia: (f: File) => m.lerPdf(f), textoDoPdf: async (b: Uint8Array) => new TextDecoder().decode(b) }));
 
@@ -31,6 +31,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 10, 12) });
   localStorage.clear();
   registrar.mockClear();
+  m.op = { admin: true };
   guias = {};
   lerDoDrive = async i => i;
   m.lerPdf = async f => ({ texto: await new Response(f).text(), imagem: 'data:guia' });
@@ -184,4 +185,18 @@ it('o ano da guia ainda sem mapa no Drive: diz isso, sem erro', async () => {
   act(() => vm.current.escolher(ALFA));
   await act(async () => { await vm.current.puxarGuiasDaPasta(); });
   expect(vm.current.guiasStatus).toBe('A pasta de 2027 do Drive ainda não foi lida pelo robô.');
+});
+
+it('quem não é admin põe na rota, mas não cadastra cliente novo (30/12/2026)', async () => {
+  m.op = { admin: false };
+  (m.repo as { quem: unknown }).quem = () => ({ email: 'b@exemplo.com', nome: 'Bia', papeis: ['fiscal'] });
+  const vm = abrir();
+  act(() => vm.current.digitarCliente('empresa que não existe'));
+  expect(vm.current.oferecerNovo).toBe(false);
+  await act(async () => { await vm.current.gravar(); });
+  expect(vm.current.erros.cliente).toContain('Cliente avulso');
+  act(() => vm.current.escolher(ALFA));
+  act(() => vm.current.escolherDocumento('das'));
+  const [nova] = await gravar(vm);
+  expect(nova.para).toMatchObject({ tipo: 'cliente', cliente: { id: 'c1' } });
 });

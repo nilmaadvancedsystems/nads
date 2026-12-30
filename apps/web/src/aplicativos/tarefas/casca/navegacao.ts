@@ -398,7 +398,7 @@ export const podeVerOutrosSetores = (op: Operador | null) => !!op && (op.admin |
 
 /**
  * O que só o Diretor (ou o admin) faz; Sênior, Pleno e Júnior de todos os setores não (Vitor, 06/11/2026): excluir
- * certificado, fazer entrega (no Entregas eles só veem o Painel) e trocar empresas entre responsáveis.
+ * certificado, confirmar entrega (no Entregas eles têm a Nova entrega e o Painel, sem a Rota) e trocar empresas entre responsáveis.
  */
 export const ehDiretor = (op: Operador | null) => !!op && (op.admin || usuarios.nivelDeDiretor(op.nivel));
 
@@ -495,8 +495,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     .map(a => (a.id === 'carteira' && ihulParaTodos(op) ? { ...a, paginas: a.paginas.filter(p => p.id !== 'insumos') }
       : a.id === 'carteira' && !ihulParaTodos(op) ? { ...a, paginas: a.paginas.filter(p => p.id === 'painel' || p.id === 'insumos') }
       : a.id === 'financeiro' && !carteiraLiberada(op) ? { ...a, paginas: a.paginas.filter(p => !PAGINAS_DA_CARTEIRA_NO_FINANCEIRO.includes(p.id)) } : a))
-    // no Entregas, quem não é Diretor só vê o Painel (06/11/2026: "não pode realizar nenhuma entrega"); os links da Nova
-    // entrega, da Rota e das Solicitações caem no Painel
+    // no Entregas, a Rota (confirmar a entrega) é do Diretor (06/11/2026); a Nova entrega voltou para todos (30/12/2026: "libera
+    // nova entrega pra geral")
     // o Financeiro dos diretores (19/11/2026: "pode publicar tudo para versao final, apenas para diretores"): a aba Equipe no lugar das
     // Comissões da equipe, do Enviar holerites e dos Insumos; os outros, as abas de antes. O Plano de contas voltou a ser aba para
     // todos (19/11/2026: "pode colocar de volta em uma aba separada so que com o visual bonito"); o Configurar das Configurações
@@ -504,7 +504,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     .map(a => (a.id !== 'financeiro' ? a : usuarios.nivelDeDiretor(op.nivel)
       ? { ...a, paginas: a.paginas.filter(p => !['comissoes-equipe', 'holerites-equipe', 'insumos-equipe'].includes(p.id)) }
       : { ...a, paginas: a.paginas.filter(p => p.id !== 'equipe') }))
-    .map(a => (a.id === 'entregas' && !ehDiretor(op) ? { ...a, paginas: a.paginas.filter(p => p.id === 'painel') } : a))
+    .map(a => (a.id === 'entregas' && !ehDiretor(op) ? { ...a, paginas: a.paginas.filter(p => p.id !== 'rota') } : a))
     // a lista dos usuários cadastrados só para o Diretor e o admin (Vitor, 06/11/2026: "O sênior, pleno e júnior não pode em
     // hipótese alguma ter acesso onde ele vê os usuários cadastrados, em qualquer função"): os Usuários das Configurações e a
     // Liberação de acessos das Senhas saem; o link direto cai na primeira página liberada. O Sênior também não abre

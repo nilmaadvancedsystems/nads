@@ -92,10 +92,10 @@ describe('a Área do Cliente só para o Diretor e o Dono (30/12/2026: "area do c
   });
 });
 
-describe('Sênior, Pleno e Júnior: Entregas só o Painel, e o Início para todos (Vitor, 06/11/2026)', () => {
+describe('Sênior, Pleno e Júnior: Entregas sem a Rota, e o Início para todos (Vitor, 06/11/2026)', () => {
   const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'entregas')?.paginas.map(p => p.id);
-  it('quem não é Diretor só vê o Painel do Entregas; o Diretor e o admin veem tudo', () => {
-    for (const n of ['senior', 'pleno', 'junior'] as const) expect(paginas({ ...op(n), departamento: 'fiscal' })).toEqual(['painel']);
+  it('quem não é Diretor tem a Nova entrega e o Painel (30/12/2026), sem a Rota; o Diretor e o admin veem tudo', () => {
+    for (const n of ['senior', 'pleno', 'junior'] as const) expect(paginas({ ...op(n), departamento: 'fiscal' })).toEqual(['nova', 'painel']);
     expect(paginas(op('diretor'))).toEqual(['nova', 'rota', 'painel']);
     expect(paginas(op('pleno', true))).toEqual(['nova', 'rota', 'painel']);
   });
