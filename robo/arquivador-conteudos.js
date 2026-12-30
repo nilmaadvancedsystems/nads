@@ -67,7 +67,7 @@ class Conteudos {
   anotar(chaves, onde) {
     const lista = [].concat(chaves).filter(Boolean);
     if (!this.juntar(lista, onde) || !this.arquivo) return;
-    try { fs.mkdirSync(path.dirname(this.arquivo), { recursive: true }); fs.appendFileSync(this.arquivo, JSON.stringify({ k: lista.map(curta), onde: String(onde).replace(/ \(neste lote\)$/, '') }) + '\n'); } catch (e) { /* o índice em memória continua valendo */ }
+    try { require('./anexar').anexar(this.arquivo, JSON.stringify({ k: lista.map(curta), onde: String(onde).replace(/ \(neste lote\)$/, '') }) + '\n'); } catch (e) { /* o índice em memória continua valendo */ }
   }
   /** Os caminhos já arquivados com este conteúdo (pelo sha256 ou pela chave do XML). */
   achar(...chaves) {
