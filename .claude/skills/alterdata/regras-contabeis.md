@@ -231,3 +231,14 @@ Conta com mais de 1.500 linhas (a PREFEITURA da 429): o `refazerF7` vai em pedid
 - **Transferência a fornecedor lançada no Caixa que não bate com nota:** vai para o Adiantamento a fornecedor (309: 12402) e baixa nota a nota.
 - **Sócio:** o que ele recebe é Lucros a distribuir (conferir com o REINF antes de lançar); o que ele põe na empresa é empréstimo de sócio.
 - **Empréstimo a funcionário:** Adiantamento a funcionários (309: 12001), que baixa com o desconto na folha.
+
+## Boleto do banco "sem nota" (30/12/2026, a 389)
+
+O pagamento do banco que ficou contra o Caixa (10101) quase sempre tem nota. Antes de deixar como pendência:
+
+1. **Procurar a nota no Drive** (título com o número da nota) e ler as duplicatas do XML ou do DANFE: número, vencimento e valor de cada parcela.
+2. **Somar as notas do mesmo vencimento.** Um boleto da ARCOM (26636) pagava quatro notas de uma vez, na vírgula (25/06/2026, 7.991,67).
+3. **Medir os juros por dia.** O mesmo fornecedor cobra sempre a mesma taxa: na MARTINS (21845) era 0,45% ao dia, e os quatro boletos fecharam com 3, 7, 13 e 43 dias de atraso. O excesso vai para Juros e Multas (35006).
+4. **Pix antes da nota:** a ARCOM passou a receber dois dias antes de emitir (a nota traz a forma de pagamento 17, Pix). Vai para Adiantamentos a Fornecedores (12201) e baixa na data da nota, senão o fornecedor fecha o dia devedor.
+5. **Boleto que é a soma de baixas já feitas pelo Caixa não é pendência:** o banco entrou no Caixa e o Caixa pagou a nota. Está certo como está; só se divide o pedaço das notas que continuam abertas.
+6. **Conferir o CNPJ e o nome inteiro:** DIGITEC ELETRONICA (24490, o fornecedor) não é a DIGITEC COP E INFO, que só troca transferências com a empresa.

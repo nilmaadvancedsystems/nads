@@ -160,13 +160,17 @@ if (controle && process.platform === 'win32') setTimeout(() => {
 const RAIZ = path.dirname(__dirname);
 const GIT = process.env.GIT_EXE || 'git';
 const git = args => new Promise(resolve => execFile(GIT, ['-C', RAIZ, ...args], { windowsHide: true, timeout: 120 * 1000 }, (err, out) => resolve(err ? null : String(out || '').trim())));
+// o commit com que este robô ligou (30/12/2026): comparar com o HEAD não bastava. Se outro programa do PC puxava o código antes, a
+// pasta já estava em dia, a diferença sumia e o robô seguia a tarde inteira com o código velho na memória
+let ligouCom = '';
+void git(['rev-parse', 'HEAD']).then(h => { if (/^[0-9a-f]{40}$/.test(h || '')) { ligouCom = h; log('ligou com o código ' + h.slice(0, 9)); } });
 async function olharAtualizacao() {
   if (ocupado.parando()) return;
   // pausado no meio de um pedido: a atualização espera (senão, em 10 min o robô sairia e largaria a tela no meio)
   const e = controle && controle.estado();
   if (e && e.pausado && e.rodando) return;
   if (await git(['fetch', '-q', 'origin', 'desenvolvimento']) === null) return;
-  const mudou = await git(['diff', '--name-only', 'HEAD', 'origin/desenvolvimento', '--', 'robo', 'packages/core/src/robos']);
+  const mudou = await git(['diff', '--name-only', ligouCom || 'HEAD', 'origin/desenvolvimento', '--', 'robo', 'packages/core/src/robos']);
   if (!mudou) return;
   // só o que é deste robô (22/12/2026): a mudança na Sona ou em outro robô fica para a próxima vez que ele ligar
   const { usados, mudouParaMim } = require('./mudou-para-mim');
