@@ -21,6 +21,11 @@ const PRAZO_MS = 12 * 36e5;
 const COMPACTADO = /\.(zip|rar|7z)$/i;
 const TAR = 'C:\\Windows\\System32\\tar.exe';
 const UNRAR = 'C:\\Program Files\\WinRAR\\UnRAR.exe';
+const POWERSHELL = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+// os arquivos gravados de uma data em diante, um por linha em base64 (o nome tem acento), e o FIM com a contagem. A data já vem na lista da
+// pasta: não abre arquivo por arquivo
+const LISTAR = "$ErrorActionPreference='Stop'; $d=[DateTimeOffset]::FromUnixTimeMilliseconds([long]$env:NADS_DESDE).UtcDateTime; $n=0; "
+  + "foreach($f in ([IO.DirectoryInfo]$env:NADS_PASTA).EnumerateFiles('*','AllDirectories')){ $n++; if($f.LastWriteTimeUtc -ge $d){ 'A '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($f.FullName)) } }; 'FIM '+$n";
 const JA_EXTRAIDOS = '_já extraídos';
 const gb = n => (n / 1024 ** 3).toFixed(1).replace('.', ',') + ' GB';
 const existe = p => fs.promises.access(p).then(() => true, () => false);
@@ -42,13 +47,13 @@ function criar(o) {
   const naFila = new Set();
 
   /** Roda o programa; aCada() confere o disco de 15 em 15 s. Devolve { ok, erro, saida }. */
-  function rodar(programa, args, { aoLer, aCada } = {}) {
+  function rodar(programa, args, { aoLer, aCada, env } = {}) {
     // o pedido para sair chegou enquanto não havia programa nenhum rodando (30/12/2026: na conferência dos já extraídos; o UnRAR nascia depois e
     // segurava a religada por 10 min)
     if (parado) return Promise.resolve({ ok: false, cortado: true, erro: 'o robô está saindo' });
     return new Promise(pronto => {
       let erro = '', motivo = '', resto = '';
-      const p = spawn(programa, args, { windowsHide: true, stdio: ['ignore', aoLer ? 'pipe' : 'ignore', 'pipe'] });
+      const p = spawn(programa, args, { windowsHide: true, stdio: ['ignore', aoLer ? 'pipe' : 'ignore', 'pipe'], ...(env ? { env: { ...process.env, ...env } } : {}) });
       processo = p;
       p.stderr.on('data', d => { if (erro.length < 2000) erro += d.toString('utf8'); });
       if (aoLer) p.stdout.on('data', d => { const l = (resto + d.toString('latin1')).split(/\r?\n/); resto = l.pop(); l.forEach(aoLer); });
@@ -86,10 +91,23 @@ function criar(o) {
   };
   /** Religou no meio: tira só o que estava sendo gravado na hora (a data é a de agora; o que terminou tem a data de dentro do compactado). */
   async function tirarPelaMetade(dir, desde) {
+    // 30/12/2026: perguntar a data de cada um dos 277 mil arquivos da FABIANA, na mesma fila do arquivador, passava de meia hora a cada
+    // religada. O Windows lista tudo num programa à parte
+    const novos = []; let contou = false;
+    const r = await rodar(o.powershell || POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', LISTAR], {
+      env: { NADS_PASTA: path.resolve(dir), NADS_DESDE: String(Math.floor(desde)) },
+      aoLer: l => { if (l.startsWith('A ')) novos.push(Buffer.from(l.slice(2), 'base64').toString('utf8')); else if (/^FIM \d+$/.test(l)) contou = true; },
+    });
+    if (parado) return;
+    // a lista incompleta não vale: um arquivo pela metade passaria por inteiro
+    if (!r.ok || !contou) { o.log('compactado grande: a lista rápida não deu (' + (r.erro || 'veio pela metade') + '), confiro um por um'); return tirarUmPorUm(dir, desde); }
+    for (const c of novos) { if (parado) return; await fs.promises.unlink(c); }
+  }
+  async function tirarUmPorUm(dir, desde) {
     for (const e of await fs.promises.readdir(dir, { withFileTypes: true })) {
       if (parado) return;
       const c = path.join(dir, e.name);
-      if (e.isDirectory()) await tirarPelaMetade(c, desde);
+      if (e.isDirectory()) await tirarUmPorUm(c, desde);
       else if ((await fs.promises.stat(c)).mtimeMs >= desde) await fs.promises.unlink(c);
     }
   }
@@ -131,11 +149,13 @@ function criar(o) {
       o.log('compactado grande: extraindo ' + rel + ' (' + gb(st.size) + ')' + (e.tentativas ? ', depois de ' + e.tentativas + ' falha(s)' : ''));
       const t0 = Date.now();
       // medir lê o compactado inteiro: uma vez só (a chave tem o tamanho e a data; mudou o arquivo, mede de novo)
-      const tamanho = e.tamanho || await medir(abs);
+      // o tar não conseguiu ler (a FABIANA): na volta não lê os 7 GB de novo à toa
+      const retomando = await existe(tmp);
+      const tamanho = e.tamanho || (e.semMedida && retomando ? null : await medir(abs));
       if (parado) return;
       if (tamanho && !e.tamanho) { e.tamanho = tamanho; await salvar(); }
+      if (!tamanho && !e.semMedida) { e.semMedida = true; await salvar(); }
       const falta = async () => { const l = await livre(); return l < FOLGA ? 'pouco espaço no disco (' + gb(l) + ' livres)' : ''; };
-      const retomando = await existe(tmp);
       const l = await livre(), precisa = (retomando ? 0 : tamanho ? tamanho.bytes : st.size * 2) + FOLGA;
       if (l < precisa) { avisarUmaVez('Não extraí ' + nome + ' ainda', 'falta espaço no disco: precisa de ' + gb(precisa) + ' e há ' + gb(l) + '. Tento de novo quando houver', 'espaco'); return; }
       if (retomando) await tirarPelaMetade(tmp, e.comecouEm || (await fs.promises.stat(tmp)).birthtimeMs);

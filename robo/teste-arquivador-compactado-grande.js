@@ -130,7 +130,7 @@ const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
     { // 30/12/2026: o pedido para sair na conferência dos já extraídos (nenhum programa rodando): o UnRAR/tar não nasce depois
       const z = montar(); const tmp = path.join(z.origem, '_extraindo PESSOA'); fs.mkdirSync(tmp); fs.writeFileSync(path.join(tmp, 'b.txt'), 'b');
       const lerPasta = fs.promises.readdir; let m;
-      m = G.criar(z.opc);
+      m = G.criar({ ...z.opc, powershell: 'nao-existe.exe' });
       fs.promises.readdir = async function (d, ...r) { if (String(d) === tmp) m.parar(); return lerPasta.call(fs.promises, d, ...r); };
       try { await m.pedir('PESSOA.zip'); } finally { fs.promises.readdir = lerPasta; }
       igual('parado na conferência: não extrai nem conta falha', [fs.readdirSync(tmp), Object.values(m._estado()).map(e => e.tentativas), fs.existsSync(path.join(z.origem, 'PESSOA'))], [['b.txt'], [0], false]);
@@ -138,6 +138,34 @@ const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
       igual('a medida fica guardada para a volta', t && t.arquivos, 2);
       await G.criar(z.opc).pedir('PESSOA.zip');
       igual('na volta termina', [fs.existsSync(path.join(z.origem, 'PESSOA', 'EMPRESA UM', 'NOTAS', 'a.txt')), fs.existsSync(tmp)], [true, false]);
+    }
+    { // 30/12/2026: a lista rápida dos que ficaram pela metade, com acento, subpasta e colchete no nome; e a volta ao um por um
+      const velho = new Date(Date.now() - 864e5);
+      for (const powershell of [undefined, 'nao-existe.exe', TAR]) {
+        const x = montar(), logs = [], fonte = path.join(sb, 'g' + n), nome = path.join('AÇÃO [1]', "JOSÉ D'ÁVILA & CIA $x.txt");
+        fs.mkdirSync(path.join(fonte, 'AÇÃO [1]'), { recursive: true });
+        fs.writeFileSync(path.join(fonte, nome), 'inteiro'); fs.writeFileSync(path.join(fonte, 'velho.txt'), 'do compactado'); fs.writeFileSync(path.join(fonte, 'falta.txt'), 'faltava');
+        for (const a of [nome, 'velho.txt', 'falta.txt']) fs.utimesSync(path.join(fonte, a), velho, velho);
+        fs.unlinkSync(path.join(x.origem, 'PESSOA.zip')); execFileSync(TAR, ['-acf', path.join(x.origem, 'PESSOA.zip'), '-C', fonte, '.']);
+        const meio = path.join(x.origem, '_extraindo PESSOA');
+        fs.mkdirSync(path.join(meio, 'AÇÃO [1]'), { recursive: true });
+        fs.writeFileSync(path.join(meio, nome), 'int'); fs.writeFileSync(path.join(meio, 'velho.txt'), 'já tinha saído'); fs.utimesSync(path.join(meio, 'velho.txt'), velho, velho);
+        await G.criar({ ...x.opc, powershell, log: t => logs.push(t) }).pedir('PESSOA.zip');
+        const ler = a => fs.readFileSync(path.join(x.origem, 'PESSOA', a), 'utf8');
+        igual('retomada (' + (powershell || 'lista rápida') + '): refaz o cortado, mantém o pronto, traz o que falta', [ler(nome), ler('velho.txt'), ler('falta.txt')], ['inteiro', 'já tinha saído', 'faltava']);
+        igual('a lista rápida ' + (powershell ? 'não deu: diz e confere um por um' : 'deu'), logs.some(t => /lista rápida não deu/.test(t)), !!powershell);
+      }
+      // o pedido para sair no meio da lista: a lista é cortada e nada é apagado nem extraído
+      const z = montar(), tmp = path.join(z.origem, '_extraindo PESSOA'); fs.mkdirSync(tmp); fs.writeFileSync(path.join(tmp, 'b.txt'), 'b');
+      let m; m = G.criar({ ...z.opc, livre: async () => { setTimeout(() => m.parar(), 40); return TB; } });
+      await m.pedir('PESSOA.zip');
+      igual('parado no meio da lista', [fs.readdirSync(tmp), Object.values(m._estado()).map(e => e.tentativas), fs.existsSync(path.join(z.origem, 'PESSOA'))], [['b.txt'], [0], false]);
+    }
+    { // o que o tar não mede: na retomada não lê de novo
+      const x = montar(); fs.writeFileSync(path.join(x.origem, 'PESSOA.zip'), 'isto não é um zip de verdade');
+      const tmp = path.join(x.origem, '_extraindo PESSOA'); fs.mkdirSync(tmp);
+      const m = G.criar(x.opc); await m.pedir('PESSOA.zip');
+      igual('guarda que o tar não mediu', Object.values(m._estado()).map(e => e.semMedida), [true]);
     }
   } finally { fs.rmSync(sb, { recursive: true, force: true }); }
   console.log((falhas ? falhas + ' FALHA(S) em ' : 'ok: ') + total + ' testes');
