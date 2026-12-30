@@ -88,6 +88,16 @@ const erroDe = async p => { try { await p; return ''; } catch (e) { return e.mes
   igual('sem pasta e sem cadastro: erro definitivo', /não tem pasta/.test(await erroDe(mandar(vazio, d6, '9009', 2041))), true);
   igual('sem o código: erro definitivo', /sem a empresa/.test(await erroDe(mandar(vazio, d6, '', 2041))), true);
 
+  // ---------- o que a equipe anexa no WhatsApp: de janeiro a março o mapa ainda é o do ano anterior ----------
+  const este = new Date().getFullYear(), antes = String(este - 1);
+  const dw = driveDeMentira({ [antes]: ['9001 - EMPRESA INVENTADA', '9002 - NOVA'], [este]: ['9001 - EMPRESA INVENTADA'] });
+  const cliente = (ano, codigo, nome) => ({ codigo, id: dw.idDe(ano + '/' + nome), nomePasta: nome });
+  const janeiro = banco({ raiz: { pastaNome: antes, clientes: [cliente(antes, 9001, '9001 - EMPRESA INVENTADA'), cliente(antes, 9002, '9002 - NOVA')] },
+    ['raiz-' + este]: { pastaNome: String(este), clientes: [cliente(este, 9001, '9001 - EMPRESA INVENTADA')] } });
+  for (const cod of ['9001', '9002']) await N.guardarEnviadoPeloWhatsApp(janeiro, dw, cod, { nome: 'Foto.pdf', buffer: Buffer.from('x') });
+  igual('o anexo do WhatsApp vai para a pasta deste ano e, sem ela, para a do anterior', dw.caminhos().filter(c => c.endsWith('.pdf')),
+    [antes + '/9002 - NOVA/WHATSAPP/ENVIADOS/Foto.pdf', este + '/9001 - EMPRESA INVENTADA/WHATSAPP/ENVIADOS/Foto.pdf']);
+
   // ---------- 4. o que a pessoa muda na revisão do lote do DP: a pasta do ano escolhido ----------
   const vai = L.doArquivo({ nome: 'x.pdf', leitura: { cliente: 9001, tipo: 'FOLHA', competencia: '2026-12' }, escolha: { cliente: 9001, tipo: 'FOLHA', competencia: '2027-01' } }, (c, ano) => c + ' - DE ' + ano);
   igual('a competência mudada procura a pasta do ano dela', vai.destino.slice(0, 2), ['2027', '9001 - DE 2027']);

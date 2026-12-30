@@ -620,6 +620,37 @@ async function gravarParaOCliente(db, drive, envio, c, area, guia = false, esteA
   return { pasta: cli.nomePasta + '/' + cam.caminho, nomeFinal: salvo.nome, jaEstava: salvo.jaEstava, codigo, cliente: String(cli.nome || cli.nomePasta || ''), subpasta: cam.caminho };
 }
 
+/** Onde fica o que a equipe anexa na conversa do WhatsApp, dentro da pasta da empresa. */
+const PASTA_DO_ENVIADO_PELO_WHATSAPP = ['WHATSAPP', 'ENVIADOS'];
+/** a lista das pastas dos clientes (driveIndice/raiz), guardada 10 min: é um documento grande e só serve para achar a pasta */
+let raizDoEnviado = { em: 0, dados: null };
+
+/**
+ * O arquivo que a equipe anexou na conversa do WhatsApp fica na pasta da empresa, em WHATSAPP/ENVIADOS (30/12/2026, o dono:
+ * "o que ta sendo enviado por aqui, nao ta sendo salvo no drive ne?"): antes ficava só no WhatsApp (e, sendo documento, na
+ * Área do Cliente). Do banco, só a lista das pastas (uma leitura a cada 10 min); a pasta é achada ou criada pelo Drive
+ * (garantirPasta procura antes de criar e lembra o id). Nunca sobrescreve: o mesmo arquivo de novo não é gravado outra vez.
+ */
+async function guardarEnviadoPeloWhatsApp(db, drive, codigo, c, agora = Date.now()) {
+  const cod = String(codigo == null ? '' : codigo).trim();
+  if (!cod) throw new Error('sem a empresa');
+  if (!raizDoEnviado.dados || agora - raizDoEnviado.em > 10 * 60000) {
+    const raiz = (await db.collection('driveIndice').doc('raiz').get()).data() || {};
+    // de janeiro a março a raiz é a do ano anterior: a pasta deste ano, quando a empresa já tem, vem na frente
+    const ano = String(new Date().getFullYear());
+    const deste = raiz.pastaNome && Number(raiz.pastaNome) < Number(ano) ? (await db.collection('driveIndice').doc('raiz-' + ano).get()).data() || {} : {};
+    raizDoEnviado = { em: agora, dados: { ...raiz, clientes: [...(deste.clientes || []), ...(raiz.clientes || [])] } };
+  }
+  const raiz = raizDoEnviado.dados;
+  const cli = raiz.clientes.find(x => String(x.codigo == null ? '' : x.codigo).trim() === cod);
+  if (!cli) throw new Error('a empresa ' + cod + ' não tem pasta no Drive de ' + (raiz.pastaNome || 'este ano'));
+  let pastaId = cli.id;
+  for (const nome of PASTA_DO_ENVIADO_PELO_WHATSAPP) pastaId = await driveArquivos.garantirPasta(drive, pastaId, nome);
+  const nome = String(c.nome || 'arquivo').split(/[\\/]/).pop().trim() || 'arquivo';
+  const salvo = await driveArquivos.salvarArquivo(drive, pastaId, nome, c.buffer);
+  return { pasta: cli.nomePasta + '/' + PASTA_DO_ENVIADO_PELO_WHATSAPP.join('/'), nomeFinal: salvo || nome, jaEstava: !salvo };
+}
+
 /**
  * Tira o extrato antigo do caminho (Vitor, 06/11/2026: "deixa o último fora dessa pasta de substituídos e deixa os antigos
  * nela"): o arquivo vai para SUBSTITUÍDOS, dentro da pasta onde estava; nada é apagado. Só arquivo da pasta da empresa (pelo
@@ -975,4 +1006,4 @@ function iniciarDestinoDosEnvios(db, log) {
 }
 
 module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, idsDasGuiasDoMes, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
-  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente, gravarParaOCliente, mapaDoAno };
+  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, guardarEnviadoPeloWhatsApp, PASTA_DO_ENVIADO_PELO_WHATSAPP, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente, gravarParaOCliente, mapaDoAno };
