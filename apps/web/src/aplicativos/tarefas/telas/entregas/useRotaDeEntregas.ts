@@ -5,7 +5,7 @@
 // (as feitas no período, para imprimir; o fechamento do dia) e Qualidade (o admin: sem região, endereço impreciso).
 import { entregas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { caminhoDaPagina } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
@@ -45,6 +45,8 @@ export function useRotaDeEntregas() {
   const [pessoa, setPessoa] = useState('');
   const [zonas, setZonas] = useState<string[]>([]);
   const [ordemNaTela, setOrdemNaTela] = useState<string[] | null>(null);
+  // a última ordem do arraste: o soltar pode vir antes de a tela redesenhar, e grava esta
+  const arrastada = useRef<string[] | null>(null);
   const [todosVencimentos, setTodosVencimentos] = useState(false);
   const ordenadas = useMemo(() => entregas.ordenarPendentes(naRota.lista, fixa, porId), [naRota.lista, fixa, porId]);
   const pessoas = useMemo(() => entregas.pessoasDasEntregas(naRota.lista), [naRota.lista]);
@@ -226,8 +228,8 @@ export function useRotaDeEntregas() {
     abrirJuntas: (titulo: string, lista: Entrega[]) => janelas.abrir({ tipo: 'juntas', titulo, entregas: lista }),
     aglutinar, alternarAglutinar: () => setAglutinar(!aglutinar),
     /** arrastar: a ordem da tela muda enquanto o dedo anda (aglutinada, a parada vai inteira) */
-    arrastarPara(id: string, para: number) { setOrdemNaTela(aglutinar ? entregas.moverParadaAglutinada(grupos, id, para) : entregas.moverPara(visiveis.map(e => e.id), id, para)); },
-    soltar() { if (ordemNaTela) void salvarOrdem(ordemNaTela); },
+    arrastarPara(id: string, para: number) { setOrdemNaTela(arrastada.current = aglutinar ? entregas.moverParadaAglutinada(grupos, id, para) : entregas.moverPara(visiveis.map(e => e.id), id, para)); },
+    soltar() { const ids = arrastada.current; arrastada.current = null; if (ids) void salvarOrdem(ids); },
     /** Alt+↑/↓ no puxador */
     moverComTeclado(id: string, passo: -1 | 1) {
       const i = grupos.findIndex(g => g.entregas[0].id === id);

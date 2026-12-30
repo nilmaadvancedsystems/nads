@@ -168,14 +168,16 @@ export function useLoteDeBoletos() {
       const lista = [...contratos.lista];
       let criados = 0, pulados = 0, entraram = 0, gravando = false;
       // subir de novo o mesmo arquivo não põe o boleto em dobro: vale a linha digitável, contra os do mês ainda não enviados (o
-      // já enviado pode subir outra vez, e o que saiu do lote também)
-      const noLote = new Set(repo.boletos(competencia).lista.filter(b => b.linha && !b.fora && b.envio?.status !== 'enviado').map(b => b.linha));
+      // já enviado pode subir outra vez, e o que saiu do lote também; e o que deu erro ou ficou sem o PDF inteiro, para consertar)
+      const noLote = new Set<string>();
+      const antigos = repo.boletos(competencia).lista.filter(b => b.linha && !b.fora && b.envio?.status !== 'enviado' && b.envio?.status !== 'erro');
       try {
         const clientes = await clientesDoEscritorio();
         for (const [i, f] of arquivos.entries()) {
           const bytes = new Uint8Array(await f.arrayBuffer());
           const texto = await textoDoPdf(bytes);
           const leitura = texto ? financeiro.lerBoleto(texto, dia) : null;
+          for (const b of antigos) if (b.linha === leitura?.linha && !noLote.has(b.linha) && await repo.pdfInteiro(b.id)) noLote.add(b.linha);
           if (leitura?.linha && noLote.has(leitura.linha)) { pulados++; setLendo({ feitos: i + 1, total: arquivos.length }); continue; }
           if (leitura?.linha) noLote.add(leitura.linha);
           const achado = await contratoDoBoleto(texto, f.name, leitura?.valor ?? null, lista, clientes);

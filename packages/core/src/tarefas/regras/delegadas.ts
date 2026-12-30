@@ -1607,9 +1607,13 @@ export function aoExcluirRecorrente(t: TarefaDelegada, lista: readonly TarefaDel
   const outras = lista.filter(x => x.id !== t.id && x.criadaPor.uid === t.criadaPor.uid);
   const faltavam = new Set(proximasDasRecorrentes([...outras, t]).filter(p => !p.jaTem).map(p => p.t.id));
   const dela = proximasDasRecorrentes([...outras, { ...t, status: 'concluida' }]).find(p => p.t.id === t.id);
+  // a repetida (duas da mesma vez): tirar uma não encerra, a outra segue
+  const { ancora, serie } = t.recorrencia;
+  const temIgual = outras.some(x => x.status !== 'cancelada' && x.recorrencia?.ancora === ancora
+    && (serie || x.recorrencia.serie ? (serie || t.id) === (x.recorrencia.serie || x.id) : chaveSemSerie(x, ancora) === chaveSemSerie(t, ancora)));
   return {
     renasce: proximasDasRecorrentes(outras).some(p => !p.jaTem && !faltavam.has(p.t.id)),
-    acaba: t.status !== 'cancelada' && !!dela && !dela.jaTem,
+    acaba: t.status !== 'cancelada' && !!dela && !dela.jaTem && !temIgual,
   };
 }
 

@@ -30,6 +30,8 @@ export interface RepoBoletos {
   whatsappLigado(): WhatsappDosBoletos;
   /** os bytes do PDF (null quando não há) */
   pdf(id: string): Promise<Uint8Array | null>;
+  /** o PDF chegou inteiro ao banco? (a subida interrompida deixava o boleto sem ele) */
+  pdfInteiro(id: string): Promise<boolean>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -96,6 +98,7 @@ export function criarBoletosMemoria(): RepoBoletos {
     },
     whatsappLigado: () => ({ carregado: true, ligado: true, liberado: false }),
     pdf: async id => pdfs.get(id) ?? null,
+    pdfInteiro: async () => true,
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

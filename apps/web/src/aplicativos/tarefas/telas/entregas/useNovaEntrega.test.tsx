@@ -165,3 +165,15 @@ it('a guia da pasta sem a data lida: o vencimento estimado é o do mês da guia,
   await act(async () => { await vm.current.puxarGuiasDaPasta(); });
   expect(vm.current.vencimento).toBe('18/12/2026');
 });
+
+it('trocar para o outro cadastro do mesmo CNPJ não perde o código', async () => {
+  const MESMO = cliente('c3', 'ALFA TESTE FAZENDA', '9103', '11222333000181');
+  (m.repo as { clientes: () => { lista: unknown[] } }).clientes().lista.push(MESMO);
+  const vm = abrir();
+  await anexar(vm, 'DAS CNPJ 11.222.333/0001-81 ' + LINHA);
+  expect(vm.current.escolhido?.id).toBe('c1');
+  act(() => vm.current.digitarCliente('9103'));
+  act(() => vm.current.escolher(MESMO));
+  act(() => { vm.current.setModo('link'); vm.current.escolherDocumento('das'); });
+  expect((await gravar(vm))[0].codigoPagamento).toEqual(CODIGO);
+});

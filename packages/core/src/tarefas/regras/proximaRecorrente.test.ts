@@ -59,6 +59,13 @@ describe('excluir uma recorrente', () => {
     const comum = lerTarefa('x', { titulo: 'Conferir caixa', status: 'pendente', criadaPor: dez.criadaPor, responsavel: dez.responsavel });
     expect(aoExcluirRecorrente(comum, [dez, jan, comum])).toEqual({ renasce: false, acaba: false });
   });
+  it('tirar a repetida (duas da mesma vez) não encerra: a outra segue', () => {
+    const igual = { ...jan, id: 't9' };
+    expect(aoExcluirRecorrente(igual, [dez, jan, igual])).toEqual({ renasce: false, acaba: false });
+    expect(aoExcluirRecorrente(igual, [dez, { ...jan, status: 'cancelada' }, igual]).acaba).toBe(true);
+    const [a, b] = ['a', 'b'].map(id => com(id, 'pendente', '2027-01-28', ''));
+    expect(aoExcluirRecorrente(a, [a, b]).acaba).toBe(false);
+  });
   it('a última das vezes não tem próxima para acabar', () => {
     const ultima = { ...dez, status: 'pendente' as const, recorrencia: { repete: 'mensal' as const, ancora: '2026-12-28', dia: 28, vezes: 3, n: 3 } };
     expect(aoExcluirRecorrente(ultima, [ultima])).toEqual({ renasce: false, acaba: false });

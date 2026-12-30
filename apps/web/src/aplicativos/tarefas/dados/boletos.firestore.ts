@@ -3,7 +3,7 @@
 //     partes, criadoEm, criadoPor, criadoPorUid, atualizadoEm?, atualizadoPor?, envio?: { status, para, em, por, porUid, erro? } };
 //     a tela cria, revisa (cliente, destinatários, fora), exclui o que não saiu e pede o disparo (envio.status = 'fila'); o robô manda e grava o resto;
 //   - financeiroBoletos/{id}/partes/{n}: { dados: Bytes }, o PDF em pedaços (como o lotesDp).
-import { Bytes, collection, doc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where, writeBatch as writeBatchBruto, type CollectionReference, type DocumentReference, type WriteBatch } from 'firebase/firestore';
+import { Bytes, collection, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where, writeBatch as writeBatchBruto, type CollectionReference, type DocumentReference, type WriteBatch } from 'firebase/firestore';
 import { entregas as e, financeiro } from '@nads/core';
 import { guardar, guardarLote, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import type { ListaAoVivo } from './agentes';
@@ -176,6 +176,10 @@ export function criarBoletosFirestore(quem: () => e.Quem | null, emails: (c: fin
           () => { whatsapp = { carregado: true, ligado: false, liberado: false }; mudou(); });
       }
       return whatsapp;
+    },
+    async pdfInteiro(id) {
+      const [b, s] = await Promise.all([getDoc(doc(db, 'financeiroBoletos', id)), getDocs(collection(db, 'financeiroBoletos', id, 'partes'))]);
+      return s.size > 0 && s.size >= Number(b.data()?.partes ?? 1);
     },
     async pdf(id) {
       const s = await getDocs(collection(db, 'financeiroBoletos', id, 'partes'));

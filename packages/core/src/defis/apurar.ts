@@ -325,6 +325,14 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     if (!x) jaLancado.set(c.reduzida, x = doze());
     x[mes] += valor;
   };
+  /** a dívida que saiu da conta a pagar sem dinheiro (passada ao fornecedor, retenção, desconto): não há mais o que abater nela */
+  const baixado = new Map<number, number[]>();
+  const baixar = (d: LadoDaDefis, mes: number, valor: number) => {
+    if (!d.classificador.startsWith('2') || plano.ehDisponivel(d)) return;
+    let x = baixado.get(d.reduzida);
+    if (!x) baixado.set(d.reduzida, x = doze());
+    x[mes] += valor;
+  };
   /** a despesa comprada a prazo de fornecedor; a que já conta pelo lançamento e a compra ficam nas regras delas */
   const aPrazo = (lado: LadoDaDefis, mes: number, valor: number) => {
     if (resultado(lado) && !LANCADAS.has(destinoPeloNome(plano, lado) ?? '') && !compraDe(lado, null)) pagar(lado, mes, valor);
@@ -339,6 +347,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
         const d = plano.ehDisponivel(l.debito), c = plano.ehDisponivel(l.credito);
         if (contaPeloLancamento(l.debito, l.credito)) anotar(l.credito, mes, valor);
         else if (contaPeloLancamento(l.credito, l.debito)) anotar(l.debito, mes, -valor);
+        else if (!d && !c && !plano.ehAdiantamento(l.credito)) baixar(l.debito, mes, valor);
         if (c && !d) pagar(l.debito, mes, valor);
         else if (d && !c) entrar(l.credito, mes, valor);
         else if (!d && !c && plano.ehAdiantamento(l.credito) && !plano.ehAdiantamento(l.debito)) pagar(l.debito, mes, valor);
@@ -363,7 +372,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
       if (lancado && soma(deb) === soma(cred)) cred.forEach(x => anotar(x.lado, mes, Math.round(x.valor * lancado / soma(cred))));
       // a baixa de adiantamento conta como na partida simples: o dinheiro saiu antes
       const doAdiantamento = debFora.length && !debFora.some(x => plano.ehAdiantamento(x.lado)) ? soma(cred.filter(x => plano.ehAdiantamento(x.lado))) : 0;
-      if (!noDisponivel && !doAdiantamento && soma(deb) === soma(debFora)) continue;
+      if (!noDisponivel && !doAdiantamento && soma(deb) === soma(debFora)) { debFora.forEach(x => baixar(x.lado, mes, x.valor)); continue; }
       if (soma(deb) !== soma(cred)) { naoRepartido[mes] += noDisponivel; continue; }
       // o que saiu de verdade: o crédito no caixa e no banco menos o que entrou neles (transferência)
       const saiu = noDisponivel + doAdiantamento - (soma(deb) - soma(debFora));
@@ -463,10 +472,20 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     const creditos = porMes.reduce((s, m) => s + (m?.lancamentos ?? []).reduce((x, y) => x + (y.credito?.reduzida === lado.reduzida ? emCentavos(y.valor) : 0), 0), 0);
     const parte = creditos ? Math.min(1, Math.max(0, l.reduce((s, v) => s + v, 0)) / creditos) : 0;
     let aAbater = Math.round(parte * Math.max(0, emCentavos(porMes[0]?.contas.find(c => c.tipo === 1 && c.reduzida === lado.reduzida)?.saldoAnterior ?? 0)));
+    const semDinheiro = baixado.get(lado.reduzida);
+    let abatido = 0;
     return meses.map((v, i) => {
-      aAbater += l[i];
+      aAbater = Math.max(0, aAbater + l[i] - (semDinheiro?.[i] ?? 0));
+      // o pagamento que o banco devolveu: o que não tinha contado volta a esperar o pagamento
+      if (v < 0) {
+        const volta = Math.min(-v, abatido);
+        aAbater += volta;
+        abatido -= volta;
+        return v + volta;
+      }
       const abate = Math.max(0, Math.min(v, aAbater));
       aAbater -= abate;
+      abatido += abate;
       return v - abate;
     });
   };

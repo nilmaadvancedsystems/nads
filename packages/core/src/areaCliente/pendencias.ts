@@ -47,6 +47,9 @@ export function prefixoDoReenvio(tipo: string, nome: string): string {
   return guia ? prefixoDoComprovante(guia) : '';
 }
 
+/** O arquivo solto, sem prefixo nenhum: o reenvio leva o nome do recusado na frente, e é por ele que a recusa se resolve. */
+export const prefixoDoSolto = (nome: string): string => nome.trim().replace(/\.[^.\s]{1,10}$/, '').slice(0, 120).trim() + ' - ';
+
 /**
  * Qual documento do mês o envio da Área do Cliente baixa (22/11/2026, Documentos do cliente: antes só o extrato baixava,
  * o comprovante nunca baixava e a aplicação baixava o extrato): o extrato, a aplicação (o extrato com o nome começando por

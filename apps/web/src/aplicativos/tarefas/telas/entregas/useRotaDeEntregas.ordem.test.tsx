@@ -52,3 +52,20 @@ it('dois toques seguidos: a volta do primeiro não apaga a ordem do segundo', as
   await act(async () => { soltar[1](); });
   expect(ids(result)).toEqual(antes);
 });
+
+it('soltar antes de a tela redesenhar grava a última ordem, e a tela volta a seguir o banco', async () => {
+  const gravadas: string[][] = [];
+  const repo = m.repo as RepoEntregasDeDocumentos;
+  m.repo = { ...repo, reordenar: async (o: string[]) => { gravadas.push(o); return { soAsMinhas: false }; } };
+  const { result } = renderHook(() => useRotaDeEntregas());
+  const antes = ids(result);
+  act(() => result.current.arrastarPara(antes[0], 1));
+  // o último movimento e o soltar no mesmo desenho
+  await act(async () => { const vm = result.current; vm.arrastarPara(antes[0], 2); vm.soltar(); });
+  expect(gravadas).toHaveLength(1);
+  expect(gravadas[0].indexOf(antes[0])).toBe(2);
+  expect(ids(result)).toEqual(antes);
+  // soltar sem ter arrastado não grava
+  await act(async () => { result.current.soltar(); });
+  expect(gravadas).toHaveLength(1);
+});

@@ -65,3 +65,16 @@ it('o arquivo solto recusado não se resolve com qualquer outro, só com um do m
   const daRelacao = e('3', 'Relação 11-2026 entradas - a.xml', '2026-12-28T13:00:00Z', { recusa: { motivo: 'Outro mês', em: '2026-12-28T14:00:00Z' } });
   expect(pedidosFeitos([], [daRelacao], depois)).toHaveLength(1);
 });
+it('o "Enviar de novo" do arquivo solto resolve a recusa, com o nome que o celular der', () => {
+  const e = (id: string, nome: string, recebidoEm: string, mais: Partial<ac.ReciboDeEnvio> = {}): ac.ReciboDeEnvio => ({ id, nome, tipo: 'comprovante', tamanho: 1, recebidoEm, ...mais });
+  const foto = e('1', 'foto1.jpg', '2026-12-28T11:00:00Z', { recusa: { motivo: 'Ilegível', em: '2026-12-28T12:00:00Z' } });
+  const HOJE = new Date('2026-12-30T18:00:00Z');
+  const prefixo = arquivoRecusado(foto, [foto], HOJE)!.recusado!.prefixo;
+  const nova = e('2', ac.nomeComPrefixo(prefixo, 'foto2.jpg'), '2026-12-28T13:00:00Z');
+  expect(nova.nome).toBe('foto1 - foto2.jpg');
+  expect(arquivoRecusado(foto, [foto, nova], HOJE)?.recusado?.reenviado).toBe(true);
+  // a segunda também recusada: a terceira resolve as duas
+  const ruim = { ...nova, recusa: { motivo: 'Cortada', em: '2026-12-28T14:00:00Z' } };
+  const terceira = e('3', ac.nomeComPrefixo(arquivoRecusado(ruim, [foto, ruim], HOJE)!.recusado!.prefixo, 'foto3.jpg'), '2026-12-28T15:00:00Z');
+  expect([foto, ruim].map(x => arquivoRecusado(x, [foto, ruim, terceira], HOJE)?.recusado?.reenviado)).toEqual([true, true]);
+});

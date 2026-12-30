@@ -8,7 +8,7 @@
 // guia no link (o leitor acha o cliente, o tipo, a competência, o vencimento, o valor e o código para pagar) e o rascunho
 // guardado no aparelho. Gravar: "Adicionar à rota" (os documentos ficam para o próximo cliente) ou "Publicar no link do
 // cliente" (e o convite para avisar no WhatsApp).
-import { entregas } from '@nads/core';
+import { entregas, formatos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOperador } from '../../casca/operador';
@@ -184,7 +184,9 @@ export function useNovaEntrega() {
     const o = origemDoCodigo.current;
     if (o?.de === 'pasta' && o.clienteId !== novo) porCodigo(null, null);
     // o PDF que não cita cliente nenhum fica: a pessoa escolhe o cliente depois de anexar
-    if (o?.de === 'pdf' && o.clienteId && novo && o.clienteId !== novo) {
+    // nem sai quando o outro cadastro é do mesmo CPF ou CNPJ (o produtor com vários códigos)
+    const doc = (id: string) => formatos.limparDocumento(porId.get(id)?.documento || '');
+    if (o?.de === 'pdf' && o.clienteId && novo && o.clienteId !== novo && !(doc(novo) && doc(novo) === doc(o.clienteId))) {
       porCodigo(null, null);
       avisar('O código para pagar saiu: o PDF anexado é de outro cliente.', 'info');
     }

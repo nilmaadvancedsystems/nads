@@ -9,7 +9,7 @@ const LINHA = '00190000090123456789701234567897512340000015075';
 const { toast, repo, textos } = vi.hoisted(() => ({
   toast: vi.fn(), textos: { ler: (_b: Uint8Array): string => '' },
   repo: {
-    exemplos: false, lista: [] as unknown[], adicionar: vi.fn(), excluirVarios: vi.fn(), emailsDoContrato: async () => [],
+    exemplos: false, pdfInteiro: async (id: string) => id !== 'semPdf', lista: [] as unknown[], adicionar: vi.fn(), excluirVarios: vi.fn(), emailsDoContrato: async () => [],
     boletos: () => ({ carregada: true, erro: '', lista: repo.lista }), whatsappLigado: () => ({ carregado: true, ligado: false, liberado: false }),
   } as Record<string, unknown> & { lista: unknown[]; adicionar: ReturnType<typeof vi.fn>; excluirVarios: ReturnType<typeof vi.fn> },
 }));
@@ -69,4 +69,13 @@ it('excluir os marcados vai de uma vez e diz o que ficou, com o motivo', async (
   await act(() => result.current.excluirMarcados());
   expect(repo.excluirVarios).toHaveBeenCalledTimes(1);
   expect(toast).toHaveBeenLastCalledWith('1 boleto excluído; 1 não saiu. Gravação pausada.');
+});
+
+it('o que deu erro ou ficou sem o PDF inteiro pode subir de novo, para consertar', async () => {
+  for (const antigo of [guardado({ envio: { status: 'erro', para: [], em: '', por: '' } }), guardado({ id: 'semPdf' })]) {
+    repo.adicionar.mockReset();
+    repo.lista = [antigo];
+    await subir([arquivo('mesmo.pdf', LINHA)]);
+    expect(subidos()).toEqual(['mesmo.pdf']);
+  }
 });

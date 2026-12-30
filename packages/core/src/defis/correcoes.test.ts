@@ -68,6 +68,15 @@ describe('o contábil', () => {
       const janeiro = { ...mes(1, l(aPagar, banco, 90), l(internet, aPagar, 95)), contas: [...contas, { reduzida: 16, classificador: '2.1.3.002', descricao: 'Contas a Pagar', tipo: 1, saldoAnterior: 90, saldoAtual: 95 }] };
       expect(ver(janeiro).slice(0, 1)).toEqual([[95, 0]]);
     });
+    it('a dívida baixada sem dinheiro não abate a despesa seguinte, e o pagamento devolvido não vira despesa negativa', () => {
+      const desconto = lado(28, '3.4.001', 'Descontos obtidos'), issRetido = lado(19, '2.1.4.002', 'ISS retido a recolher');
+      const outros = (...m: Parameters<typeof apurarDefis>[1]) => apurarDefis(2026, m).meses.slice(0, 4).map(x => x.outros);
+      expect(outros(mes(1, l(internet, aPagar, 1000), l(aPagar, fornecedor, 1000)), mes(2, l(fornecedor, banco, 1000), l(brindes, aPagar, 400)), mes(3, l(aPagar, banco, 400)))).toEqual([0, 0, 400, 0]);
+      expect(outros(mes(1, l(internet, aPagar, 1000)), mes(2, l(aPagar, banco, 900), l(aPagar, desconto, 100), l(brindes, aPagar, 100)), mes(3, l(aPagar, banco, 100)))[2]).toBe(100);
+      expect(outros(mes(1, l(internet, aPagar, 1000), l(aPagar, issRetido, 50)), mes(2, l(aPagar, banco, 950), l(brindes, aPagar, 40)), mes(3, l(aPagar, banco, 40)))[2]).toBe(40);
+      expect(outros(mes(1, l(internet, aPagar, 90)), mes(2, l(aPagar, banco, 90)), mes(3, l(banco, aPagar, 90)))).toEqual([0, 0, 0, 0]);
+      expect(outros(mes(1, l(internet, aPagar, 90)), mes(2, l(aPagar, banco, 90)), mes(3, l(banco, aPagar, 90)), mes(4, l(aPagar, banco, 90)))).toEqual([0, 0, 0, 0]);
+    });
     it('na partida em linhas separadas também', () => {
       expect(ver(mes(1, l(internet, null, 90), l(null, aPagar, 90)), mes(2, l(aPagar, banco, 90))).slice(0, 2)).toEqual([[90, 0], [0, 0]]);
       const servico = lado(27, '3.2.008', 'Serviços de Terceiros'), iss = lado(19, '2.1.4.002', 'ISS retido a recolher');
