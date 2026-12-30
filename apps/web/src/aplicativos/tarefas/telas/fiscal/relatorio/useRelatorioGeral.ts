@@ -54,6 +54,7 @@ const mesmaFolha = (a: t.FolhaDoControle, b: t.FolhaDoControle) => {
   const c = (f: t.FolhaDoControle) => JSON.stringify([f.observacoes, f.retificacoes.map(r => [r.codigo, r.referencia, r.entregue, Object.entries(r.valores).sort(), Object.entries(r.marcas).sort()])]);
   return c(a) === c(b);
 };
+const NAO_LEU = 'Nada foi salvo: os dados do mês ainda não chegaram. Espere um pouco ou recarregue a página';
 /** o que os filtros olham numa linha (a da empresa ou a da retificação) */
 interface ParaFiltrar { codigo: number | null; nome: string; situacao: t.SituacaoGeral; entregue: t.EntregaDoControle; pendencias: Set<ParteDoRelatorio> }
 
@@ -130,8 +131,12 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
   const paginas = porPagina ? Math.max(1, Math.ceil(linhas.length / porPagina)) : 1;
   const atual = Math.min(pagina, paginas - 1);
   const daPagina = porPagina ? linhas.slice(atual * porPagina, (atual + 1) * porPagina) : linhas;
+  // a leitura das linhas falhou? perguntado na hora: a linha da tabela guarda as ações de um desenho antigo
+  const naoLeu = () => !!repo.doMes(competencia).falhou;
   async function gravar(l: t.LinhaDoControle) {
     if (!podeGravar) return;
+    // a leitura falhou: a linha da tela está em branco e apagaria a do banco
+    if (naoLeu()) { toast(NAO_LEU); return; }
     const nova = { ...l, grupo: grupo.id, atualizadoEm: undefined, atualizadoPor: undefined };
     const id = t.idDaLinhaDoControle(l.competencia, l.codigo);
     gravadas.current.set(id, nova);
@@ -141,6 +146,8 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
   // ---- o quadro de retificação (a folha do grupo no mês) ----
   // a folha que acabou de ser gravada vale até o banco devolver, como as linhas
   const folhaGravada = useRef<{ competencia: string; folha: t.FolhaDoControle } | null>(null);
+  // sem a folha lida, o quadro não grava: o documento é regravado inteiro e perderia as retificações que estão no banco
+  const folhaLida = mes.folhas.has(grupo.id);
   const folhaDoBanco = mes.folhas.get(grupo.id) || FOLHA_VAZIA;
   const folhaAgora = () => {
     const g = folhaGravada.current;
@@ -164,12 +171,14 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
   });
   // na janela, todas as retificações do mês (os filtros da barra são os da tabela)
   const retificacoes = quadro;
-  const mudarRet = (chave: string, f: (r: t.RetificacaoDoControle) => t.RetificacaoDoControle) => {
+  /** false = não valeu, o campo volta ao que estava */
+  const mudarRet = (chave: string, f: (r: t.RetificacaoDoControle) => t.RetificacaoDoControle): void | false => {
     const l = quadro.find(x => x.chave === chave);
     if (!l) return;
     const nova = f(l.retificacao);
     if (nova === l.retificacao) return;
-    if (l.indice == null && !t.cabeRetificacao(folha)) { toast('O quadro já tem ' + t.MAX_RETIFICACOES + ' retificações'); return; }
+    if (!folhaLida) { toast(NAO_LEU); return false; }
+    if (l.indice == null && !t.cabeRetificacao(folha)) { toast('O quadro já tem ' + t.MAX_RETIFICACOES + ' retificações'); return false; }
     void gravarFolha(t.guardarRetificacao(folha, l, nova));
   };
   const referenciaPadrao = t.competenciaParaEtiqueta(competencia);
@@ -200,20 +209,21 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
       anterior: () => setPagina(Math.max(0, atual - 1)), proxima: () => setPagina(Math.min(paginas - 1, atual + 1)) },
     total: todas.length, linhas: daPagina, achadas: linhas.length, faltam: linhas.filter(r => r.situacao !== 'concluida').length,
     /** um campo de valor: guarda como fica na tela (1.234,50, — ou 0) */
-    mudarValor(codigo: number, coluna: string, texto: string) {
+    mudarValor(codigo: number, coluna: string, texto: string): void | false {
       const l = linhaDe(codigo);
       const v = t.valorDoControle(texto);
       if ((l.valores[coluna] || '') === v) return;
       const valores = { ...l.valores };
       if (v) valores[coluna] = v; else delete valores[coluna];
       void gravar({ ...l, valores });
+      if (naoLeu()) return false;
     },
     mudarData(codigo: number, br: string): boolean {
       const l = linhaDe(codigo);
       const iso = br.trim() ? dataIso(br) : '';
       if (br.trim() && !iso) { toast('A data fica dd/mm/aaaa'); return false; }
       if (iso !== l.data) void gravar({ ...l, data: iso });
-      return true;
+      return !naoLeu();
     },
     /** a conferência anda em volta: em branco → OK → não se aplica → em branco */
     virarMarca(codigo: number, marca: string) {
@@ -233,7 +243,7 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
     alternarRetificacao(codigo: number) {
       const nova = t.alternarRetificacaoDaLinha(linhaDe(codigo));
       void gravar(nova);
-      if (t.linhaRetificada(nova) && podeGravar) { setDestaque(codigo); setJanelaAberta(true); }
+      if (t.linhaRetificada(nova) && podeGravar && !naoLeu()) { setDestaque(codigo); setJanelaAberta(true); }
     },
     /** a janela da retificação (17/11/2026): o quadro de retificação do mês numa janela flutuante */
     retificacao: {
@@ -249,6 +259,7 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
       referenciaPadrao,
       /** + Retificação: a empresa ("código — nome", só o código ou o nome inteiro) e o mês retificado; true quando entrou */
       adicionar(empresaTexto: string, referenciaTexto: string): boolean {
+        if (!folhaLida) { toast(NAO_LEU); return false; }
         const codigo = Number(/^\s*(\d+)/.exec(empresaTexto)?.[1]);
         const nome = semAcento(empresaTexto.trim());
         const e = empresas.find(x => x.codigo === codigo) || (nome ? empresas.find(x => semAcento(x.nome) === nome) : undefined);
@@ -262,12 +273,12 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
       },
       mudarReferencia(chave: string, texto: string) {
         const ref = t.referenciaDaRetificacao(texto);
-        if (ref === null) { toast('A referência fica mm/aaaa'); return; }
-        mudarRet(chave, r => (r.referencia === ref ? r : { ...r, referencia: ref }));
+        if (ref === null) { toast('A referência fica mm/aaaa'); return false; }
+        return mudarRet(chave, r => (r.referencia === ref ? r : { ...r, referencia: ref }));
       },
       mudarValor(chave: string, coluna: string, texto: string) {
         const v = t.valorDoControle(texto);
-        mudarRet(chave, r => {
+        return mudarRet(chave, r => {
           if ((r.valores[coluna] || '') === v) return r;
           const valores = { ...r.valores };
           if (v) valores[coluna] = v; else delete valores[coluna];
@@ -287,6 +298,7 @@ export function useRelatorioGeral(regime: RegimeDoRelatorio) {
       remover(chave: string) {
         const l = quadro.find(x => x.chave === chave);
         if (!l || !podeGravar) return;
+        if (!folhaLida) { toast(NAO_LEU); return; }
         const r = t.removerRetificacao(folha, l);
         if (r.folha) void gravarFolha(r.folha);
         if (r.desligar != null) void gravar(t.alternarRetificacaoDaLinha(linhaDe(r.desligar)));

@@ -60,6 +60,9 @@ function base64ParaBytes(b64: string): Uint8Array {
   return out;
 }
 
+/** O dia dos totais vira às 7h: de noite o robô ainda está gravando, e o lido antes disso ficaria velho o dia todo. */
+const diaDosTotais = () => new Date(Date.now() - 7 * 3_600_000).toDateString();
+
 export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
   const db = bancoDoEntregas();
   let ver = 0;
@@ -103,28 +106,40 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
     return vazio;
   };
 
-  // os totais do Fiscal e do DP (DEFIS): lidos uma vez por empresa e ano. Sem documento, sem a regra publicada ou fora do
-  // formato, a planilha sai só pelo contábil
+  // os totais do Fiscal e do DP (DEFIS): lidos uma vez por dia, empresa e ano (o robô grava de noite). Sem documento, sem a
+  // regra publicada ou fora do formato, a planilha sai só pelo contábil
   const leitorDeTotais = <T>(colecao: string, formato: string, ler: (json: string) => T) => {
     const lidos = new Map<string, TotaisGuardados<T>>();
     const falhas = new Map<string, number>();
+    const dias = new Map<string, string>();
     return (codigo: number, ano: number): TotaisGuardados<T> => {
       const id = codigo + '_' + ano;
       const ja = lidos.get(id);
       // o que falhou se lê de novo ao abrir a empresa outra vez, sem insistir a cada desenho da tela
-      if (ja && !(ja.erro && Date.now() - (falhas.get(id) ?? 0) > 5000)) return ja;
+      const dia = diaDosTotais();
+      const desdeAFalha = Date.now() - (falhas.get(id) ?? 0);
+      const antigo = ja?.carregado && !ja.erro && dias.get(id) !== dia && desdeAFalha > 60_000 ? ja : null;
+      if (ja && !antigo && !(ja.erro && desdeAFalha > 5000)) return ja;
       const vazio: TotaisGuardados<T> = { carregado: false, versao: '', dados: null };
-      lidos.set(id, vazio);
+      // o dia fica marcado antes de ler: a tela chama isto a cada desenho
+      dias.set(id, dia);
+      if (!antigo) lidos.set(id, vazio);
+      // sem resposta do servidor (falhou ou veio do que o navegador guardou), o dia não vale: relê num desenho depois de 1 minuto
+      const deNovo = () => { dias.delete(id); falhas.set(id, Date.now()); };
       getDoc(doc(db, colecao, id)).then((s): TotaisGuardados<T> => {
+        if (s.metadata.fromCache) { deNovo(); if (antigo) return antigo; }
         const d = s.data();
         return d && d.formato === formato ? { carregado: true, versao: texto(d.versao), dados: ler(texto(d.json)) } : { ...vazio, carregado: true };
       }).catch((e: unknown): TotaisGuardados<T> => {
         const motivo = (e as { code?: string }).code;
-        if (!motivo || motivo === 'permission-denied') return { ...vazio, carregado: true };
-        falhas.set(id, Date.now());
+        const semAcesso = !motivo || motivo === 'permission-denied';
+        if (!semAcesso) deNovo();
+        // a releitura que falhou fica com os números que já estavam na tela
+        if (antigo) return antigo;
+        if (semAcesso) return { ...vazio, carregado: true };
         return { ...vazio, carregado: true, erro: 'Não deu para ler os dados do Fiscal e do DP desta empresa. Confira a internet e abra a empresa de novo.' };
-      }).then(x => { lidos.set(id, x); mudou(); });
-      return vazio;
+      }).then(x => { if (x !== antigo) { lidos.set(id, x); mudou(); } });
+      return antigo ?? vazio;
     };
   };
 

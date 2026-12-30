@@ -58,6 +58,23 @@ const PASTAS = ['152 - JANIO JOSE DE ALMEIDA'];
     const fotosEm = d => { let n = 0; let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return 0; } for (const e of l) n += e.isDirectory() ? fotosEm(path.join(d, e.name)) : /\.jpe?g$/i.test(e.name) ? 1 : 0; return n; };
     igual('10/11: ... e não foi gravada no cliente nem em NÃO IDENTIFICADOS', [fotosEm(clientes), fotosEm(path.join(origem, 'NÃO IDENTIFICADOS'))], [0, 0]);
     igual('10/11: a foto solta fica na origem e a varredura nem a lista', [fs.existsSync(path.join(origem, '2026-10', 'solta.jpeg')), A.varrer(origem, {}).some(r => /solta/.test(r))], [true, false]);
+    // o .zip em que um arquivável falha ao gravar é tentado de novo: o sem dono de dentro não vira "aviso (1)", "aviso (2)"
+    const monta2 = path.join(tmp, 'monta2'), rel2 = '2026-10\\LOTE COM FALHA.zip', ch2 = chave('31', '2610', TRANSP, '57', 7001);
+    fs.mkdirSync(monta2);
+    fs.writeFileSync(path.join(monta2, ch2 + '-cte.xml'), cte(ch2, 7001, '06934601000158')); fs.writeFileSync(path.join(monta2, 'aviso.txt'), 'texto inventado sem dono');
+    execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', path.join(origem, rel2), ...fs.readdirSync(monta2)], { cwd: monta2 });
+    const niDoZip = path.join(origem, 'NÃO IDENTIFICADOS', 'HOJE', rel2), indice = path.join(origem, 'NÃO IDENTIFICADOS', 'HOJE', '_nao_identificados.jsonl');
+    let falhar = true;
+    fs.promises.writeFile = async (...a) => { if (falhar && /7001\.xml$/.test(String(a[0]))) throw new Error('o Drive não respondeu'); return original.apply(fs.promises, a); };
+    try { for (let i = 0; i < 3; i++) { if (i === 2) falhar = false; await A.executar(Object.assign({}, base, { arquivos: [rel2] })); if (i === 1) igual('o .zip com falha continua na origem', fs.existsSync(path.join(origem, rel2)), true); } }
+    finally { fs.promises.writeFile = original; }
+    igual('três tentativas: um só em NÃO IDENTIFICADOS, com uma linha no índice', [fs.readdirSync(niDoZip), fs.readFileSync(indice, 'utf8').split('\n').filter(l => /aviso/.test(l)).length], [['aviso.txt'], 1]);
+    igual('... e na que deu certo o .zip sai da origem', [fs.existsSync(path.join(origem, rel2)), fs.existsSync(path.join(pastaCte, '10', '10-2026_CT-e_7001.xml'))], [false, true]);
+    // outro conteúdo com o mesmo nome continua ganhando número
+    fs.writeFileSync(path.join(monta2, 'aviso.txt'), 'outro texto inventado');
+    execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', path.join(origem, rel2), 'aviso.txt'], { cwd: monta2 });
+    await A.executar(Object.assign({}, base, { arquivos: [rel2] }));
+    igual('conteúdo diferente, mesmo nome: numerado', fs.readdirSync(niDoZip).sort(), ['aviso (1).txt', 'aviso.txt']);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   console.log(falhas ? falhas + ' de ' + total + ' falharam' : 'ok: ' + total + ' testes');
   process.exit(falhas ? 1 : 0);

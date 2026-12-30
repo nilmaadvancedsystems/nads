@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abonar, alternarExtra, cadastroDeExemplo, calcularHoras, dadosDoExpert, editarMarcas, enviarAoBanco, htmlDasFolhas, importarBatidas, lerRelogio, limparAjuste, minutosDe, montarFolha, type AjusteDoDia, type CadastroDoPonto, type LancamentoDoBanco, type MesDoPonto } from '.';
+import { abonar, alternarExtra, cadastroDeExemplo, calcularHoras, dadosDoExpert, editarMarcas, enviarAoBanco, htmlDasFolhas, importarBatidas, lancamentoNoDia, lerRelogio, limparAjuste, minutosDe, montarFolha, type AjusteDoDia, type CadastroDoPonto, type LancamentoDoBanco, type MesDoPonto } from '.';
 
 const h = (t: string) => t.split(' ').map((x) => minutosDe(x) ?? 0);
 /** 2026-03-02 é segunda. Horário 07:00 11:00 13:00 18:00 (9 h). */
@@ -59,6 +59,27 @@ describe('o que o escritório faz no dia', () => {
     const b = { [SEG]: '07:00 11:00 13:00 19:00' }, l = enviarAoBanco('1', SEG, dia(b).itens[0]!, 'x', 'Teste');
     expect(folha(b, { banco: [l] }).totais).toMatchObject({ extras: 0, bancoGeral: 60 });
     expect(folha(b, { banco: [{ ...l, liquidado: true }] }).totais).toMatchObject({ extras: 0, bancoGeral: 0 });
+  });
+  it('o dia corrigido depois do envio: o item continua no banco, com os minutos de antes', () => {
+    const l = enviarAoBanco('1', SEG, dia({ [SEG]: '07:00 11:00 13:00 19:00' }).itens[0]!, 'x', 'Teste');
+    const d = dia({ [SEG]: '07:00 11:00 13:00 18:30' }, { banco: [l] });
+    expect(d.itens[0]).toMatchObject({ tipo: 'extra', minutos: 30 });
+    expect(lancamentoNoDia([l], '1', d, d.itens[0]!)).toBe(l);
+    expect(lancamentoNoDia([{ ...l, liquidado: true }], '1', d, d.itens[0]!)?.liquidado).toBe(true);
+    expect(lancamentoNoDia([l], '2', d, d.itens[0]!)).toBeUndefined();
+    // a batida a mais mudou o lugar da extra: o único que sobrou é ela; o já pago não se liga pelo palpite
+    expect(lancamentoNoDia([{ ...l, posicao: 5 }], '1', d, d.itens[0]!)?.id).toBe('x');
+    expect(lancamentoNoDia([{ ...l, posicao: 5, liquidado: true }], '1', d, d.itens[0]!)).toBeUndefined();
+  });
+  it('atraso e saída do mesmo par: enviar um não faz o outro parecer enviado', () => {
+    const horario = (t: string) => ({ [SEG]: t });
+    const d = dia(horario('07:00 11:00 13:15 17:40')), [atraso, saida] = [d.itens.find((i) => i.tipo === 'atraso')!, d.itens.find((i) => i.tipo === 'saida')!];
+    const l = enviarAoBanco('1', SEG, atraso, 'x', 'Teste');
+    expect(lancamentoNoDia([l], '1', d, atraso)).toBe(l);
+    expect(lancamentoNoDia([l], '1', d, saida)).toBeUndefined();
+    // corrigido o atraso, a saída segue livre
+    const novo = dia(horario('07:00 11:00 13:30 17:40'));
+    expect(novo.itens.map((i) => [i.tipo, lancamentoNoDia([l], '1', novo, i)?.id])).toEqual([['atraso', 'x'], ['saida', undefined]]);
   });
 });
 

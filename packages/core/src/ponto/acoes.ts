@@ -16,6 +16,24 @@ export function limparAjuste(a: AjusteDoDia): AjusteDoDia | null {
 export const lancamentoDoItem = (banco: readonly LancamentoDoBanco[], funcionario: string, data: string, i: ItemDoDia): LancamentoDoBanco | undefined =>
   banco.find((l) => l.funcionario === funcionario && l.data === data && l.origem === (i.tipo === 'extra' ? 'extra' : 'desconto') && Math.floor(l.posicao / 2) === Math.floor(i.posicao / 2) && Math.abs(l.minutos) === i.minutos);
 
+/**
+ * O mesmo, para a folha: sem o lançamento exato, o deste lugar que sobrou com outros minutos (o dia foi corrigido depois do
+ * envio). O que é de outro item do dia não conta: o atraso e a saída do mesmo par têm a mesma origem. Se o lugar mudou com as
+ * batidas, vale quando só há um item e um lançamento sem par, e o lançamento não foi pago.
+ */
+export function lancamentoNoDia(banco: readonly LancamentoDoBanco[], funcionario: string, dia: Pick<DiaDaFolha, 'data' | 'itens'>, i: ItemDoDia): LancamentoDoBanco | undefined {
+  const exato = lancamentoDoItem(banco, funcionario, dia.data, i);
+  if (exato) return exato;
+  const origem = (x: ItemDoDia) => (x.tipo === 'extra' ? 'extra' : 'desconto');
+  const irmaos = dia.itens.filter((x) => origem(x) === origem(i));
+  const usados = irmaos.map((x) => lancamentoDoItem(banco, funcionario, dia.data, x));
+  const sobraram = banco.filter((l) => l.funcionario === funcionario && l.data === dia.data && l.origem === origem(i) && !usados.includes(l));
+  const noLugar = sobraram.find((l) => l.posicao === i.posicao);
+  if (noLugar) return noLugar;
+  const [unico] = sobraram;
+  return sobraram.length === 1 && unico && !unico.liquidado && usados.filter((l) => !l).length === 1 ? unico : undefined;
+}
+
 /** Abona descontos: a batida fica na hora certa, com a sigla, e os minutos entram como abonados (ou trabalhados, pela justificativa). */
 export function abonar(dia: DiaDaFolha, itens: readonly ItemDoDia[], j: JustificativaDoPonto): AjusteDoDia {
   const pontos = dia.previsto?.pontos ?? [];

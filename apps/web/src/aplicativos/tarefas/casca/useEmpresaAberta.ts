@@ -3,7 +3,7 @@
 // barra lateral como a pagina do drive dela"): a empresa pela rota, as páginas do setor na barra lateral e, ao entrar no
 // Drive e nas ferramentas do Fiscal, a empresa já escolhida nelas (a pasta dela, ?c=; a empresa da ferramenta, ?empresa=).
 // O setor vem no endereço (?dep=) como no executor; trocar de página mantém o endereço (o setor e a competência).
-import { empresas } from '@nads/core';
+import { empresas, entregas } from '@nads/core';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useDriveDoEntregas, useRepo } from '../dados/repo';
@@ -28,8 +28,8 @@ export function useEmpresaAberta(rota: string, pagina: string) {
   const empresa = achada && permitidas.carregada && permitidas.pode(achada, params.get('competencia') ? [params.get('competencia') as string] : []) ? achada : null;
   const paginas = paginasDaEmpresa(dep);
   const valida = paginas.some(p => p.id === pagina);
-  const mapa = drive.mapa();
-  const pastaDoCliente = empresa?.codigo != null ? mapa.clientes.find(c => c.codigo === String(empresa.codigo)) || null : null;
+  // a empresa que só tem pasta no outro ano (a nova, em janeiro) abre nele: ?a= (30/12/2026)
+  const { pasta: pastaDoCliente, ano: anoDaPasta, carregado: mapaCarregado } = entregas.pastaDaEmpresaNosAnos(drive.mapa, pagina === 'drive' ? empresa?.codigo : null);
 
   // ao entrar na página (uma vez por página e empresa): a empresa já escolhida. Depois, se a pessoa trocar lá dentro, vale
   // a troca dela.
@@ -43,11 +43,11 @@ export function useEmpresaAberta(rota: string, pagina: string) {
       if (params.get('empresa') !== String(empresa.codigo)) setParams(p => { const n = new URLSearchParams(p); n.set('empresa', String(empresa.codigo)); return n; }, { replace: true });
     } else if (pagina === 'drive') {
       // o mapa do Drive chega depois: espera ele para achar a pasta (sem pasta, fica a lista de clientes)
-      if (!mapa.carregado) return;
+      if (!mapaCarregado) return;
       posta.current = chave;
-      if (pastaDoCliente && !params.get('c')) setParams(p => { const n = new URLSearchParams(p); n.set('c', pastaDoCliente.id); return n; }, { replace: true });
+      if (pastaDoCliente && !params.get('c')) setParams(p => { const n = new URLSearchParams(p); n.set('c', pastaDoCliente.id); if (anoDaPasta) n.set('a', anoDaPasta); return n; }, { replace: true });
     } else posta.current = chave;
-  }, [empresa, rota, pagina, mapa.carregado, pastaDoCliente, params, setParams]);
+  }, [empresa, rota, pagina, mapaCarregado, pastaDoCliente, anoDaPasta, params, setParams]);
 
   // trocando de página: só o setor e a competência seguem (a pasta do Drive é de cada página); a ferramenta já recebe a
   // empresa no endereço, porque ela lê só ao abrir

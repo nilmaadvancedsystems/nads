@@ -3764,27 +3764,30 @@ async function doDrive(id) {
   return { nome: String(meta.data.name || 'documento'), mime: String(meta.data.mimeType || 'application/octet-stream'), buffer: Buffer.from(r.data) };
 }
 
-/** o mapa das pastas (driveIndice/raiz: o ano e a lista dos clientes), guardado 10 min: é um documento grande */
-let raizDoMapa = { em: 0, dados: null };
+/** o mapa das pastas de cada ano (drive-indice.js › raizDoAno), guardado 10 min: é um documento grande. ano → { em, dados } */
+const raizDoMapa = new Map();
 
 /**
  * As guias do Fiscal dos meses pedidos, pelo mapa da pasta do cliente (driveIndice/{id} + partes, o mesmo que o robô do
- * Drive mantém): o mesmo filtro da lista curta (guias-do-fiscal.js › guiasDoFiscalNaPasta). Só o ano do mapa (raiz.pastaNome).
+ * Drive mantém): o mesmo filtro da lista curta (guias-do-fiscal.js › guiasDoFiscalNaPasta). Cada mês no mapa do ano dele.
  * Os ids vêm do mapa daquela empresa: nunca um id qualquer do Drive.
  */
 async function guiasDoMapa(e, meses) {
+  const anos = [...new Set(meses.map(m => m.slice(0, 4)))];
+  return [].concat(...await Promise.all(anos.map(ano => guiasDoMapaDoAno(e, ano, meses.filter(m => m.slice(0, 4) === ano)))));
+}
+async function guiasDoMapaDoAno(e, ano, doAno) {
   const db = st.db;
-  if (!raizDoMapa.dados || Date.now() - raizDoMapa.em > 10 * 60000) raizDoMapa = { em: Date.now(), dados: (await db.collection('driveIndice').doc('raiz').get()).data() || {} };
-  const raiz = raizDoMapa.dados;
-  const doAno = meses.filter(m => m.slice(0, 4) === String(raiz.pastaNome || ''));
-  if (!doAno.length) return [];
+  const di = require('./drive-indice');
+  let guardado = raizDoMapa.get(ano);
+  if (!guardado || Date.now() - guardado.em > 10 * 60000) { guardado = { em: Date.now(), dados: (await di.raizDoAno(db, ano)) || {} }; raizDoMapa.set(ano, guardado); }
+  const raiz = guardado.dados;
   const cli = (raiz.clientes || []).find(x => String(x.codigo == null ? '' : x.codigo).trim() === String(e.codigo));
   if (!cli || !cli.id) return [];
   const ref = db.collection('driveIndice').doc(cli.id);
   const partes = Math.min(Number(((await ref.get()).data() || {}).partes || 0), 20);
   const itens = [];
   for (let n = 0; n < partes; n++) itens.push(...((((await ref.collection('partes').doc(String(n)).get()).data()) || {}).itens || []));
-  const di = require('./drive-indice');
   const porMes = require('./guias-do-fiscal').guiasDoFiscalNaPasta(itens, cli.id, di.caminhos, di.chaveDeNome);
   return doAno.filter(m => porMes.has(m)).map(m => ({ competencia: m, enviadoEm: '', arquivos: porMes.get(m).map(a => ({ nome: a.n, id: a.i })) }));
 }
@@ -4044,7 +4047,7 @@ function prepararParaOTeste({ pixFalso, nadszapFechado, db, sockFalso, driveFals
   if (transcreverFalso) transcrever = transcreverFalso;
   filaDaConversa = Promise.resolve();
   if (claudeFalso) perguntarAoClaude = claudeFalso;
-  raizDoMapa = { em: 0, dados: null };
+  raizDoMapa.clear();
   documentosGuardados.clear();
   semCorteAte = 0;
   if (leitorFalso) lerAGuia = leitorFalso;

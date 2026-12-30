@@ -3,6 +3,8 @@
 // olha a cada minuto o arquivo <CONTROLE>\reprocessar-ni.pedido. Quem pede escreve nele o filtro do caminho (ex.:
 // "20261105-NOVO"; vazio = todos). O arquivador renomeia o pedido para .rodando, roda "reprocessar-ni.js --aplicar --apenas <filtro>"
 // e, no fim, renomeia para .feito com o código de saída. A saída vai para reprocesso-ni-<AAAA-MM-DD>.log no CONTROLE.
+// Sem a pasta NÃO IDENTIFICADOS (o G: ainda montando) o pedido espera; a rodada que falha devolve o filtro ao .pedido, até
+// TENTATIVAS vezes (a linha "tentativa N" do pedido), e depois vira .falhou, com aviso no painel.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -77,14 +79,32 @@ function liberar(pedido, log, agoraMs, vivo) {
   fs.writeFileSync(pedido, [...new Set(novo.concat(sobra.split(',')))].join(',') + '\n');
   return true;
 }
-function iniciar({ controle, log }) {
+const TENTATIVAS = 3;
+/** A rodada que falhou: o filtro volta ao pedido (junto do que chegou no meio), ou desiste. → true = vai tentar de novo */
+function devolver(pedido, emCurso) {
+  const linhas = fs.readFileSync(emCurso, 'utf8').split(/\r?\n/).map(l => l.trim());
+  const n = (Number((linhas.find(l => /^tentativa \d+$/.test(l)) || '').slice(10)) || 0) + 1;
+  const deNovo = n < TENTATIVAS;
+  if (deNovo) {
+    let novo = []; try { novo = (fs.readFileSync(pedido, 'utf8').trim().split(/\r?\n/)[0].trim() || TODOS).split(','); } catch (e) { /* só o que falhou */ }
+    fs.writeFileSync(pedido, [...new Set((linhas[0] || TODOS).split(',').concat(novo))].join(',') + '\ntentativa ' + n + '\n');
+  }
+  fs.renameSync(emCurso, pedido.replace(/\.pedido$/, '.falhou'));
+  return deNovo;
+}
+/** o: { controle, log } e, nos testes, { origem, painel, abrir (o spawn) } */
+function iniciar({ controle, log, origem = 'G:\\Meu Drive\\Claudio Secretario', painel = null, abrir = spawn }) {
   const pedido = path.join(controle, 'reprocessar-ni.pedido');
-  let rodando = false;
+  // a pasta existe e tem alguma coisa: vazia, ou o Drive ainda está montando, ou não há o que reprocessar
+  const temNi = () => { try { return fs.readdirSync(path.join(origem, 'NÃO IDENTIFICADOS')).length > 0; } catch (e) { return false; } };
+  let rodando = false, avisouEspera = false;
   const olhar = () => {
     // saindo com calma (ocupado.js, 07/11/2026): o pedido fica para o arquivador que ligar depois
     if (rodando || require('./ocupado').parando()) return;
     try { if (!liberar(pedido, log)) return; } catch (e) { return; }
     if (!fs.existsSync(pedido)) return;
+    if (!temNi()) { if (!avisouEspera) { avisouEspera = true; log('reprocesso dos NÃO IDENTIFICADOS: a pasta ainda não aparece no G: (ou está vazia); o pedido espera'); } return; }
+    avisouEspera = false;
     let filtro = '';
     try { filtro = fs.readFileSync(pedido, 'utf8').trim().split(/\r?\n/)[0].trim(); } catch (e) { return; }
     const emCurso = pedido.replace(/\.pedido$/, '.rodando');
@@ -96,16 +116,26 @@ function iniciar({ controle, log }) {
     const args = [path.join(__dirname, 'reprocessar-ni.js'), '--aplicar', '--saida', saida].concat(filtro ? ['--apenas', filtro] : []).concat(filtro.split(',').includes('*') ? ['--ultimo-recurso'] : []);
     const arqLog = fs.openSync(saida + '.log', 'a');
     log('reprocesso dos NÃO IDENTIFICADOS pedido' + (filtro ? ' (só "' + filtro + '")' : ' (todos)') + ': começando');
-    const p = spawn(process.execPath, args, { cwd: __dirname, stdio: ['ignore', arqLog, arqLog], windowsHide: true });
+    const p = abrir(process.execPath, args, { cwd: __dirname, stdio: ['ignore', arqLog, arqLog], windowsHide: true });
     try { fs.appendFileSync(emCurso, '\npid ' + p.pid + '\nlog ' + saida + '.log\n'); } catch (e) { /* sem o pid: vale o log parado */ }
-    p.on('exit', code => {
-      rodando = false;
+    let acabou = false;
+    const fim = (code, err) => {
+      if (acabou) return;
+      acabou = true; rodando = false;
       require('./ocupado').marcar('reprocesso', null);
       try { fs.closeSync(arqLog); } catch (e) { /* segue */ }
+      if (code !== 0) {
+        let deNovo = false; try { deNovo = devolver(pedido, emCurso); } catch (e) { log('reprocesso dos NÃO IDENTIFICADOS: não devolvi o pedido: ' + e.message); }
+        const porque = err ? 'não rodou: ' + err.message : 'saiu com o código ' + code;
+        log('reprocesso dos NÃO IDENTIFICADOS ' + porque + (deNovo ? '; tento de novo' : '; desisti') + ' (' + saida + '.log)');
+        if (!deNovo) (painel || require('./painel')).erro('arquivamento', 'O reprocesso dos NÃO IDENTIFICADOS falhou ' + TENTATIVAS + ' vezes', porque + (filtro ? ' (' + filtro.slice(0, 200) + ')' : '') + '. O registro está em ' + saida + '.log');
+        return;
+      }
       try { fs.renameSync(emCurso, pedido.replace(/\.pedido$/, '.feito')); fs.appendFileSync(pedido.replace(/\.pedido$/, '.feito'), '\nsaiu com ' + code + ' em ' + new Date().toISOString() + '\n'); } catch (e) { /* segue */ }
       log('reprocesso dos NÃO IDENTIFICADOS: terminou (código ' + code + '); resumo em ' + saida);
-    });
-    p.on('error', err => { rodando = false; require('./ocupado').marcar('reprocesso', null); log('reprocesso dos NÃO IDENTIFICADOS não rodou: ' + err.message); });
+    };
+    p.on('exit', code => fim(code));
+    p.on('error', err => fim(null, err));
   };
   // (Vitor, 05/11/2026: "quero que isso não aconteça de novo") quando as regras mudam (o robô religa com outro arquivador-regras/arquivador-novo), os
   // NÃO IDENTIFICADOS dos últimos 3 dias são reprocessados sozinhos: o que a regra nova resolve sai de lá sem ninguém pedir
@@ -126,6 +156,7 @@ function iniciar({ controle, log }) {
   } catch (e) { log('reprocesso automático: ' + e.message); }
   setInterval(olhar, 60 * 1000);
   setTimeout(olhar, 15 * 1000);
+  return { olhar };
 }
 
 module.exports = { iniciar, filtrosDoReprocessoAuto, interrompido, liberar, LEVAS_UNICAS };

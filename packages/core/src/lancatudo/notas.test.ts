@@ -1,6 +1,6 @@
 // As notas associadas às linhas do extrato (17/12/2026): associar, trocar, tirar e voltar do banco igual.
 import { describe, expect, it } from 'vitest';
-import { associarNota, documentoDoMes, linhasDasNotas, mesDoDocumento, mesVazio, notaDaLinha, type NotaAssociada } from './index';
+import { associarNota, chaveDaNota, documentoDoMes, linhasDasNotas, mesDoDocumento, mesmaNota, mesVazio, notaDaLinha, parcelasPagas, type NotaAssociada } from './index';
 
 const nota: NotaAssociada = {
   chave: '31261212345678000199550010000077801000077806', numero: '7780', modelo: 'NF-e 55', empresa: 'ALFA LTDA', cnpj: '12345678000199',
@@ -72,8 +72,7 @@ describe('notas: a mesma parcela, outros meses e outras contas (17/12/2026)', ()
     expect(notaDaLinha(m, 'b2', 'x1')?.numero).toBe('7780');
   });
 
-  it('NB-02: parcelasPagas acha a parcela paga em outro mês e em outra conta', async () => {
-    const { parcelasPagas } = await import('./regras/mudancas');
+  it('NB-02: parcelasPagas acha a parcela paga em outro mês e em outra conta', () => {
     const outubro = associarNota(mesVazio('2026-10'), 'b1', 'l1', nota);
     const novembro = associarNota(associarNota(mesVazio('2026-11'), 'b2', 'x1', { ...nota, parcela: 2, parcelas: 2 }), 'b1', 'y1', { ...nota, chave: '99', numero: '1' });
     const pagas = parcelasPagas([novembro, outubro]);
@@ -82,8 +81,7 @@ describe('notas: a mesma parcela, outros meses e outras contas (17/12/2026)', ()
     expect(pagas.achar(nota, 3)).toEqual([]);
   });
 
-  it('NB-03: a nota sem a chave de acesso casa pelo número e CNPJ; duas chaves diferentes não', async () => {
-    const { parcelasPagas } = await import('./regras/mudancas');
+  it('NB-03: a nota sem a chave de acesso casa pelo número e CNPJ; duas chaves diferentes não', () => {
     const semChave = { ...nota, chave: '7780|12345678000199' };
     const m = associarNota(associarNota(mesVazio('2026-11'), 'b1', 'l1', semChave), 'b1', 'l2', { ...nota, numero: '900', chave: '31261212345678000199550010000009001000009001' });
     const pagas = parcelasPagas([m]);
@@ -95,6 +93,35 @@ describe('notas: a mesma parcela, outros meses e outras contas (17/12/2026)', ()
     expect(pagas.achar({ chave: '31261212345678000199550020000009001000009009', numero: '900', cnpj: '12345678000199' }, 1)).toEqual([]);
     // linhasDasNotas também responde pelo número e CNPJ (a tela das Notas procura assim a nota sem chave)
     expect(linhasDasNotas(associarNota(mesVazio('2026-11'), 'b1', 'l9', nota), 'b1').get('7780|12345678000199|1')).toBe('l9');
+  });
+});
+
+// 30/12/2026: o fornecedor com a NF-e 500 e a NFS-e 500, e a NFS-e que reinicia a numeração no ano (a NFS-e vem sem chave de acesso)
+describe('notas de mesmo número e fornecedor que são outras', () => {
+  const nfe: NotaAssociada = { ...nota, chave: '500|12345678000199', numero: '500', tipo: 'Compra', valor: 100000, vencimento: '2026-12-10' };
+  // como a tela gravava até aqui: a chave é só número|CNPJ
+  const nfse: NotaAssociada = { ...nfe, modelo: 'NFS-e', tipo: 'Serviço tomado', valor: 25000 };
+  const deJaneiro: NotaAssociada = { ...nfse, vencimento: '2027-01-10' };
+  const daTela = (n: NotaAssociada) => ({ numero: n.numero, cnpj: n.cnpj, modelo: n.modelo, emissao: n.vencimento, total: n.valor, parcelas: [{}] });
+
+  it('associar uma não tira a outra, e uma não dá a outra como paga', () => {
+    let m = associarNota(mesVazio('2027-01'), 'b1', 'A', nfe);
+    m = associarNota(m, 'b1', 'B', nfse);
+    m = associarNota(m, 'b1', 'C', deJaneiro);
+    expect(Object.keys(m.notas!.b1)).toEqual(['A', 'B', 'C']);
+    const pagas = parcelasPagas([m]);
+    expect([nfe, nfse, deJaneiro].map(n => pagas.achar(daTela(n), 1).map(p => p.linha))).toEqual([['A'], ['B'], ['C']]);
+    expect(pagas.achar({ ...daTela(nfse), total: 30000 }, 1)).toEqual([]);
+    expect(new Set(linhasDasNotas(m, 'b1').values())).toEqual(new Set(['A', 'B', 'C']));
+  });
+
+  it('a mesma NFS-e continua uma só, gravada no formato antigo ou no de hoje', () => {
+    const m = associarNota(associarNota(mesVazio('2026-12'), 'b1', 'A', nfse), 'b1', 'B', { ...nfse, chave: chaveDaNota(daTela(nfse)) });
+    expect(Object.keys(m.notas!.b1)).toEqual(['B']);
+    expect(chaveDaNota(nfse)).toBe(chaveDaNota(daTela(nfse)));
+    expect(chaveDaNota(nfse)).not.toBe(chaveDaNota(deJaneiro));
+    // sem o modelo gravado, vale a regra de antes: o número e o CNPJ
+    expect(mesmaNota({ ...nfse, modelo: '' }, daTela(nfe))).toBe(true);
   });
 });
 

@@ -57,7 +57,7 @@ export function useBuscaDoExtrato(o: { codigo: number | null; bancos: readonly B
     setErro(''); setCandidatos([]);
     setLendo('Procurando a pasta da empresa no Drive…');
     try {
-      const pasta = await drive.pastaDoCliente(o.codigo);
+      const pasta = await drive.pastaDoCliente(o.codigo, [mes]);
       if (!pasta) { setErro('A empresa não tem pasta no Drive (pelo código ' + o.codigo + ').'); return; }
       const conta = banco ? { nome: banco.nome, marca: banco.marca, conta: banco.conta } : { nome: '' };
       const r = x.acharExtratoNoDrive(pasta.itens, pasta.raiz, mes, conta);

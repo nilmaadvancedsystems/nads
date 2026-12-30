@@ -32,6 +32,8 @@ export interface ExtratoLido {
   rbt12: number;
   das: number | null;
   vencimento: string;
+  /** o número da apuração (a retificadora do mês tem outro) */
+  apuracao: string;
   /** a conferência do extrato: erros travam o relatório; avisos e informações só mostram */
   conferencia: t.sieg.AvisoDoExtrato[];
   /** o PDF do relatório, pronto (null quando há erro) */
@@ -49,6 +51,30 @@ export function nomeDoRelatorio(e: Pick<ExtratoLido, 'periodo' | 'empresa'>): st
 
 /** a chave do resultado no lote (a do robô): <código>_<AAAA-MM> */
 export const chaveDoEnvio = (e: Pick<ExtratoLido, 'codigo' | 'periodo'>) => e.codigo + '_' + periodoIso(e.periodo);
+
+/**
+ * Dois extratos do mesmo cliente e mês na lista (30/12/2026: o cliente recebia dois e-mails). Com a mesma apuração, só um vai e
+ * os outros são `repetidos`; com apurações diferentes (o original e a retificadora), nenhum vai: a pessoa tira um
+ * (`emConflito`). O que já foi ao cliente não disputa com a retificadora que veio depois.
+ */
+export function separarExtratos<T extends Pick<ExtratoLido, 'id' | 'codigo' | 'periodo' | 'apuracao' | 'pdf'>>(lista: readonly T[], enviados: ReadonlySet<string>): { paraEnviar: T[]; repetidos: Set<string>; emConflito: Set<string> } {
+  const paraEnviar: T[] = [], repetidos = new Set<string>(), emConflito = new Set<string>();
+  const porChave = new Map<string, T[]>();
+  for (const x of lista) if (x.codigo > 0 && x.periodo) porChave.set(chaveDoEnvio(x), [...(porChave.get(chaveDoEnvio(x)) ?? []), x]);
+  for (const grupo of porChave.values()) {
+    const jaForam = new Set(grupo.filter(x => enviados.has(x.id)).map(x => x.apuracao).filter(Boolean));
+    const faltam = grupo.filter(x => !enviados.has(x.id) && !jaForam.has(x.apuracao));
+    for (const x of grupo) if (!enviados.has(x.id) && jaForam.has(x.apuracao)) repetidos.add(x.id);
+    // sem o número da apuração não dá para saber se são o mesmo
+    const mesma = faltam.every(x => x.apuracao === faltam[0].apuracao) && (faltam.length < 2 || !!faltam[0].apuracao);
+    if (!mesma) { for (const x of faltam) emConflito.add(x.id); continue; }
+    const vai = faltam.find(x => x.pdf);
+    if (!vai) continue;
+    paraEnviar.push(vai);
+    for (const x of faltam) if (x !== vai) repetidos.add(x.id);
+  }
+  return { paraEnviar, repetidos, emConflito };
+}
 
 /** os extratos do lote que já chegaram ao cliente; o que deu erro ou foi só ao escritório (teste) ainda pode ir */
 export function idsQueForamAoCliente(resultados: readonly Pick<ResultadoDoEnvio, 'chave' | 'status' | 'teste'>[], idsDoLote: ReadonlyMap<string, readonly string[]>): string[] {
@@ -113,7 +139,7 @@ export function useExtratosPgdas() {
   };
 
   async function lerUm(arquivo: File, k: number): Promise<ExtratoLido> {
-    const vazio: ExtratoLido = { id: Date.now() + '-' + k, nome: arquivo.name, erro: '', periodo: '', empresa: '', cnpj: '', codigo: 0, clienteNome: '', email: '', rbt12: 0, das: null, vencimento: '', conferencia: [], pdf: null, rascunho: true, resumo: null };
+    const vazio: ExtratoLido = { id: Date.now() + '-' + k, nome: arquivo.name, erro: '', periodo: '', empresa: '', cnpj: '', codigo: 0, clienteNome: '', email: '', rbt12: 0, das: null, vencimento: '', apuracao: '', conferencia: [], pdf: null, rascunho: true, resumo: null };
     try {
       const bytes = new Uint8Array(await arquivo.arrayBuffer());
       const extrato = sieg.lerExtratoPgdas(await textoDoExtratoPgdas(bytes));
@@ -124,7 +150,7 @@ export function useExtratosPgdas() {
       const base: ExtratoLido = {
         ...vazio, periodo: relatorio.periodo, empresa: relatorio.empresa.nome, cnpj: relatorio.empresa.cnpj,
         codigo: cliente?.codigo ?? 0, clienteNome: cliente?.nome ?? '', email: cliente?.email ?? '',
-        rbt12: relatorio.faturamento.rbt12, das: relatorio.das?.valor ?? null, vencimento: relatorio.das?.vencimento ?? '', conferencia, rascunho: relatorio.rascunho,
+        rbt12: relatorio.faturamento.rbt12, das: relatorio.das?.valor ?? null, vencimento: relatorio.das?.vencimento ?? '', apuracao: extrato.apuracao, conferencia, rascunho: relatorio.rascunho,
       };
       // com erro na conferência, nada é desenhado: o relatório não pode ir com número que não fecha
       if (conferencia.some(a => a.nivel === 'erro')) return base;
@@ -147,14 +173,19 @@ export function useExtratosPgdas() {
     const c = clienteDoCnpj(x.cnpj);
     return { ...x, codigo: c?.codigo ?? 0, clienteNome: c?.nome ?? '', email: c?.email ?? '' };
   });
-  /** os que podem ir: com o PDF pronto, o cliente achado pelo CNPJ (o robô precisa do código) e que ainda não foram */
-  const paraEnviar = comCliente.filter(x => x.pdf && x.codigo > 0 && !enviados.has(x.id));
+  /** os que podem ir: com o PDF pronto, o cliente achado pelo CNPJ (o robô precisa do código), um por cliente e mês e que ainda não foram */
+  const { paraEnviar, repetidos, emConflito } = separarExtratos(comCliente, enviados);
+  const rascunhos = paraEnviar.filter(x => x.rascunho).length;
   const andando = lote === undefined || (!!lote && ['enviando', 'disparar', 'disparando'].includes(lote.status));
 
   return {
     lista: comCliente,
     lendo,
     paraEnviar: paraEnviar.length,
+    /** os extratos (pelo id) iguais a outro da lista: só um vai */
+    repetidos,
+    /** os extratos (pelo id) do mesmo cliente e mês com apurações diferentes: nenhum vai até a pessoa tirar um */
+    emConflito,
     /** os extratos (pelo id) que já chegaram ao cliente */
     enviados,
     /** o lote em andamento ou terminado (null = nenhum) */
@@ -168,7 +199,8 @@ export function useExtratosPgdas() {
       if (!paraEnviar.length || enviando || andando) return;
       const ok = await modal({
         icone: 'envelope', titulo: 'Enviar ' + paraEnviar.length + (paraEnviar.length === 1 ? ' relatório?' : ' relatórios?'),
-        texto: 'O robô envia cada relatório para o e-mail do cliente no Cadastro e grava o PDF no Drive dele. O cliente sem e-mail no Cadastro não recebe: o relatório vai para ' + EMAIL_DO_TESTE + '.',
+        texto: 'O robô envia cada relatório para o e-mail do cliente no Cadastro e grava o PDF no Drive dele. O cliente sem e-mail no Cadastro não recebe: o relatório vai para ' + EMAIL_DO_TESTE + '.'
+          + (rascunhos ? ' ' + (rascunhos === 1 ? '1 é rascunho e vai' : rascunhos + ' são rascunhos e vão') + ' só para o escritório.' : ''),
         botoes: [{ rotulo: 'Enviar aos clientes', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
       });
       if (!ok) return;
@@ -176,7 +208,8 @@ export function useExtratosPgdas() {
       try {
         const itens: ItemParaEnviar[] = paraEnviar.map(x => ({ codigo: x.codigo, empresa: x.clienteNome || x.empresa, cnpj: x.cnpj, periodo: periodoIso(x.periodo), nome: nomeDoRelatorio(x), rascunho: x.rascunho, pdf: x.pdf as Uint8Array, resumo: x.resumo as ResumoDoRelatorio }));
         const ids = new Map<string, string[]>();
-        for (const x of paraEnviar) ids.set(chaveDoEnvio(x), [...(ids.get(chaveDoEnvio(x)) ?? []), x.id]);
+        // o repetido vai junto na conta: chegando ao cliente, não é oferecido de novo
+        for (const x of [...paraEnviar, ...comCliente.filter(y => repetidos.has(y.id))]) ids.set(chaveDoEnvio(x), [...(ids.get(chaveDoEnvio(x)) ?? []), x.id]);
         const id = await envio.enviar(itens, () => undefined);
         idsDoLote.current = ids;
         setLote(undefined);

@@ -113,7 +113,7 @@ export function useCompetencia() {
     fixar();
     setBusca({ mes, fase: 'procurando', texto: 'Procurando no Drive…', candidatos: [] });
     try {
-      const pasta = await drive.pastaDoCliente(s.empresa.codigo);
+      const pasta = await drive.pastaDoCliente(s.empresa.codigo, [mes]);
       const b = cr.acharRelatorioNoDrive(pasta?.itens || [], pasta?.raiz || null, mes);
       if (b.situacao === 'achou' && b.arquivo) return await usarDoDrive(mes, b.arquivo, b.candidatos);
       setBusca({ mes, fase: 'problema', texto: cr.mensagemDaBusca(b, cr.rotuloCompetencia(mes)), candidatos: b.candidatos });
@@ -191,7 +191,7 @@ export function useCompetencia() {
     // o acesso de agora (não o do desenho): depois do login pedido aqui, o da tela ainda diz que não entrou
     if (!drive.enviarAoDrive || !drive.acesso().entrou) return;
     try {
-      const pasta = await drive.pastaDoCliente(s.empresa.codigo);
+      const pasta = await drive.pastaDoCliente(s.empresa.codigo, [mes]);
       const b = cr.acharRelatorioNoDrive(pasta?.itens || [], pasta?.raiz || null, mes);
       if (b.situacao === 'achou' || b.situacao === 'varios') return;
       const envio = await drive.enviarAoDrive({ nome: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, { competencia: mes, codigo: s.empresa.codigo, cliente: s.empresa.nome });
@@ -255,7 +255,7 @@ export function useCompetencia() {
     const codigo = s.empresa.codigo;
     const [contato, pasta] = await Promise.all([
       drive.contatoDoCliente && codigo != null ? drive.contatoDoCliente(codigo).catch(() => null) : Promise.resolve(null),
-      drive.pastaDoCliente(codigo).catch(() => null),
+      drive.pastaDoCliente(codigo, lista).catch(() => null),
     ]);
     const emails = contato?.emails || [];
     // os e-mails do cliente no "remetente" do robô (from:(a OR b)), até o limite de 120 letras
@@ -323,7 +323,7 @@ export function useCompetencia() {
   useEffect(() => {
     if (!chaveDosMeses || !acesso.entrou || drive.exemplos) return;
     let vivo = true;
-    void drive.pastaDoCliente(s.empresa.codigo).then(pasta => {
+    void drive.pastaDoCliente(s.empresa.codigo, chaveDosMeses.split(',')).then(pasta => {
       if (!vivo) return;
       const n: Record<string, { id: string; nome: string } | null> = {};
       for (const m of chaveDosMeses.split(',')) {
@@ -348,7 +348,7 @@ export function useCompetencia() {
       const prontos = lista.filter(([, v]) => sit[v.envio]?.status === 'pronto').map(([m]) => m);
       const falharam = lista.filter(([, v]) => sit[v.envio]?.status === 'erro' || Date.now() - v.em > 15 * 60e3).map(([m]) => m);
       if (prontos.length) {
-        const antes = await drive.pastaDoCliente(s.empresa.codigo);
+        const antes = await drive.pastaDoCliente(s.empresa.codigo, prontos);
         if (antes?.raiz && drive.atualizarMapaDoCliente) await drive.atualizarMapaDoCliente(antes.raiz);
       }
       if (!vivo) return;

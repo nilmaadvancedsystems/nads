@@ -35,6 +35,16 @@ describe('os impostos do ano (2A.15)', () => {
     expect(somado('DAE')?.[3]).toBe(50);
     expect(somado('DARF INSS')?.[3]).toBe(5);
   });
+  it('a parcela do Simples fica na lista, mas não soma no DAS do mês nem segura o do PGDAS-D', () => {
+    const das = { ...g('DAS', '2026-12', 600), id: 'das-2026-12-58' };
+    const parcelas = [{ ...g('DAS', '2026-12', 250), id: 'das-parcelamento-2026-12-58' }, { ...g('DAS', '2026-12', 90), id: 'das-parcelamento-2-2026-12-58' }];
+    const pgdas = [{ codigo: 58, meses: [{ competencia: '2026-12', das: 600 }] }];
+    for (const guias of [[das, ...parcelas], parcelas]) {
+      const r = guiasDoQuadro(guias, [], pgdas);
+      expect(r).toHaveLength(3);
+      expect(impostosDoAno(r, 2026)).toMatchObject([{ imposto: 'DAS', total: 600 }]);
+    }
+  });
   it('mais de 6 impostos: o resto em "Outras guias"', () => {
     const muitas = ['DAS', 'DAE', 'DAM', 'FGTS', 'GPS', 'ISS', 'TAXA', 'ALVARA'].map((t, i) => g(t, '2026-03', 100 - i));
     const q = quadroDosImpostos({ ano: 2026, hoje: new Date(2026, 5, 1), faturamento: [], folha: [], guias: muitas });

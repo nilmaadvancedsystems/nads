@@ -52,7 +52,7 @@ export interface TributoSeparado {
 }
 
 export interface RelatorioPgdas {
-  /** true = a regra do IBS/CBS ainda não foi validada: o PDF leva a faixa de RASCUNHO */
+  /** true = a regra do IBS/CBS ainda não foi validada (ou é de um ano anterior ao do PA): o PDF leva a faixa de RASCUNHO */
   rascunho: boolean;
   empresa: { nome: string; cnpj: string; municipio: string; uf: string; regime: string };
   /** 'mm/aaaa' */
@@ -139,7 +139,8 @@ export function relatorioDoExtrato(e: ExtratoPgdas, regra: RegraIbsCbs): Relator
   const estab = e.estabelecimentos[0];
   const rotulos = e.atividades.map(a => rotuloDaAtividade(a, e));
   return {
-    rascunho: !regra.validada,
+    // o PA de um ano depois do da regra (30/12/2026): a Reforma muda por ano, e a regra de 2026 não vale para 2027
+    rascunho: !regra.validada || Number(e.periodo.slice(0, 4)) > regra.ano,
     empresa: { nome: e.nome, cnpj: estab ? cnpjFormatado(estab.cnpj) : e.cnpjBasico, municipio: estab?.municipio ?? '', uf: estab?.uf ?? '', regime: 'Simples Nacional' },
     periodo: rotuloDoMes(e.periodo),
     atividades: [...new Set(rotulos)],

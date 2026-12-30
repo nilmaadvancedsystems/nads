@@ -120,7 +120,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   /** o anexo aberto só para ver (a planilha ou o PDF; 10/12/2026) e o que está abrindo */
   const [previa, setPrevia] = useState<(PreviaAberta & { id: string }) | null>(null);
   const [abrindoPrevia, setAbrindoPrevia] = useState('');
-  const [linksPendentes, setLinksPendentes] = useState<string[]>([]);
+  const [linksPendentes, setLinksPendentes] = useState<string[]>(daRascunho?.links || []);
   const [parecer, setParecer] = useState('');
   const [ocupado, setOcupado] = useState<'' | 'salvar' | 'excluir' | 'anexar' | 'parecer' | 'cobranca' | 'zip'>('');
   // Iniciar, Pausar, Concluir e os botões de documentos travam enquanto gravam; separado do `ocupado`, que o contestar usa no meio
@@ -135,9 +135,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // a tarefa recorrente (Vitor, 18/11/2026: "ao criar a tarefa, colocar ela recorrente, se cair em um dia nao util, colocar no
   // proximo dia util"): só na nova (para todos desde 18/11/2026)
   const dev = true;
-  const [repete, setRepete] = useState<tarefas.recorrencia.Repeticao | ''>('');
+  const [repete, setRepete] = useState<tarefas.recorrencia.Repeticao | ''>(daRascunho?.repete || '');
   // quantas vezes ('' = sem fim; 18/11/2026: "as vezes a pessoa so quer colocar 12 meses ou 3 meses")
-  const [vezes, setVezes] = useState('');
+  const [vezes, setVezes] = useState(daRascunho?.vezes || '');
   // delegar documentos no Início novo (13/11/2026): pedir ou enviar, o cliente obrigatório e uma ou mais pessoas (uma tarefa
   // para cada); a janela antiga não escolhe o modo e segue como era
   const [modoDocs, setModoDocs] = useState<tarefas.delegadas.ModoDosDocumentos | null>(null);
@@ -148,7 +148,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // (30/11/2026: antes ia para Entregas › Solicitações em vez de virar tarefa); null = a caixinha desmarcada
   const entregaLigada = useNovidade('entrega-do-office-boy');
   const repoDasEntregas = useEntregasDeDocumentos();
-  const [tipoDaEntrega, setTipoDaEntrega] = useState<TipoDaEntrega | null>(null);
+  const [tipoDaEntrega, setTipoDaEntrega] = useState<TipoDaEntrega | null>(daRascunho?.tipoDaEntrega || null);
 
   // a Tarefa em conjunto (a novidade 'tarefa-em-conjunto', 08/12/2026): quem criou marca quem mais vê a tarefa. Enquanto não mexe
   // na caixinha, segue a tarefa; desmarcar e marcar de novo não perde as escolhas. Fora dela, os documentos (têm o fluxo deles) e
@@ -175,7 +175,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     const minhas = d.mudancasDoRascunho(inicial, { ...r, prazo: d.prazoDaTela(prazoTexto) ?? r.prazo });
     const novo = d.rascunhoDe(tarefa);
     setInicial(novo);
-    setR({ ...novo, ...minhas });
+    // a descrição mudada dos dois lados junta item a item (30/12/2026: o check de quem faz se perdia no Salvar)
+    setR({ ...novo, ...d.comDescricaoJunta(tarefa, minhas, inicial.descricao) });
     // o prazo que a pessoa escreveu fica (mesmo pela metade); sem mexer, vem o do banco
     if (prazoTexto === d.prazoParaTela(inicial.prazo)) setPrazoTexto(d.prazoParaTela(novo.prazo));
   }
@@ -205,7 +206,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // o que a pessoa mudou desde que abriu: é só isso que o Salvar grava
   const mudancas = ehNova ? {} : d.mudancasDoRascunho(inicial, final);
   const mudou = ehNova
-    ? !!(r.titulo.trim() !== inicial.titulo || r.descricao.trim() || r.clientes.length || r.responsavel || emConjunto || prazoTexto || r.prazoHora || pendentes.length || r.prioridade !== 'normal' || r.status !== 'pendente' || linksPendentes.length || !!modoDocs || pessoasDocs.length)
+    ? !!(r.titulo.trim() !== inicial.titulo || r.descricao.trim() || r.clientes.length || r.responsavel || emConjunto || prazoTexto || r.prazoHora || pendentes.length || r.prioridade !== 'normal' || r.status !== 'pendente' || linksPendentes.join('\n') !== (daRascunho?.links || []).join('\n') || !!modoDocs || pessoasDocs.length)
     : !!tarefa && (Object.keys(mudancas).length > 0 || prazo === null);
   // quem criou incluiu na tarefa em conjunto: mexe nela (a novidade 'conjunto-mexe'; Vitor, 16/12/2026)
   const incluido = conjuntoMexe && !!tarefa && d.soVe(tarefa, uid);
@@ -231,6 +232,13 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // as contas reservadas (Fiscal Xereta, Contábil Curioso) só aparecem para o Diretor e o admin (Vitor, 09/11/2026)
   const equipe = acesso.equipe().lista.filter(u => (u.ativo && (ehDiretor(operador) || !usuarios.ehContaReservada(u.email) || u.uid === uid)) || u.uid === r.responsavel?.uid).map(pessoa);
   if (r.responsavel && !equipe.some(p => p.uid === r.responsavel?.uid)) equipe.unshift(pessoa(r.responsavel));
+
+  /** a descrição de partida de quem mexe num item só e grava na hora: a de quando abriu, com esse item como está na tela */
+  const partidaDoItem = (i: number, naTela: tarefas.checklist.ItemDoChecklist) => {
+    const { texto, itens } = tarefas.checklist.separar(inicial.descricao);
+    const nome = tarefas.checklist.nomeNoHistorico;
+    return itens[i] && nome(itens[i].texto) === nome(naTela.texto) ? tarefas.checklist.juntar(texto, itens.map((x, k) => (k === i ? naTela : x))) : r.descricao;
+  };
 
   const mesmaEmpresa = (a: { codigo: number | null; nome: string }, b: { codigo: number | null; nome: string }) => a.codigo === b.codigo && a.nome === b.nome;
 
@@ -327,7 +335,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       if (!itens[i]) return;
       const descricao = tarefas.checklist.juntar(texto, itens.map((x, k) => (k === i ? { ...x, feito } : x)));
       setR(x => ({ ...x, descricao }));
-      try { await repo.salvar(tarefa.id, { descricao }); }
+      try { await repo.salvar(tarefa.id, { descricao }, partidaDoItem(i, itens[i])); }
       catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não marquei: ' + (e instanceof Error ? e.message : String(e))); }
     },
     /** a observação da conta por quem recebe (a dele; a novidade 'observacao-por-pessoa'): grava na hora, sem o Salvar */
@@ -338,7 +346,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       const descricao = tarefas.checklist.juntar(texto, itens.map((x, k) => (k === i ? { ...x, texto: textoDoItem } : x)));
       if (descricao.length > d.MAIOR_DESCRICAO) { setErro('A observação não cabe na tarefa: encurte um pouco.'); return; }
       setR(x => ({ ...x, descricao }));
-      try { await repo.salvar(tarefa.id, { descricao }); }
+      try { await repo.salvar(tarefa.id, { descricao }, partidaDoItem(i, itens[i])); }
       catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não salvei a observação: ' + (e instanceof Error ? e.message : String(e))); }
     },
     setDescricao: (descricao: string) => { if (podeMudarDetalhes) mudar({ descricao }); },
@@ -712,7 +720,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     podeRascunho: ehNova && !pedido && !!uid,
     deRascunho: !!rascunhoId,
     salvarRascunho() {
-      guardarRascunho(uid, { id: rascunhoId || undefined, r: { ...r, participantes: final.participantes }, prazoTexto, delegar: delegarEscolhido });
+      guardarRascunho(uid, { id: rascunhoId || undefined, r: { ...r, participantes: final.participantes }, prazoTexto, delegar: delegarEscolhido,
+        ...(repete ? { repete, vezes } : {}), ...(linksPendentes.length ? { links: linksPendentes } : {}), ...(emEntrega && tipoDaEntrega ? { tipoDaEntrega } : {}) });
       toast('Rascunho salvo: fica no Início, em Rascunhos.' + (pendentes.length ? ' Os anexos não ficam no rascunho.' : ''));
       voltar();
     },
@@ -790,7 +799,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
             setParecer('');
           }
           // sem mudança, só volta (nada a gravar nem a pôr no histórico)
-          if (mudou) { await repo.salvar(tarefa.id, mudancas); toast(parecerEscrito ? 'Tarefa e parecer salvos.' : 'Tarefa salva.'); }
+          if (mudou) { await repo.salvar(tarefa.id, mudancas, inicial.descricao); toast(parecerEscrito ? 'Tarefa e parecer salvos.' : 'Tarefa salva.'); }
           else if (parecerEscrito) toast('Parecer salvo.');
           voltar();
         }
@@ -802,11 +811,23 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     largar,
     async excluir() {
       if (!tarefa) return;
-      const ok = await modal({ icone: 'alert', titulo: 'Excluir a tarefa ' + tarefa.numero + '?', texto: '"' + tarefa.titulo + '" sai da Central de todos, com os anexos. Não tem como desfazer.',
+      // a recorrente que uma anterior concluída criaria de novo fica Cancelada em vez de sair do banco (30/12/2026)
+      const { renasce, acaba } = d.aoExcluirRecorrente(tarefa, todas);
+      if (renasce && tarefa.status === 'cancelada') { toast('Esta já está cancelada. Ela fica aqui para a repetição não criar a tarefa de novo.'); return; }
+      const nome = '"' + tarefa.titulo + '"', fim = acaba ? ' A repetição acaba: as próximas não nascem.' : '';
+      const ok = await modal({ icone: 'alert', titulo: 'Excluir a tarefa ' + tarefa.numero + '?',
+        texto: renasce ? nome + ' fica em Concluídas, como Cancelada.' + fim : nome + ' sai da Central de todos, com os anexos.' + fim + ' Não tem como desfazer.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
       if (!ok) return;
       setOcupado('excluir');
-      try { await repo.excluir(tarefa.id); toast('Tarefa excluída.'); voltar(); } catch (e) { setErro('Não excluí: ' + (e instanceof Error ? e.message : String(e))); } finally { setOcupado(''); }
+      try {
+        if (renasce) await repo.salvar(tarefa.id, { status: 'cancelada' }); else await repo.excluir(tarefa.id);
+        toast(renasce ? (acaba ? 'Tarefa cancelada e repetição encerrada.' : 'Tarefa cancelada.') : 'Tarefa excluída.');
+        voltar();
+      } catch (e) {
+        // o admin que não é da tarefa pode apagar, mas o banco não o deixa cancelar
+        setErro(renasce && !d.podeMudar(tarefa, uid) ? 'Não excluí: esta se repete, e só quem criou ou quem faz encerra a repetição.' : 'Não excluí: ' + (e instanceof Error ? e.message : String(e)));
+      } finally { setOcupado(''); }
     },
 
     // ---- o parecer

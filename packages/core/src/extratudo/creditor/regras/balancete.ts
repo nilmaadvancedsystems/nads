@@ -69,6 +69,8 @@ export interface ConfigCreditor {
   /** o nome da conta no balancete quando foi escolhida (para avisar se mudar) */
   nomes: Partial<Record<ContaDoLayout, string>>;
   atualizadoEm?: string;
+  /** ninguém escolheu a conta banco: ela é a do banco no Cadastro (regras/cadastro.ts); não é gravada como a padrão da empresa */
+  bancoDoCadastro?: boolean;
 }
 
 export const CONFIG_VAZIA: ConfigCreditor = { contas: {}, nomes: {} };
@@ -111,6 +113,14 @@ export function sugerirConta(campo: ContaDoLayout, contas: readonly ContaDoBalan
     if (achou) return achou;
   }
   return null;
+}
+
+/** A configuração para gravar: sem a conta banco que veio do Cadastro (cada relatório pode ser de um banco; 30/12/2026). */
+function semOBancoDoCadastro({ bancoDoCadastro, ...cfg }: ConfigCreditor): ConfigCreditor {
+  const contas = { ...cfg.contas };
+  const nomes = { ...cfg.nomes };
+  if (bancoDoCadastro) { delete contas.banco; delete nomes.banco; }
+  return { ...cfg, contas, nomes };
 }
 
 // ─── as contas que valem ────────────────────────────────────────────────────
@@ -181,28 +191,29 @@ export function resolverContas(bal: BalanceteDaEmpresa, cfg: ConfigCreditor): Co
 /** Grava uma conta (ou histórico) escolhida pela pessoa: guarda o código e, se for do balancete, o nome dele. */
 export function escolherConta(cfg: ConfigCreditor, campo: keyof ContasCreditor, codigo: string, bal: BalanceteDaEmpresa): ConfigCreditor {
   const v = codigo.trim();
-  const contas = { ...cfg.contas };
-  const nomes = { ...cfg.nomes };
+  const base = semOBancoDoCadastro(cfg);
+  const { contas, nomes } = base;
   if (v) contas[campo] = v; else delete contas[campo];
   if ((CONTAS_DO_LAYOUT as readonly string[]).includes(campo)) {
     const k = campo as ContaDoLayout;
     const c = v ? bal.contas.find(x => x.codigo === v) : null;
     if (c) nomes[k] = c.nome; else delete nomes[k];
   }
-  return { ...cfg, contas, nomes };
+  return base;
 }
 
 /** Confirma tudo o que está valendo (as sugeridas passam a ser salvas). Usado quando o arquivo é baixado. */
 export function confirmarContas(cfg: ConfigCreditor, r: ContasResolvidas): ConfigCreditor {
-  const contas: Partial<ContasCreditor> = { ...cfg.contas };
-  const nomes = { ...cfg.nomes };
+  const base = semOBancoDoCadastro(cfg);
+  const { contas, nomes } = base;
   for (const k of CONTAS_DO_LAYOUT) {
+    if (k === 'banco' && cfg.bancoDoCadastro) continue;
     const d = r.detalhe[k];
     if (d.origem === 'sugerida') contas[k] = d.codigo;
     // nome novo no balancete: baixar o arquivo com ela é a confirmação, e o aviso some
     if ((d.origem === 'sugerida' || d.origem === 'salva') && d.nome) nomes[k] = d.nome;
   }
-  return { ...cfg, contas, nomes };
+  return base;
 }
 
 /** A configuração mudou? (para não gravar à toa) */

@@ -2,13 +2,14 @@
 // formato nads e vai poder baixar em excel"): a empresa (a busca da barra) e o ano; os balancetes
 // e o razão que o robô guardou do backup do Alterdata viram a planilha. A tela mostra a própria planilha que se baixa.
 // Só o aluguel e o parcelamento se digitam aqui, e ficam gravados (useJanelaDoDigitado.ts).
-import { defis, entregas, formatos, tarefas } from '@nads/core';
+import { defis, empresas, entregas, formatos, tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { baixarBytes } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { tipoDoArquivo } from '../../dados/alterdata';
-import { useAlterdata, useRegimesDoEntregas, useRepo } from '../../dados/repo';
+import { regimeNoEntregas } from '../../dados/fonte';
+import { useAlterdata, useRegimesDoEntregas, useRepo, useTodosOsCadastros } from '../../dados/repo';
 import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
 import { letraDaColuna } from '../drive/VisualizadorDePlanilha';
 import { valorDigitado } from '../financeiro/formatosDaNota';
@@ -31,6 +32,17 @@ interface Aberta { chave: string; codigo: number | null; ano: number; celulas: C
 /** um valor só: o sinal ou os parênteses, o R$ e o %, sem conta nem texto */
 const UM_VALOR = /^[-(]?\s*(R\$)?\s*-?\s*(\d[\d.]*(,\d*)?|,\d+)\s*%?\s*\)?$/i;
 
+/**
+ * A parte do sócio, com até quatro casas (três sócios de 33,3333%); a vírgula ou o ponto é o decimal. "50" ou "50%" é 50%;
+ * "0,5" também vale como 50%. Com o sinal %, sempre divide por 100: "1%" é 1% (28/12/2026). Negativo ou acima de 100%, não vale.
+ */
+function percentualDigitado(t: string): number | undefined {
+  const s = t.replace(/[^\d.,]/g, '');
+  const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+  if (/[-(]/.test(t) || !Number.isFinite(n) || n > 100) return undefined;
+  return Math.round((n >= 1 || t.includes('%') ? n / 100 : n) * 1e6) / 1e6;
+}
+
 /** O que a pessoa digitou numa célula, como a planilha guarda; null = apagou (volta o valor calculado); undefined = não é um valor. */
 export function valorDaCelula(celula: string, texto: string): number | string | null | undefined {
   const t = texto.trim();
@@ -38,13 +50,20 @@ export function valorDaCelula(celula: string, texto: string): number | string | 
   const tipo = defis.tipoDaCelula(celula);
   if (tipo === 'texto') return t.slice(0, 120);
   if (!UM_VALOR.test(t)) return undefined;
-  // "50" ou "50%" é 50%; "0,5" também vale como 50%. Com o sinal %, sempre divide por 100: "1%" é 1% (28/12/2026)
-  if (tipo === 'percentual') { const n = valorDigitado(t); return n >= 1 || t.includes('%') ? Math.round(n * 1e4) / 1e6 : n; }
+  if (tipo === 'percentual') return percentualDigitado(t);
   return (/^\(|-/.test(t) ? -1 : 1) * valorDigitado(t);
 }
 
 const textoDaCelula = (celula: string, valor: number | string | undefined) =>
   valor == null ? '' : typeof valor === 'string' ? valor : defis.tipoDaCelula(celula) === 'percentual' ? formatos.brl(valor * 100) + '%' : formatos.brl(valor);
+
+/** O que o campo mostra ao abrir a célula digitada: o zero (na planilha é um traço, e apagar não mudaria nada) e o percentual com todas as casas. */
+export function textoNoCampo(celulas: Celulas, celula: string): string | undefined {
+  const v = celulas[celula];
+  if (typeof v !== 'number') return undefined;
+  if (defis.tipoDaCelula(celula) === 'percentual') return (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 }) + '%';
+  return v === 0 ? '0,00' : undefined;
+}
 
 /** A planilha anterior com o que foi digitado depois dela, para a célula não voltar ao valor antigo enquanto remonta. */
 export function comODigitadoDepois(abas: entregas.AbaDaPlanilha[], antes: Celulas, agora: Celulas): entregas.AbaDaPlanilha[] {
@@ -71,6 +90,17 @@ export const entregaDefis = (regime: string) => !regime || regime === 'Simples';
 export const apareceNaDefis = (regimeEm: (competencia?: string) => string, esteAno: number) =>
   entregaDefis(regimeEm()) || MESES.some(m => regimeEm(esteAno - 1 + '-' + m) === 'Simples');
 
+/**
+ * A troca de regime que a equipe grava não tem a data de início (nem a que vem do Entregas): quem deixou o Simples de
+ * fevereiro do ano passado para cá ainda aparece. Só para mostrar a empresa, nunca para calcular. `antesDoCadastro`: os
+ * regimes de fora do cadastro (o da lista do escritório e o do Entregas), que valiam enquanto nada estava escolhido nele.
+ */
+export const deixouOSimples = (c: Pick<empresas.cadastro.CadastroDaEmpresa, 'regime' | 'historico'> | undefined, antesDoCadastro: readonly string[], esteAno: number) => {
+  const eraSimples = antesDoCadastro.includes('Simples');
+  return (!c?.regime && eraSimples) || !!c?.historico.some(h => h.acao === 'Regime' && h.ts >= esteAno - 1 + '-02'
+    && (h.detalhe.startsWith('Simples → ') || (eraSimples && h.detalhe.startsWith('Da lista → '))));
+};
+
 /** O ano em que a tela abre: até março, o ano passado, que é o que se entrega; o do endereço, se vier, vale. */
 export function anoDeAbertura(hoje: Date, doEndereco: string | null): number {
   const este = hoje.getFullYear(), pedido = Number(/^(\d{4})-\d{2}$/.exec(doEndereco ?? '')?.[1]);
@@ -81,7 +111,9 @@ export function useModuloDefis() {
   useRegimesDoEntregas(); // o regime do Entregas, quando chega
   const esteAno = new Date().getFullYear();
   const [params] = useSearchParams();
-  const base = useModuloAlterdata(e => apareceNaDefis(c => tarefas.regimeDaEmpresa(e.codigo, c) || e.regime, esteAno));
+  const cadastros = useTodosOsCadastros().porId;
+  const base = useModuloAlterdata(e => apareceNaDefis(c => tarefas.regimeDaEmpresa(e.codigo, c) || e.regime, esteAno)
+    || deixouOSimples(cadastros.get(formatos.slug(e.nome)), [e.regime, tarefas.regimeDaLista(e.codigo), empresas.cadastro.regimeDoEntregas(regimeNoEntregas(e.codigo))], esteAno));
   const repo = useRepo();
   const { aviso } = useRetorno();
   const alterdata = useAlterdata();
@@ -91,6 +123,13 @@ export function useModuloDefis() {
   const [cheia, setCheia] = useState(false);
   const [digitando, setDigitando] = useState(false);
   const [aberta, setAberta] = useState<Aberta | null>(null);
+  // a volta à tela que ficou aberta de um dia para o outro: desenha de novo, e os totais de ontem são relidos
+  const [, setVoltas] = useState(0);
+  useEffect(() => {
+    const voltou = () => setVoltas(n => n + 1);
+    window.addEventListener('focus', voltou);
+    return () => window.removeEventListener('focus', voltou);
+  }, []);
 
   const lidos = base.codigo == null ? [] : MESES.map(m => alterdata.balancete(base.codigo!, ano + '-' + m));
   const totais = base.codigo == null ? null : alterdata.totaisDoFiscal(base.codigo, ano);
@@ -143,11 +182,12 @@ export function useModuloDefis() {
     nomeDaEmpresa: nome,
     /** a célula se digita: a regra do banco deixa e a gravação já foi lida (sem isso, gravaria por cima do que não leu) */
     digitavel: (aba: string, endereco: string) => !!digitado?.carregado && !digitado.erro && defis.CELULAS_DIGITAVEIS.has(aba + '!' + endereco),
+    noCampo: (aba: string, endereco: string) => textoNoCampo(digitado?.dados.celulas ?? {}, aba + '!' + endereco),
     async editarCelula(aba: string, endereco: string, texto: string) {
       if (base.codigo == null || !digitado) return;
       const celula = aba + '!' + endereco;
       const valor = valorDaCelula(celula, texto);
-      if (valor === undefined) { aviso({ titulo: 'Não salvou', texto: 'Digite só o valor, sem conta nem texto. Exemplo: 150,00', tom: 'erro' }); return; }
+      if (valor === undefined) { aviso({ titulo: 'Não salvou', texto: defis.tipoDaCelula(celula) === 'percentual' ? 'Digite um percentual de 0 a 100. Exemplo: 33,3333' : 'Digite só o valor, sem conta nem texto. Exemplo: 150,00', tom: 'erro' }); return; }
       const celulas = { ...digitado.dados.celulas };
       if (valor == null) delete celulas[celula]; else celulas[celula] = valor;
       if (Object.keys(celulas).length > defis.MAXIMO_DE_CELULAS) { aviso({ titulo: 'Não salvou', texto: 'Já há células demais digitadas nesta empresa.', tom: 'erro' }); return; }

@@ -3,7 +3,7 @@
 // Origem: protótipo do Extrator (leitura.js: montarLinhas, colunas, anoDoTexto, lerPaginasExtrato).
 import { normalizarTexto } from '../../../formatos';
 import type { ConferenciaPeloSaldo, Lado, Lancamento } from '../tipos';
-import { centavos, lerData, temSinal } from './texto';
+import { centavos, lerData, lerDataPassada, temSinal } from './texto';
 import { consertarCaixaPeloSaldo, ehCaixaDataEfetiva, ehCaixaDoApp, lancamentosDaCaixaDataEfetiva, lancamentosDaCaixaDoApp } from './extratoCaixa';
 import { ehExtratoDeConta } from './preVerificacao';
 
@@ -986,12 +986,15 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   // (na 571 o OCR leu mais "2028" que "2026")
   const entre = periodoEntreDatas(todas.map(p => p.map(l => l.texto).join('\n')).join('\n'));
   // (no Unificado, o ano vem do texto todo: a tabela só tem a data curta)
-  const ano = entre ? +entre.inicio.slice(0, 4) : anoDoTexto((unificado ? lidas : todas).map(p => p.map(l => l.texto).join('\n')).join('\n'), anoPadrao);
+  const anoEscrito = entre ? +entre.inicio.slice(0, 4) : anoDoTexto((unificado ? lidas : todas).map(p => p.map(l => l.texto).join('\n')).join('\n'), 0);
+  const ano = anoEscrito || anoPadrao;
+  // sem ano nenhum no texto, o mês que ainda não chegou é do ano passado (30/12/2026)
+  const lerDoExtrato = (v: string) => (anoEscrito ? lerData(v, ano) : lerDataPassada(v, ano));
   const naVirada: (data: string | null, escrita: string) => string | null = entre ? d => d : anoDaVirada(todas, ano);
   // a ordem das datas que abrem as linhas: o extrato do mais novo para o mais velho (o Stone) tem mais descidas que subidas
   let sobe = 0, desce = 0, antes: string | null = null;
   for (const l of todas.flat()) {
-    const d = l.tokens[0] && RE_DATA.test(l.tokens[0].s) ? naVirada(lerData(l.tokens[0].s, ano), l.tokens[0].s) : null;
+    const d = l.tokens[0] && RE_DATA.test(l.tokens[0].s) ? naVirada(lerDoExtrato(l.tokens[0].s), l.tokens[0].s) : null;
     if (!d) continue;
     if (antes && d > antes) sobe++;
     else if (antes && d < antes) desce++;
@@ -1124,7 +1127,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       if (ultimos && entre) {
         if (/^(total|saldos invest)\b/.test(normalizarTexto(l.texto))) { juntarPerto(); noFim = true; continue; }
         // (a data como está escrita, sem pôr no período: o mesmo dia de um ano depois não é do extrato)
-        const dataDe = (x: Linha | undefined) => { const s = x?.tokens[0]?.s || ''; return RE_DATA.test(s) ? lerData(s, ano) ?? '' : ''; };
+        const dataDe = (x: Linha | undefined) => { const s = x?.tokens[0]?.s || ''; return RE_DATA.test(s) ? lerDoExtrato(s) ?? '' : ''; };
         const d = dataDe(l);
         if (d) ultimos.dentro = d > ultimos.corte && d <= entre.fim;
         // (o histórico vem 4 pontos acima da linha da data: a linha de texto logo antes de um dia que entra é dele)
@@ -1154,18 +1157,18 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       let segunda: string | null = null;
       const dataSemAno = !/\d{4}$/.test(t[0].s) && !RE_ANO.test(t[1]?.s || '') && !RE_ANO.test(t[2]?.s || '') && !RE_ANO.test(t[4]?.s || '');
       if (!naColunaDaData(t[0].x)) { /* texto no meio da linha: não abre dia */ }
-      else if (RE_DATA.test(t[0].s)) { data = naVirada(lerData(t[0].s, ano), t[0].s); if (data) t.shift(); }
+      else if (RE_DATA.test(t[0].s)) { data = naVirada(lerDoExtrato(t[0].s), t[0].s); if (data) t.shift(); }
       // "2 de Março de 2026" (o Inter) e "01 Mar, 2026" (o InfinitePay; Vitor, 10/11/2026: nenhum dos dois era lido)
-      else if (inter && t[4] && /^\d{1,2}$/.test(t[0].s) && /^de$/i.test(t[1].s) && /^de$/i.test(t[3].s) && RE_ANO.test(t[4].s)) { data = lerData(t[0].s + ' ' + t[2].s + ' ' + t[4].s, ano); if (data) t.splice(0, 5); }
-      else if (t[2] && /^\d{1,2}$/.test(t[0].s) && /^[a-zç]{3},$/i.test(t[1].s) && RE_ANO.test(t[2].s)) { data = lerData(t[0].s + ' ' + t[1].s.slice(0, 3) + ' ' + t[2].s, ano); if (data) t.splice(0, 3); }
+      else if (inter && t[4] && /^\d{1,2}$/.test(t[0].s) && /^de$/i.test(t[1].s) && /^de$/i.test(t[3].s) && RE_ANO.test(t[4].s)) { data = lerDoExtrato(t[0].s + ' ' + t[2].s + ' ' + t[4].s); if (data) t.splice(0, 5); }
+      else if (t[2] && /^\d{1,2}$/.test(t[0].s) && /^[a-zç]{3},$/i.test(t[1].s) && RE_ANO.test(t[2].s)) { data = lerDoExtrato(t[0].s + ' ' + t[1].s.slice(0, 3) + ' ' + t[2].s); if (data) t.splice(0, 3); }
       else if (t[1] && RE_DATA_MES.test(diaDoOcr(t[0].s) + ' ' + t[1].s)) {
         // o ano no pedaço seguinte ("11 | FEV | 2026") é da data: senão o "2026 Total de saídas" virava lançamento (Vitor,
         // 20/10/2026: o Nubank tinha o total do dia como uma saída a mais)
         const comAno = t[2] && RE_ANO.test(t[2].s);
-        data = lerData(diaDoOcr(t[0].s) + ' ' + t[1].s + (comAno ? ' ' + t[2].s : ''), ano);
+        data = lerDoExtrato(diaDoOcr(t[0].s) + ' ' + t[1].s + (comAno ? ' ' + t[2].s : ''));
         if (data) t.splice(0, comAno ? 3 : 2);
       }
-      else if (RE_DATA_MES.test(diaDoOcr(t[0].s))) { data = lerData(diaDoOcr(t[0].s), ano); if (data) t.shift(); }
+      else if (RE_DATA_MES.test(diaDoOcr(t[0].s))) { data = lerDoExtrato(diaDoOcr(t[0].s)); if (data) t.shift(); }
       else if (entre) { data = dataEmbaralhada(t[0].s, entre); if (data) t.shift(); }
       if (data && entre) data = dataNoPeriodo(data, entre);
       if (data && periodoDaVirada && dataSemAno) data = dataNoPeriodo(data, periodoDaVirada);
@@ -1205,7 +1208,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
           valores.push(v);
         } else if (RE_DATA.test(s) && !resto.length && !valores.length) {
           // segunda data (no BB "Consultas": Dt. balancete e Dt. movimento): guarda, para o período do extrato
-          segunda = naVirada(lerData(s, ano), s);
+          segunda = naVirada(lerDoExtrato(s), s);
         } else resto.push(s);
       }
       const hist = resto.join(' ').replace(/\s+/g, ' ').trim();

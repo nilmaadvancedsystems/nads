@@ -790,10 +790,12 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
   }
 
   // ---------- 6f4. a guia de um mês antigo: direto no mapa da pasta do cliente ----------
-  {
+  // (30/12/2026: o ano pedido pode estar na raiz ou em raiz-AAAA)
+  for (const naRaiz of [true, false]) {
     const { db, sock } = cenario({ autoatendimento: true, ia: true, empresaDeTeste: '123' });
     const ano = new Date(Date.now() - 3 * 3600000).getUTCFullYear();
-    db._docs.set('driveIndice/raiz', { pastaNome: String(ano), clientes: [{ id: 'pastaPB', codigo: '123', nome: 'Padaria Boa' }] });
+    if (!naRaiz) db._docs.set('driveIndice/raiz', { pastaNome: String(ano - 1), clientes: [] });
+    db._docs.set('driveIndice/raiz' + (naRaiz ? '' : '-' + ano), { pastaNome: String(ano), clientes: [{ id: 'pastaPB', codigo: '123', nome: 'Padaria Boa' }] });
     db._docs.set('driveIndice/pastaPB', { partes: 1 });
     db._docs.set('driveIndice/pastaPB/partes/0', { itens: [
       { i: 'fis', n: 'FISCAL', p: 'pastaPB', t: 'd' },

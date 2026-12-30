@@ -63,6 +63,12 @@ describe('o Enviar ao cliente adivinha a empresa e a área (26/11/2026)', () => 
     expect(empresaDoArquivo(emp, 'Balancete TORIBA TECNOLOGIA E GESTAO EMPRESARIAL 2025.pdf', [], docs)?.codigo).toBe(590);
     expect(empresaDoArquivo(emp, 'certidao.pdf', [], docs)).toBeNull();
   });
+  it('o mês no começo do nome não é o código da empresa', () => {
+    const lista = [{ codigo: 11, nome: 'ONZE TESTE LTDA' }, { codigo: 12, nome: 'DOZE TESTE LTDA' }, { codigo: 292, nome: 'ALFA TESTE LTDA' }];
+    const cod = (nome: string) => empresaDoArquivo(lista, nome, [], new Map())?.codigo ?? null;
+    expect(['12-2026 DAM.pdf', '12 - 2026 extrato.pdf', '11 2026 DAE.pdf', ' 12_2026.pdf'].map(cod)).toEqual([null, null, null, null]);
+    expect(['292 - 12-2026.pdf', '12 - extrato.pdf', '12 - 20261 nota.pdf'].map(cod)).toEqual([292, 12, 12]);
+  });
 });
 
 describe('por empresa (27/11/2026: "quero que acumule por empresa")', () => {

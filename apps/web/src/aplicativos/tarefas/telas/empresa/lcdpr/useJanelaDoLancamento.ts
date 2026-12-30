@@ -39,6 +39,7 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, i
   const s = useSessaoDoLcdpr();
   const { modal, toast, aviso } = useRetorno();
   const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não salvou o mês do LCDPR', texto: msg });
+  const naoLembrou = (e: Error) => aviso({ tom: 'erro', titulo: 'A conta do fornecedor não ficou lembrada', texto: e.message });
   const existente = id === 'novo' ? null : s.lancamentos.find(x => x.id === id) || null;
   const [rascunho, setRascunho] = useState<lcdpr.RascunhoDoLancamento>(() => (existente ? lcdpr.rascunhoDoLancamento(existente) : { ...lcdpr.rascunhoNovo(r.config), ...inicial }));
   const [pesquisa, setPesquisa] = useState<{ campo: CampoDaPesquisa; termo: string } | null>(null);
@@ -203,9 +204,8 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, i
       if (atual) {
         const novo = lcdpr.lancamentoDoRascunho(rascunho, r.config, atual);
         trocarLancamentos([novo], falhou);
-        if (novo.contaCred !== atual.contaCred) lembrarContasDe([novo], r.atual().config.contaCredoraPadrao).catch((e: Error) => falhou(e.message));
+        if (novo.contaCred !== atual.contaCred) lembrarContasDe([novo], r.atual().config.contaCredoraPadrao).catch(naoLembrou);
       } else {
-        cancelarRascunho();
         const criado: { l?: lcdpr.Lancamento } = {};
         const mes = lcdpr.dataDaCelula(rascunho.data).slice(0, 7);
         mudarMes(mes, m => {
@@ -213,10 +213,11 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, i
           criado.l = l;
           return { ...m, lancamentos: [...m.lancamentos, l] };
         }, falhou);
-        if (criado.l) {
-          lembrarContasDe([criado.l], r.atual().config.contaCredoraPadrao).catch((e: Error) => falhou(e.message));
-          toast('Lançamento incluído no mês.');
-        }
+        // o mês não chegou do banco (o aviso já saiu): a janela e o rascunho ficam, com o que foi digitado
+        if (!criado.l) return;
+        cancelarRascunho();
+        lembrarContasDe([criado.l], r.atual().config.contaCredoraPadrao).catch(naoLembrou);
+        toast('Lançamento incluído no mês.');
       }
       fechar();
     },

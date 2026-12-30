@@ -22,7 +22,8 @@ vi.mock('../../../comum/modoDesenvolvedor', () => ({ guardar: <F>(f: F) => f }))
 vi.mock('./entregas.firestore', () => ({ bancoDoEntregas: () => ({}), renovarLogin: () => Promise.resolve() }));
 
 const { criarLancatudoFirestore } = await import('./lancatudo.firestore');
-const foto = (dados: Record<string, unknown> | undefined, pendente = false) => ({ data: () => dados, metadata: { hasPendingWrites: pendente } });
+const { SEM_CONEXAO } = await import('./lcdpr');
+const foto = (dados: Record<string, unknown> | undefined, pendente = false, fromCache = false) => ({ exists: () => !!dados, data: () => dados, metadata: { hasPendingWrites: pendente, fromCache } });
 const EMPRESA = 'EMPRESA TESTE LTDA';
 const escutaDe = (fim: string) => escutas.filter(e => e.caminho.endsWith(fim)).at(-1)!;
 
@@ -63,6 +64,63 @@ describe('repositório do Infinitus no banco', () => {
     repo.config(EMPRESA);
     expect(primeira.parar).toHaveBeenCalled();
     expect(escutas.filter(e => e.caminho.endsWith('/config'))).toHaveLength(2);
+  });
+
+  // 30/12/2026: o "não existe" que veio só do guardado neste computador não é um mês (nem regras) vazio
+  const semResposta = foto(undefined, false, true);
+  it('sem conexão e nunca aberto neste computador: não conta como carregado, diz por quê e recusa a gravação', async () => {
+    const repo = criarLancatudoFirestore(() => 'Teste');
+    repo.config(EMPRESA);
+    repo.mes(EMPRESA, '2026-08');
+    escutaDe('/config').chegou(semResposta);
+    escutaDe('/2026-08').chegou(semResposta);
+    expect(repo.config(EMPRESA)).toMatchObject({ carregada: false, erro: SEM_CONEXAO });
+    expect(repo.mes(EMPRESA, '2026-08')).toMatchObject({ carregado: false, erro: SEM_CONEXAO });
+    await expect(repo.salvarConfig(EMPRESA, lancatudo.configVazia())).rejects.toThrow();
+    await expect(repo.salvarMes(EMPRESA, lancatudo.mesVazio('2026-08'))).rejects.toThrow();
+    expect(gravacoes).toHaveLength(0);
+  });
+
+  it('sem conexão: ouve de novo em 15 s no lugar da antiga, e a resposta do servidor abre o mês', () => {
+    const repo = criarLancatudoFirestore(() => 'Teste');
+    repo.config(EMPRESA);
+    repo.mes(EMPRESA, '2026-08');
+    const antigas = [...escutas];
+    for (const e of antigas) e.chegou(semResposta);
+    vi.advanceTimersByTime(16 * 1000);
+    for (const e of antigas) expect(e.parar).toHaveBeenCalledTimes(1);
+    expect(escutas).toHaveLength(4);
+    escutaDe('/config').chegou(foto({ regras: [], lembradas: { a: { conta: '1', exemplo: 'A', em: '', por: '' } } }));
+    // o mês novo de verdade: o servidor diz que não existe, e abre vazio e gravável
+    escutaDe('/2026-08').chegou(foto(undefined));
+    expect(repo.config(EMPRESA)).toMatchObject({ carregada: true, erro: '' });
+    expect(repo.config(EMPRESA).config.lembradas.a.conta).toBe('1');
+    expect(repo.mes(EMPRESA, '2026-08')).toMatchObject({ carregado: true, erro: '' });
+    vi.advanceTimersByTime(30 * 1000);
+    expect(escutas).toHaveLength(4);
+  });
+
+  it('sem conexão: o que existe no guardado vale, e o que já tinha chegado continua', () => {
+    const repo = criarLancatudoFirestore(() => 'Teste');
+    repo.mes(EMPRESA, '2026-08');
+    escutaDe('/2026-08').chegou(foto({ competencia: '2026-08', decisoes: {}, exportacoes: [] }, false, true));
+    expect(repo.mes(EMPRESA, '2026-08')).toMatchObject({ carregado: true, erro: '' });
+    const { mes } = repo.mes(EMPRESA, '2026-08');
+    escutaDe('/2026-08').chegou(semResposta);
+    expect(repo.mes(EMPRESA, '2026-08')).toMatchObject({ carregado: true, erro: SEM_CONEXAO });
+    expect(repo.mes(EMPRESA, '2026-08').mes).toBe(mes);
+  });
+
+  it('sem conexão: a escuta desligada por falta de uso não volta sozinha', () => {
+    const repo = criarLancatudoFirestore(() => 'Teste');
+    repo.mes(EMPRESA, '2026-08');
+    vi.advanceTimersByTime(15 * 60 * 1000 + 1000);
+    escutaDe('/2026-08').chegou(semResposta); // o relógio de religar fica armado
+    vi.advanceTimersByTime(5 * 1000);
+    const abertas = escutas.length;
+    expect(escutaDe('/2026-08').parar).toHaveBeenCalled();
+    vi.advanceTimersByTime(60 * 1000);
+    expect(escutas).toHaveLength(abertas);
   });
 
   it('PD-3: a 1ª gravação que falha não desfaz na memória a 2ª que foi ao banco', async () => {

@@ -127,8 +127,9 @@ export function notificacoes(e: Pick<EstadoDaArea, 'guias' | 'documentos' | 'cha
     if (!r.recusa) continue;
     const quando = Date.parse(r.recusa.em || r.recebidoEm);
     if (Number.isFinite(quando) && hoje.getTime() - quando > 30 * 864e5) continue;
-    const prefixo = acValor.prefixoDoReenvio(r.tipo, r.nome);
-    lista.push({ id: 'rec-' + r.id, titulo: 'Documento recusado', texto: r.nome + ': ' + r.recusa.motivo, ir: 'documentos', enviar: r.tipo, ...(prefixo ? { prefixo } : {}) });
+    // o arquivo solto leva o nome do recusado: é o que resolve a recusa em Solicitações
+    const prefixo = acValor.prefixoDoReenvio(r.tipo, r.nome) || acValor.prefixoDoSolto(r.nome);
+    lista.push({ id: 'rec-' + r.id, titulo: 'Documento recusado', texto: r.nome + ': ' + r.recusa.motivo, ir: 'documentos', enviar: r.tipo, prefixo });
   }
   // a entrega que espera o cliente confirmar (plano do Acessórias, 18/11/2026, ficha confirmar-entrega)
   for (const en of e.entregas ?? []) lista.push({ id: 'ent-' + en.id, titulo: 'Entrega para confirmar', texto: en.titulo + ': toque para confirmar que recebeu', ir: 'documentos', confirmarEntrega: en.id });

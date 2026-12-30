@@ -15,6 +15,7 @@ import { passaNoFiltro, type FiltroDoFechamento } from './fechamentoDaTela';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { TituloDoTopo } from '../../../../comum/topo';
+import { SEM_CONEXAO } from '../../dados/lcdpr';
 import { CarregandoInfinito, LogoInfinitus } from './LogoInfinitus';
 import { usePainelDoInfinitus } from './usePainelDoInfinitus';
 import { ComprovantesDoMes } from './ComprovantesDoMes';
@@ -184,7 +185,7 @@ function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa
           </button>
         )}
       </div>
-      {vm.erro && <p className="registro-dica registro-dica-erro lt-dica"><Icone nome="alert" />O banco recusou: {vm.erro}</p>}
+      {vm.erro && <p className="registro-dica registro-dica-erro lt-dica"><Icone nome="alert" />{vm.erro === SEM_CONEXAO ? vm.erro : 'O banco recusou: ' + vm.erro}</p>}
       {/* sem o código, ou com ele fora do plano ou sintético (17/12/2026, F1: o Alterdata recusava o mês inteiro) */}
       {vm.pronto && (!vm.contaDoBanco || vm.problemaDoBanco) && <ContaDoBanco key={vm.banco.id} vm={vm} rotulo={rotuloDoBanco(vm.banco)} />}
       {/* o que falta no Cadastro saiu do topo (17/12/2026: o dono não quer faixa amarela fixa, pedido de 16/12): vai como dica na conferência da aba Regras */}

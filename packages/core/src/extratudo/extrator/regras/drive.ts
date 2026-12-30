@@ -202,7 +202,7 @@ export function extratosVizinhosNoDrive(itens: readonly ItemDrive[], raizDoClien
 /** A frase da tela para cada situação da busca do extrato. */
 export function mensagemDaBuscaDoExtrato(b: BuscaNoDrive, mes: string): string {
   switch (b.situacao) {
-    case 'sem-cliente': return 'A empresa não tem pasta no Drive de 2026 (a pasta precisa de "<código> - <nome>").';
+    case 'sem-cliente': return 'A empresa não tem pasta no Drive (a pasta precisa de "<código> - <nome>").';
     case 'sem-pasta': return 'Não achei a pasta da empresa no Drive.';
     case 'nada': return 'Não achei o extrato de ' + mes + ' na pasta da empresa' + (b.candidatos.length ? ': escolha um dos arquivos.' : '. Importe à mão.');
     case 'varios': return 'Achei mais de um extrato de ' + mes + ': escolha qual usar.';

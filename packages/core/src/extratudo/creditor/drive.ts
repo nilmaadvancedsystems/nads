@@ -67,8 +67,11 @@ export interface RepoDrive {
   /** entra com a conta Google do escritório (uma vez por computador: o login fica guardado) */
   entrarComGoogle(): Promise<void>;
   sair(): Promise<void>;
-  /** a pasta do cliente pelo código do ERP e tudo o que tem dentro (null = o cliente não tem pasta) */
-  pastaDoCliente(codigo: number | null): Promise<{ raiz: string; nome: string; itens: ItemDrive[] } | null>;
+  /**
+   * A pasta do cliente pelo código do ERP e tudo o que tem dentro (null = o cliente não tem pasta). meses ('aaaa-mm'): os que
+   * se procura; as pastas dos anos deles vêm juntas numa só (sem eles, os do mês de agora).
+   */
+  pastaDoCliente(codigo: number | null, meses?: readonly string[]): Promise<{ raiz: string; nome: string; itens: ItemDrive[] } | null>;
   /**
    * O balancete subido no Entregas (Clientes e ajustes → Balancetes), pelo código do ERP; null = não
    * tem. Só existe acoplado no Entregas.

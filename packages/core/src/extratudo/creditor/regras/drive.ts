@@ -37,6 +37,52 @@ export function pastaDoCliente(clientes: readonly PastaDoCliente[], codigo: numb
   return clientes.find(c => String(c.codigo ?? '').trim() === String(codigo)) || null;
 }
 
+// ---------- a virada do ano (30/12/2026) ----------
+// A empresa tem uma pasta em cada ano, e a tela trabalha com uma só: as dos anos dos meses procurados são juntadas.
+
+export interface PastaDoDrive { raiz: string; nome: string; itens: ItemDrive[] }
+
+/**
+ * Em que anos do Drive procurar os meses ('aaaa-mm'), do mais novo ao mais velho: o de cada mês e o dos dois vizinhos (o extrato
+ * de dezembro pode estar guardado na pasta de janeiro). Só o ano atual e o anterior, os que o robô acompanha.
+ */
+export function anosParaProcurar(meses: readonly string[] = [], hoje = new Date()): string[] {
+  const atual = hoje.getFullYear();
+  const anos = new Set<number>();
+  for (const m of meses.length ? meses : [atual + '-' + String(hoje.getMonth() + 1).padStart(2, '0')]) {
+    const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
+    for (const d of [-2, 0, 2]) anos.add(Math.floor((n + d) / 12));
+  }
+  return [...anos].filter(a => a === atual || a === atual - 1).sort((a, b) => b - a).map(String);
+}
+
+/** As pastas da empresa numa árvore só: as subpastas de mesmo nome viram uma (a raiz e o nome são os da primeira). */
+export function juntarPastas(pastas: readonly PastaDoDrive[]): PastaDoDrive | null {
+  if (pastas.length < 2) return pastas[0] || null;
+  const itens = [...pastas[0].itens];
+  const vistos = new Set(itens.map(it => it.i));
+  // a pasta de cima + o nome → a subpasta que já existe
+  const chave = (p: string, n: string) => p + '|' + nomeNorm(n);
+  const subpastas = new Map(itens.filter(ehPasta).map(it => [chave(it.p, it.n), it.i]));
+  for (const outra of pastas.slice(1)) {
+    const filhos = filhosDoMapa(outra.itens);
+    const andar = (de: string, para: string) => {
+      for (const it of filhos.get(de) || []) {
+        if (!ehPasta(it)) { if (!vistos.has(it.i)) { vistos.add(it.i); itens.push({ ...it, p: para }); } continue; }
+        const igual = subpastas.get(chave(para, it.n));
+        if (igual) { andar(it.i, igual); continue; }
+        if (vistos.has(it.i)) continue;
+        vistos.add(it.i);
+        itens.push({ ...it, p: para });
+        subpastas.set(chave(para, it.n), it.i);
+        andar(it.i, it.i);
+      }
+    };
+    andar(outra.raiz, pastas[0].raiz);
+  }
+  return { ...pastas[0], itens };
+}
+
 /** O caminho dentro da pasta do cliente até o recebimento de clientes. */
 export const CAMINHO_RECEBIMENTO = ['CONTÁBIL', 'RECEBIMENTO DE CLIENTES'];
 

@@ -8,6 +8,7 @@ import { useRetorno } from '@nads/ui';
 import { useRef, useState } from 'react';
 import { useOperador, type Operador } from '../../../casca/operador';
 import { useExecucoes, useReinfDoFiscal, useRepo } from '../../../dados/repo';
+import type { MudancaDaReinf } from '../../../dados/reinf';
 import { useClientesDoDp } from '../../dp/useClientesDoDp';
 import { useLevarDoNavegador } from './useLevarDoNavegador';
 
@@ -24,6 +25,9 @@ function mesesDepois(competencia: string, ate: string): string[] {
     meses.push(c);
   }
 }
+/** quanto o Desfazer espera o DP de um mês chegar do banco e, chegado sem a marca (a cópia guardada pode ser velha), a mais */
+const ESPERA_DO_DP = 10000;
+const FOLGA_DO_DP = 3000;
 /** O nome do responsável como a tela mostra (a planilha do DP vem em maiúsculas: HEVERTON → Heverton, GUSTAVO.P → Gustavo.P). */
 const nomeDaPessoa = (s: string) => s.toLowerCase().replace(/(^|[\s.])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
 
@@ -57,17 +61,52 @@ export function useAcoesDaReinf(competencia: string) {
     repo.gravar(r.execucao, r.evento);
     return resp;
   }
+  /**
+   * os meses seguintes que o Desfazer também devolveu a pendente (30/12/2026: no DP continuavam transmitidos, e lá a REINF não se
+   * mexe). O DP de cada mês é lido só agora; mês que não chega não é gravado, e o aviso diz qual
+   */
+  async function desmarcarNoDp(codigo: number, meses: readonly string[]) {
+    const nome = doDp.clientes.find(x => x.codigo === codigo)?.nomeNaTela;
+    const marcada = (mes: string) => repo.execucoes(mes, 'dp').filter(e => e.etapas['dp-reinf']).find(e => e.empresa === nome || e.codigo === codigo);
+    const chegar = (mes: string) => new Promise<void>(pronto => {
+      let folga: ReturnType<typeof setTimeout> | undefined;
+      let parar = () => {};
+      const fim = () => { clearTimeout(prazo); clearTimeout(folga); parar(); pronto(); };
+      const prazo = setTimeout(fim, ESPERA_DO_DP);
+      const olhar = () => {
+        if (!repo.carregada(mes, 'dp')) return;
+        if (marcada(mes)) fim(); else folga ??= setTimeout(fim, FOLGA_DO_DP);
+      };
+      parar = repo.assinar(olhar);
+      olhar();
+    });
+    const faltaram: string[] = [];
+    await Promise.all(meses.map(async mes => {
+      await chegar(mes);
+      if (!repo.carregada(mes, 'dp')) { faltaram.push(mes); return; }
+      const ex = marcada(mes);
+      const r = ex && t.reinfDesfeitaPeloFiscal(ex, op.nome, new Date());
+      // só o que mudou (o terceiro argumento): a cópia deste mês acabou de chegar e pode ser a guardada no navegador
+      if (r) repo.gravar(r.execucao, r.evento, ex);
+    }));
+    if (faltaram.length) aviso({ tom: 'erro', titulo: 'A REINF não foi desmarcada no DP', texto: codigo + ': o DP de ' + faltaram.sort().map(mmaaaa).join(', ') + ' não carregou. Para acertar, transmita e desfaça de novo.' });
+  }
   // a trava da gravação em dobro: a empresa que está gravando não aceita outro clique (a ref vale já; o estado apaga os botões)
   const emCurso = useRef(new Set<number>());
   const [gravando, setGravando] = useState<ReadonlySet<number>>(new Set());
-  /** grava no banco; null = não gravou (já estava gravando, ou deu erro e o aviso já saiu). O DP só é marcado depois */
-  async function mudar(codigo: number, f: (e: t.EstadoReinf) => t.EstadoReinf) {
+  /**
+   * grava no banco; null = não gravou (já estava gravando, ou deu erro e o aviso já saiu). O DP só é marcado depois; o que vai no
+   * `depois` ainda segura a empresa (transmitir de novo no meio perderia a marca)
+   */
+  async function mudar(codigo: number, f: (e: t.EstadoReinf) => t.EstadoReinf, depois?: (m: MudancaDaReinf) => Promise<void>) {
     if (emCurso.current.has(codigo)) return null;
     emCurso.current.add(codigo);
     setGravando(new Set(emCurso.current));
-    try { return await reinf.mudar(codigo, f); } catch {
-      aviso({ tom: 'erro', titulo: 'A REINF não foi salva', texto: codigo + ' · ' + mmaaaa(competencia) + ': confira a internet (ou a permissão do banco) e tente de novo.' });
-      return null;
+    try {
+      const r = await reinf.mudar(codigo, f).catch(() => null);
+      if (!r) aviso({ tom: 'erro', titulo: 'A REINF não foi salva', texto: codigo + ' · ' + mmaaaa(competencia) + ': confira a internet (ou a permissão do banco) e tente de novo.' });
+      else await depois?.(r);
+      return r;
     } finally {
       emCurso.current.delete(codigo);
       setGravando(new Set(emCurso.current));
@@ -97,7 +136,11 @@ export function useAcoesDaReinf(competencia: string) {
         icone: 'alert', titulo: 'Desfazer ' + mmaaaa(competencia) + '?', texto: 'Os meses seguintes também voltam a ficar pendentes: ' + depois.map(mmaaaa).join(', ') + '.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Desfazer', valor: true, variante: 'btn-danger' }],
       }))) return;
-      if (await mudar(codigo, e => t.desfazerReinf(e, competencia))) marcarNoDp(codigo, true);
+      await mudar(codigo, e => t.desfazerReinf(e, competencia), async ({ antes }) => {
+        marcarNoDp(codigo, true);
+        // os meses do que estava gravado, e não da pergunta: um colega pode ter transmitido outro nesse meio-tempo
+        await desmarcarNoDp(codigo, mesesDepois(competencia, antes.transmitidoAte || ''));
+      });
     },
     /** liga ou desliga a retificada conforme a tela mostrava: se um colega já fez o mesmo, nada muda */
     async retificar(codigo: number) {

@@ -225,6 +225,12 @@ export function criarCarteiraFirestore(quem: QuemNaCarteira): RepoCarteira {
     bytesDoDocumento: id => juntarPedacos(collection(db, 'carteiraDocumentos', id, 'partes')),
     bytesDoComprovante: (contaId, anexoId) => juntarPedacos(collection(db, 'financeiroContasPagar', contaId, 'anexos', anexoId, 'partes')),
     comissoesDoMes,
+    async comissoesFeitasEm(mes) {
+      try {
+        const s = await getDocs(query(collection(db, 'carteiraComissoes'), where('data', '>=', mes + '-01'), where('data', '<=', mes + '-31')));
+        return s.docs.map(x => comissaoDoBanco(x.id, x.data()));
+      } catch (err) { throw new Error(erroDe(err as Error), { cause: err }); }
+    },
     documentosDoMes,
     async decidirComissoes(ids, situacao, motivo) {
       const q = precisa();

@@ -77,16 +77,22 @@ export function competenciaDoPdf(bruto: string): string | null {
   return achada ? achada.ano + '-' + String(achada.mes).padStart(2, '0') : null;
 }
 
+/** "Pagar este documento até" logo antes da data (e não como título de coluna, quando a data pode ser a da apuração). */
+const pagarEsteDocumentoAte = (antes: string) =>
+  /pagar este documento at[ée]\s*:?\s*$/i.test(antes) && !/(?:documento|vencimento|apura[çc][ãa]o|n[úu]mero)\s+pagar este documento at[ée]\s*:?\s*$/i.test(antes);
 /** O vencimento impresso ('AAAA-MM-DD'): só o que está perto de um rótulo de vencimento (o primeiro). */
 export function vencimentoDoPdf(bruto: string): string | null {
+  const comoIso = (a: string, mes: string, d: string) => a + '-' + mes.padStart(2, '0') + '-' + d.padStart(2, '0');
   const re = /\b(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])\/(\d{4})\b/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(bruto))) {
     const antes = bruto.slice(Math.max(0, m.index - 40), m.index);
-    if (!/vencimento|pagar at[ée]|data limite|validade|vence em/i.test(antes)) continue;
-    return m[3] + '-' + String(Number(m[2])).padStart(2, '0') + '-' + String(Number(m[1])).padStart(2, '0');
+    if (!/vencimento|pagar at[ée]|data limite|validade|vence em/i.test(antes) && !pagarEsteDocumentoAte(antes)) continue;
+    return comoIso(m[3], m[2], m[1]);
   }
-  return null;
+  // em colunas, os títulos numa linha e os valores na de baixo: só com o mês da apuração antes, para não pegar a data dela
+  const c = /per[íi]odo de apura[çc][ãa]o\s+(?:data de )?vencimento\s+(?:n[úu]mero(?: do documento)?\s+)?(?:pagar este documento at[ée]\s+)?(?:\d{2}|[a-zç]{4,9})\/\d{4}\s+(\d{2})\/(\d{2})\/(\d{4})\b/i.exec(bruto);
+  return c && Number(c[1]) >= 1 && Number(c[1]) <= 31 && Number(c[2]) >= 1 && Number(c[2]) <= 12 ? comoIso(c[3], c[2], c[1]) : null;
 }
 
 /** O tipo do documento pelas palavras-chave (a chave de TIPOS_DE_DOCUMENTO), ou null. */

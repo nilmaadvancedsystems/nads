@@ -68,11 +68,13 @@ export function JanelaDoDia({ vm, dia: d, folha }: { vm: VmDaFolha; dia: p.DiaDa
           <ul className="ponto-itens">
             {d.itens.map(i => {
               const l = vm.doItem(d, i), extra = i.tipo === 'extra';
+              // o dia foi corrigido depois do envio: mostra quanto está no banco
+              const outroValor = l && Math.abs(l.minutos) !== i.minutos ? ': ' + p.duracao(Math.abs(l.minutos)) : '';
               return (
                 <li key={i.tipo + i.posicao}>
                   <span className={'badge ' + (extra ? 'badge-ok' : 'badge-bad')}>{NOMES[i.tipo]}</span><b className="num">{p.duracao(i.minutos)}</b>
                   <span className="tarefas-barra-espaco" />
-                  {l ? <><span className="fraco">{l.liquidado ? 'Banco de horas, já pago' : 'No banco de horas'}</span>{!l.liquidado && botao('Tirar do banco', () => vm.tirarDoBanco(l))}</>
+                  {l ? <><span className="fraco">{(l.liquidado ? 'Banco de horas, já pago' : 'No banco de horas') + outroValor}</span>{!l.liquidado && botao('Tirar do banco', () => vm.tirarDoBanco(l))}</>
                     : <>{extra ? botao('Desconsiderar', () => vm.alternarExtra(d, i.posicao)) : menuDoAbono([i], 'Abonar')}{botao('Enviar ao banco', () => vm.paraOBanco(d, [i]))}</>}
                 </li>
               );

@@ -24,7 +24,8 @@ const resumo = (a: usuarios.Ausencia, nomeDe: (u: string) => string) => usuarios
   + (a.volta ? ', volta ' + usuarios.diaCurto(a.volta) : ', sem data de volta') + (a.cobre && nomeDe(a.cobre) ? ' · ' + nomeDe(a.cobre) + ' cobre' : '');
 
 function CamposDaAusencia({ vm, tipo, fechar, travado }: { vm: VmStatus; /** o motivo já escolhido no menu */ tipo?: usuarios.TipoDeAusencia; fechar?: () => void; travado?: boolean }) {
-  const antes = vm.emVigor || vm.marcada;
+  // a marcada para depois, de outro motivo, não empresta as datas (nem o Tirar) ao formulário da nova
+  const antes = vm.emVigor || (tipo && vm.marcada?.tipo !== tipo ? null : vm.marcada);
   const [a, setA] = useState<usuarios.Ausencia>(() => ({ ...(antes || { tipo: 'ferias', de: usuarios.diaDe(Date.now()), volta: '', cobre: '' }), ...(tipo ? { tipo } : {}) }));
   const [erro, setErro] = useState('');
   const mudar = (m: Partial<usuarios.Ausencia>) => { setErro(''); setA({ ...a, ...m }); };

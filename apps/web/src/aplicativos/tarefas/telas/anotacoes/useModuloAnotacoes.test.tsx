@@ -8,7 +8,8 @@ import { janelaDasAnotacoes } from './estadoDaJanela';
 import { ESPERA_PARA_SALVAR, useModuloAnotacoes } from './useModuloAnotacoes';
 
 const pagina = (id: string, titulo: string, atualizadoEm: string): an.PaginaDeRascunho => ({ id, titulo, criadoEm: atualizadoEm, atualizadoEm, blocos: [an.novoBloco()] });
-const noBanco = { carregadas: true, erro: '', lista: [pagina('a', 'A', '2026-12-02T00:00:00.000Z'), pagina('b', 'B', '2026-12-01T00:00:00.000Z')] };
+const doComeco = { carregadas: true, erro: '', lista: [pagina('a', 'A', '2026-12-02T00:00:00.000Z'), pagina('b', 'B', '2026-12-01T00:00:00.000Z')] };
+let noBanco = doComeco;
 const salvar = vi.fn<RepoAnotacoes['salvar']>();
 const apagar = vi.fn<RepoAnotacoes['apagar']>();
 const repo: RepoAnotacoes = { exemplos: true, paginas: () => noBanco, salvar, apagar, assinar: () => () => {}, versao: () => 0 };
@@ -18,7 +19,7 @@ vi.mock('@nads/ui', () => ({ useRetorno: () => ({ toast }) }));
 
 const esperar = () => act(async () => { await vi.advanceTimersByTimeAsync(ESPERA_PARA_SALVAR); });
 
-beforeEach(() => { vi.useFakeTimers(); janelaDasAnotacoes.guardarUltima('a'); salvar.mockReset().mockResolvedValue(); apagar.mockReset().mockResolvedValue(); });
+beforeEach(() => { vi.useFakeTimers(); noBanco = doComeco; janelaDasAnotacoes.guardarUltima('a'); salvar.mockReset().mockResolvedValue(); apagar.mockReset().mockResolvedValue(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 it('a edição recusada não se perde ao trocar de página, nem fica tentando sozinha', async () => {
@@ -69,4 +70,39 @@ it('a página apagada no meio da gravação não volta', async () => {
   expect(result.current.salvamento).toBe('salvo');
   unmount();
   expect(salvar).toHaveBeenCalledTimes(1);
+});
+
+/** a página "a" que o banco passa a ter (outro aparelho gravou) */
+const outroAparelho = (titulo: string, atualizadoEm: string) => { noBanco = { ...doComeco, lista: [pagina('a', titulo, atualizadoEm), doComeco.lista[1]] }; };
+
+it('o que outro aparelho gravou entra na página aberta, e o desfazer não traz a de antes', async () => {
+  const { result, rerender } = renderHook(() => useModuloAnotacoes());
+  act(() => result.current.mudarTitulo('Daqui'));
+  await esperar();
+  const bloco = result.current.aberta!.blocos[0].id;
+  act(() => result.current.digitar(bloco, '/'));
+  await esperar();
+  expect(result.current.barra).toBeTruthy();
+  outroAparelho('Do celular', '2099-01-01T00:00:00.000Z');
+  rerender();
+  expect(result.current.aberta?.titulo).toBe('Do celular');
+  expect(result.current.barra).toBeNull();
+  let desfez = true;
+  act(() => { desfez = result.current.desfazer(); });
+  expect(desfez).toBe(false);
+  act(() => result.current.mudarIcone(''));
+  await esperar();
+  expect(salvar.mock.lastCall![0].titulo).toBe('Do celular');
+});
+
+it('com mudança daqui ainda não gravada, ou com a do banco mais velha, a página aberta fica como está', async () => {
+  const { result, rerender } = renderHook(() => useModuloAnotacoes());
+  act(() => result.current.mudarTitulo('Daqui'));
+  outroAparelho('Do celular', '2099-01-01T00:00:00.000Z');
+  rerender();
+  expect(result.current.aberta?.titulo).toBe('Daqui');
+  await esperar();
+  outroAparelho('Velha', '2026-12-02T00:00:00.000Z');
+  rerender();
+  expect(result.current.aberta?.titulo).toBe('Daqui');
 });

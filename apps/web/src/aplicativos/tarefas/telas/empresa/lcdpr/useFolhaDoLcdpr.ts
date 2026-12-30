@@ -14,14 +14,16 @@ export function hojeIso(): string {
 }
 
 /** O que falta marcar da folha (os lançamentos do começo do ano dos itens até hoje dizem o que já foi). */
-export function folhaQueFalta(repo: RepoLcdpr, empresa: number): { carregando: boolean; itens: lcdpr.ItemDaFolha[] } {
+export function folhaQueFalta(repo: RepoLcdpr, empresa: number): { carregando: boolean; erro: string; itens: lcdpr.ItemDaFolha[] } {
   const f = repo.folha(empresa);
-  if (!f.itens.length) return { carregando: !f.carregada, itens: [] };
+  if (!f.itens.length) return { carregando: !f.carregada, erro: '', itens: [] };
   const hoje = hojeIso();
   const primeiro = f.itens.map(i => i.data.slice(0, 4)).sort()[0] + '-01';
   const meses = lcdpr.mesesAte(hoje.slice(0, 7), 36).filter(m => m >= primeiro).map(m => repo.mes(empresa, m));
-  const carregando = meses.some(m => !m.carregado);
-  return { carregando, itens: carregando ? [] : lcdpr.folhaParaMarcar(lcdpr.comInss(f.itens), meses.flatMap(m => m.mes.lancamentos), hoje) };
+  // sem um dos meses não dá para dizer o que já foi lançado: mostra o erro, e não a lista toda como se faltasse
+  const semAbrir = meses.filter(m => !m.carregado);
+  const erro = semAbrir.find(m => m.erro)?.erro || '';
+  return { carregando: !erro && semAbrir.length > 0, erro, itens: semAbrir.length ? [] : lcdpr.folhaParaMarcar(lcdpr.comInss(f.itens), meses.flatMap(m => m.mes.lancamentos), hoje) };
 }
 
 export function useFolhaDoLcdpr() {
@@ -36,7 +38,7 @@ export function useFolhaDoLcdpr() {
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState('');
   const empresa = s.empresa;
-  const { carregando, itens } = empresa == null ? { carregando: false, itens: [] } : folhaQueFalta(repo, empresa);
+  const { carregando, erro: erroDosMeses, itens } = empresa == null ? { carregando: false, erro: '', itens: [] } : folhaQueFalta(repo, empresa);
   const escolhidos = itens.filter(i => marcados.includes(i.id));
   const hoje = hojeIso();
   const data = lcdpr.dataDoPagamento(texto, '', hoje);
@@ -57,7 +59,7 @@ export function useFolhaDoLcdpr() {
   });
 
   return {
-    carregando, quantos: itens.length, grupos,
+    carregando, erroDosMeses, quantos: itens.length, grupos,
     alternar: (id: string) => setMarcados(x => (x.includes(id) ? x.filter(y => y !== id) : [...x, id])),
     /** marca o mês todo; com o mês já todo marcado, desmarca */
     alternarMes: (mes: string) => {

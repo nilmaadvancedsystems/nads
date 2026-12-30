@@ -495,10 +495,11 @@ export function historicoPelaRegra(r: Pick<RegraDoLancatudo, 'historico' | 'comH
  */
 export function regraSugerida(linha: { historico: string; valor: number }, cnpjDaEmpresa?: string, razaoDaEmpresa?: string): Pick<RegraDoLancatudo, 'tipo' | 'expressao' | 'sentido'> {
   const sentido: SentidoDaRegra = linha.valor > 0 ? 'entrada' : 'saida';
-  const doc = documentoNoHistorico(linha.historico, cnpjDaEmpresa);
-  if (doc) return { tipo: 'favorecido', expressao: doc, sentido };
-  // as regras olham o histórico sem o bloco do pagador: a expressão com o nome da empresa não pegava nem a própria linha (28/12/2026)
+  // as regras olham o histórico sem o bloco do pagador: a expressão com o nome da empresa não pegava nem a própria linha (28/12/2026);
+  // tirado antes de procurar o documento: sem o CNPJ no Cadastro, o da própria empresa virava o favorecido (30/12/2026)
   const texto = semOPagador(linha.historico, cnpjDaEmpresa, razaoDaEmpresa);
+  const doc = documentoNoHistorico(texto, cnpjDaEmpresa);
+  if (doc) return { tipo: 'favorecido', expressao: doc, sentido };
   const trechos: string[][] = [[]];
   for (const p of texto.toUpperCase().split(/\s+/).filter(Boolean)) {
     if (/\d/.test(p)) { if (trechos[trechos.length - 1].length) trechos.push([]); } else trechos[trechos.length - 1].push(p);

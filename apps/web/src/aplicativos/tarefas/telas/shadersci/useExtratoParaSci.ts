@@ -245,6 +245,8 @@ export function useExtratoParaSci(min: VmShadersCi) {
 
   return {
     carregado: cad.carregada && lancatudo.carregada,
+    /** as regras do Infinitus não chegaram do banco (sem conexão ou recusa): a tela diz, em vez de ficar em branco */
+    erroDasRegras: lancatudo.carregada ? '' : lancatudo.erro,
     empresa,
     plano: min.plano,
     cnpj: min.cnpj,

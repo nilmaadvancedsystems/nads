@@ -1,14 +1,13 @@
 // As notas fiscais do Infinitus (17/12/2026: "vamos fazer tudo" — as notas de verdade, como o Mister puxa do SIEG). As do resumo que
 // o robô do SIEG grava (siegNotas) do mês e dos dois anteriores (o pagamento cai depois da emissão), mais as que a pessoa subiu em
 // XML. Sem as duplicatas no resumo, cada nota é uma parcela no valor inteiro. As fictícias só no modo de exemplo.
-import type { tarefas } from '@nads/core';
+import { formatos, lancatudo as lt, type tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useSyncExternalStore } from 'react';
 import { useSieg } from '../../dados/repo';
 import { notasImportadas } from './notasDoXml';
 import { notasDeTeste, type NotaDeTeste, type ParcelaDeTeste } from './SecoesDoExtratudo';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
-import { formatos } from '@nads/core';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 type NotaDoSieg = tarefas.sieg.NotaDoSieg;
@@ -44,18 +43,9 @@ export const entra = (n: { tipo: string }) => n.tipo === 'Venda' || n.tipo === '
 const somaDasRetencoes = (n: NotaDeTeste) => (n.retencoes || []).reduce((s, r) => s + r.valor, 0);
 /** o que o banco paga pela parcela: na nota de uma parcela só, sem as retenções */
 export const liquido = (n: NotaDeTeste, p: ParcelaDeTeste) => p.valor - (n.parcelas.length === 1 ? somaDasRetencoes(n) : 0);
-/** a chave gravada na nota associada: a de acesso ou, sem ela, o número com o CNPJ */
-export const chaveDaNota = (n: NotaDeTeste) => n.chave || n.numero + '|' + n.cnpj;
-/**
- * A mesma nota (17/12/2026, NB-03), como o mesmaNota do core: pela chave de acesso quando as duas têm a de 44 dígitos; senão pelo
- * número sem os zeros à esquerda e o CNPJ (a do XML sem a chave, a associação gravada como número|CNPJ).
- */
-export function mesmaNota(a: { chave?: string; numero: string; cnpj: string }, b: { chave?: string; numero: string; cnpj: string }): boolean {
-  const de44 = (c?: string) => !!c && formatos.ehChave(c);
-  if (de44(a.chave) && de44(b.chave)) return a.chave === b.chave;
-  const num = (n: string) => n.trim().replace(/^0+(?=.)/, '');
-  return num(a.numero) === num(b.numero) && formatos.limparDocumento(a.cnpj) === formatos.limparDocumento(b.cnpj);
-}
+/** a chave gravada e a comparação das notas são as do core (30/12/2026: eram uma cópia aqui) */
+export const chaveDaNota = lt.chaveDaNota;
+export const mesmaNota = lt.mesmaNota;
 
 /**
  * As notas do XML com as do SIEG, sem repetir (17/12/2026, NB-03): a do XML fica (tem as duplicatas, as parcelas) e ganha a chave
@@ -79,7 +69,7 @@ export interface Escolha { nota: NotaDeTeste; parcela: ParcelaDeTeste }
 /** Onde a parcela já foi associada: o mês, a conta bancária e a linha. */
 export interface PagamentoDaParcela { competencia: string; banco: string; linha: string }
 /** As parcelas já associadas (o parcelasPagas do core): onde cada uma está. */
-export interface ParcelasPagasDaTela { achar(n: { chave?: string; numero: string; cnpj: string }, parcela: number): PagamentoDaParcela[] }
+export interface ParcelasPagasDaTela { achar(n: lt.NotaComparavel, parcela: number): PagamentoDaParcela[] }
 /** O pedaço da linha do extrato que a escolha usa. */
 export interface LinhaDaNota { chave: string; valor: number; data: string }
 
@@ -88,7 +78,7 @@ export interface LinhaDaNota { chave: string; valor: number; data: string }
  * os meses da janela e todas as contas (17/12/2026, NB-02; a ligação é do vm).
  */
 export function pagasDoMesAberto(competencia: string, banco: string, linhasDasNotas: ReadonlyMap<string, string>,
-  notaDaLinha: (chave: string) => { chave: string; numero: string; cnpj: string; parcela: number } | null): ParcelasPagasDaTela {
+  notaDaLinha: (chave: string) => (lt.NotaComparavel & { parcela: number }) | null): ParcelasPagasDaTela {
   const lista = [...new Set(linhasDasNotas.values())].flatMap(linha => { const nota = notaDaLinha(linha); return nota ? [{ linha, nota }] : []; });
   return { achar: (n, parcela) => lista.filter(x => x.nota.parcela === parcela && mesmaNota(x.nota, n)).map(x => ({ competencia, banco, linha: x.linha })) };
 }

@@ -237,12 +237,13 @@ export function useConferirPapeis() {
   const chaveDosMeses = meses.join();
   const versao = repo.versao();
   // (o confronto com o ano inteiro só se refaz quando chega página ou muda algum mês, não a cada clique)
-  const { carregando, todos } = useMemo(() => {
+  const { carregando, erroDosMeses, todos } = useMemo(() => {
     const doMes = chaveDosMeses.split(',').map(c => ({ c, m: empresa != null ? repo.mes(empresa, c) : null }));
     const lancs = doMes.flatMap(x => x.m?.mes.lancamentos || []);
     // o mês "aberto" para o confronto é o que já foi puxado do SIEG (tem nota ou importação)
     const puxados = doMes.filter(x => x.m && (x.m.mes.lancamentos.length || x.m.mes.importacoes.length)).map(x => x.c);
-    return { carregando: doMes.some(x => x.m && !x.m.carregado), todos: lcdpr.confrontarPapeis(paginas, lancs, puxados) };
+    const semAbrir = doMes.filter(x => x.m && !x.m.carregado);
+    return { carregando: semAbrir.some(x => !x.m?.erro), erroDosMeses: semAbrir.map(x => x.m?.erro).find(Boolean) || '', todos: lcdpr.confrontarPapeis(paginas, lancs, puxados) };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a versão muda quando qualquer mês muda
   }, [paginas, chaveDosMeses, versao, empresa, repo]);
   const confronto = { ...todos, documentos: todos.documentos.filter(d => !fora.has(primeiraPagina(d))) };
@@ -349,7 +350,7 @@ export function useConferirPapeis() {
   return {
     carregando,
     lendo: lendo && { ...lendo, texto: lendo.total ? 'Abrindo ' + lendo.arquivo + ': página ' + Math.min(lendo.feitas + 1, lendo.total) + ' de ' + lendo.total : 'Abrindo ' + lendo.arquivo + '…' },
-    erro,
+    erro: erro || erroDosMeses,
     ler,
     temPaginas: paginasDoOcr.length > 0,
     /** quantas páginas ninguém leu ainda (entram na lista quando o Claude ou o OCR ler) */
@@ -422,7 +423,7 @@ export function useConferirPapeis() {
       if (lcdpr.problemasDoRascunho(rasc, []).length) { setManual(rasc); return ''; }
       const mes = dataIso.slice(0, 7);
       const m = repo.mes(empresa, mes);
-      if (!m.carregado) return 'Ainda carregando ' + formatos.rot(mes) + '. Tente de novo em um instante.';
+      if (!m.carregado) return m.erro || 'Ainda carregando ' + formatos.rot(mes) + '. Tente de novo em um instante.';
       const novo = lcdpr.lancamentoDoRascunho(rasc, r.config, { id: lcdpr.proximoIdDoMes(m.mes.lancamentos, mes) });
       repo.salvarMes({ ...m.mes, lancamentos: [...m.mes.lancamentos, novo], baixadaEm: '', baixadaPor: '' }, msg => setErro('Não salvou o lançamento da conta: ' + msg));
       return '';
@@ -451,6 +452,8 @@ export function useConferirPapeis() {
       const competencias = [...new Set([lcdpr.mesDoId(l.id), ...parcelas.map(p => p.data.slice(0, 7))])];
       const lidos = competencias.map(c => repo.mes(empresa, c));
       const faltando = competencias.filter((_, i) => !lidos[i].carregado);
+      const naoAbriu = lidos.find(m => !m.carregado && m.erro);
+      if (naoAbriu) return naoAbriu.erro;
       if (faltando.length) return 'Carregando ' + faltando.map(formatos.rot).join(' e ') + '. Toque de novo em um instante.';
       const r = lcdpr.dividirEmParcelas(lidos.map(m => m.mes), l.id, parcelas, hojeIso());
       if ('erro' in r) return r.erro;

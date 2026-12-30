@@ -82,8 +82,8 @@ export function BiparNotas({ fechar }: { fechar: () => void }) {
         </header>
         {/* no celular o foco não entra sozinho no campo: o teclado taparia a câmera */}
         <div className="registro-corpo" {...(vm.temCamera ? { 'data-sem-foco-inicial': '' } : {})}>
-          {(folha.quantos > 0 || naFolha) && !vm.nota && !vm.montando && !folha.marcando && (
-            <Segmentado valor={naFolha ? 'folha' : 'notas'} onMudar={v => setNaFolha(v === 'folha')} opcoes={[{ valor: 'notas', rotulo: 'Notas' }, { valor: 'folha', rotulo: 'Folha e guias · ' + folha.quantos }]} />
+          {(folha.quantos > 0 || naFolha || folha.erroDosMeses) && !vm.nota && !vm.montando && !folha.marcando && (
+            <Segmentado valor={naFolha ? 'folha' : 'notas'} onMudar={v => setNaFolha(v === 'folha')} opcoes={[{ valor: 'notas', rotulo: 'Notas' }, { valor: 'folha', rotulo: folha.erroDosMeses ? 'Folha e guias' : 'Folha e guias · ' + folha.quantos }]} />
           )}
           {naFolha && <FolhaDoLcdpr vm={folha} />}
           {vm.montando && <MontarPilha vm={vm} />}

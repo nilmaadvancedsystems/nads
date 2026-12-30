@@ -74,7 +74,7 @@ export function BarraDoRobo({ robo, titulo }: { robo: RoboDoImportar; titulo: st
     if (!robo.priorizar) return;
     const ok = await modal({
       titulo: 'Passar este na frente?',
-      texto: 'Os outros ' + (robo.fila === 1 ? 'pedido' : robo.fila + ' pedidos') + ' do robô de ' + robo.rotulo + ' (o que ele está fazendo agora também) ' + (robo.fila === 1 ? 'é cancelado' : 'são cancelados') + ', e ' + titulo + ' é o próximo.',
+      texto: 'Os outros ' + (robo.fila === 1 ? 'pedido' : robo.fila + ' pedidos') + ' do robô de ' + robo.rotulo + ' (o que ele está fazendo agora também) ' + (robo.fila === 1 ? 'é cancelado' : 'são cancelados') + ', e ' + titulo + ' é o próximo. Uma importação já começada no Alterdata termina antes.',
       botoes: [{ rotulo: 'Cancelar os outros', valor: true, variante: 'btn-danger' }, { rotulo: 'Voltar', valor: false, variante: 'btn-outline' }],
     });
     if (!ok) return;

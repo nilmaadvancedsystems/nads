@@ -23,6 +23,7 @@ export interface RascunhosNoBanco { carregados: boolean; itens: RascunhoSalvo[] 
 
 /** Um mês do LCDPR (lcdprEmpresas/{empresa}/meses/{AAAA-MM}), ao vivo. */
 export interface MesNoBanco {
+  /** o mês chegou do banco (o erro não marca: o mês que não abriu não é um mês vazio) */
   carregado: boolean;
   mes: lcdpr.MesDoLcdpr;
   /** a mudança ainda não foi para o banco (as mudanças seguidas vão juntas, de segundo em segundo) */
@@ -41,6 +42,13 @@ export interface AlterdataNoBanco { carregado: boolean; anos: lcdpr.AnoDoAlterda
 
 export interface FolhaNoBanco { carregada: boolean; itens: lcdpr.ItemDaFolha[] }
 export const FOLHA_JA_LANCADA = 'Esse já foi lançado agora há pouco.';
+
+/** o documento ainda não chegou do banco: gravar por cima apagaria o que está lá (30/12/2026) */
+export const MES_NAO_CHEGOU = 'O mês ainda não chegou do banco. Nada foi salvo. Tente de novo em um instante.';
+export const CONTAS_NAO_CHEGARAM = 'As contas dos fornecedores ainda não chegaram do banco. O lançamento continua valendo.';
+export const REGRAS_NAO_CHEGARAM = 'As regras do LCDPR ainda não chegaram do banco. Nada foi salvo.';
+/** sem resposta do servidor, e este computador não tem o documento guardado: não dá para saber se ele existe */
+export const SEM_CONEXAO = 'Sem conexão com o banco. O nads tenta de novo sozinho.';
 
 /** a nota não está mais onde estava (outra pessoa mexeu) */
 export const NOTA_SUMIU = 'Essa nota mudou de lugar agora há pouco. Procure de novo.';

@@ -2,15 +2,17 @@
 // 28/09/2026: "quero que possa acessar arquivos"). SÓ LEITURA.
 //
 // O atendente roda no PC do escritório, que tem o Drive montado em
-// G:\Meu Drive\2026 (o mesmo que a rotina de arquivamento usa). Cada cliente
-// tem uma pasta "<código> - <nome>". A IA lista o que tem dentro e abre um
+// G:\Meu Drive\<ano> (o mesmo que a rotina de arquivamento usa). Cada cliente
+// tem uma pasta "<código> - <nome>" em cada ano; sem o ano pedido, valem o
+// atual e o anterior (30/12/2026, a virada do ano). A IA lista o que tem dentro e abre um
 // arquivo: PDF e planilha viram texto, imagem vai como imagem, texto como
 // texto. Nunca sai da pasta do cliente (caminho com ".." ou absoluto é
 // recusado) e não grava, move nem apaga nada.
 const fs = require('fs');
 const path = require('path');
 
-const RAIZ = process.env.DRIVE_PASTA_LOCAL || 'G:\\Meu Drive\\2026';
+const MEU_DRIVE = 'G:\\Meu Drive';
+const ANO = /^20\d{2}$/;
 const MAX_LISTA = 300;
 const MAX_TEXTO = 60000;
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -21,13 +23,67 @@ function semAcento(t) { return String(t || '').normalize('NFD').replace(/[\u0300
 
 // Pasta do cliente: começa com "<código> - "; sem código, pelo nome.
 function pastaDoCliente(cliente, raiz) {
-  const base = raiz || RAIZ;
+  const base = raiz;
   let nomes;
   try { nomes = fs.readdirSync(base); } catch (e) { return { erro: 'não achei a pasta do Drive neste PC (' + base + ')' }; }
   const cod = cliente.codigoOrigem != null ? String(cliente.codigoOrigem) : '';
   let achou = cod ? nomes.find(n => new RegExp('^0*' + cod + '\\s*-').test(n)) : null;
   if (!achou && cliente.nome) achou = nomes.find(n => semAcento(n).indexOf(semAcento(cliente.nome)) !== -1);
   return achou ? { pasta: path.join(base, achou), nome: achou } : { erro: 'o cliente não tem pasta em ' + base };
+}
+
+// As pastas de ano onde procurar, do ano mais novo ao mais velho, calculadas a cada pedido (o programa passa o ano novo
+// ligado): [{ ano, raiz }]. DRIVE_PASTA_LOCAL aponta uma pasta só e vale sozinha.
+function raizesDosAnos(ano, meuDrive) {
+  if (process.env.DRIVE_PASTA_LOCAL && !meuDrive) return [{ ano: '', raiz: process.env.DRIVE_PASTA_LOCAL }];
+  const atual = new Date(Date.now() - 3 * 36e5).getUTCFullYear();   // o ano em Brasília
+  return (ANO.test(String(ano || '')) ? [String(ano)] : [String(atual), String(atual - 1)]).map(a => ({ ano: a, raiz: path.join(meuDrive || MEU_DRIVE, a) }));
+}
+
+// As pastas do cliente nesses anos: { pastas: [{ ano, pasta, nome }] } ou { erro } quando não há nenhuma (a do ano novo pode
+// ainda não existir).
+function pastasDoCliente(cliente, ano, meuDrive) {
+  const raizes = raizesDosAnos(ano, meuDrive);
+  const achadas = raizes.map(r => Object.assign({ ano: r.ano }, pastaDoCliente(cliente, r.raiz)));
+  const pastas = achadas.filter(p => !p.erro);
+  if (pastas.length) return { pastas };
+  const semPasta = raizes.filter(r => fs.existsSync(r.raiz));
+  return { erro: semPasta.length ? 'o cliente não tem pasta em ' + semPasta.map(r => r.raiz).join(' nem em ') : achadas[0].erro };
+}
+
+// "2027/CONTÁBIL/x.pdf" -> { ano: '2027', rel: 'CONTÁBIL/x.pdf' }; sem o ano na frente (o jeito de antes), { ano: '', rel }.
+function anoDoCaminho(caminho) {
+  const m = /^(20\d{2})(?:[\\/]+(.*))?$/.exec(String(caminho || '').trim());
+  return m ? { ano: m[1], rel: m[2] || '' } : { ano: '', rel: String(caminho || '') };
+}
+
+// Os arquivos das pastas dos anos, com o ano na frente do caminho; o limite da lista é gasto primeiro com o ano mais novo.
+function listarAnos(pastas, sub, busca) {
+  const s = anoDoCaminho(sub);
+  const r = { arquivos: [], total: 0, cortado: false };
+  for (const p of pastas) {
+    if (s.ano && p.ano && s.ano !== p.ano) continue;
+    const l = listar(p.pasta, p.ano ? s.rel : sub, busca, MAX_LISTA - r.arquivos.length);
+    if (l.erro) return l;
+    r.arquivos.push(...l.arquivos.map(a => Object.assign(a, { caminho: (p.ano ? p.ano + '/' : '') + a.caminho })));
+    r.total += l.total;
+  }
+  r.cortado = r.total > r.arquivos.length;
+  return r;
+}
+
+// O arquivo pelo caminho que a lista deu (ou sem o ano: o do ano mais novo): o caminho no disco, '' (não existe) ou null
+// (fora da pasta do cliente).
+function acharArquivo(pastas, caminho) {
+  const c = anoDoCaminho(caminho);
+  let fora = false;
+  for (const p of pastas) {
+    if (c.ano && p.ano && c.ano !== p.ano) continue;
+    const arq = dentro(p.pasta, p.ano ? c.rel : caminho);
+    if (!arq) { fora = true; continue; }
+    if (fs.existsSync(arq) && fs.statSync(arq).isFile()) return arq;
+  }
+  return fora ? null : '';
 }
 
 // Caminho relativo dentro da pasta do cliente, sem escapar dela.
@@ -38,7 +94,7 @@ function dentro(pasta, rel) {
   return final === pasta || final.startsWith(pasta + path.sep) ? final : null;
 }
 
-function listar(pasta, sub, busca) {
+function listar(pasta, sub, busca, limite = MAX_LISTA) {
   const inicio = sub ? dentro(pasta, sub) : pasta;
   if (!inicio) return { erro: 'caminho fora da pasta do cliente' };
   const alvo = semAcento(busca);
@@ -54,7 +110,7 @@ function listar(pasta, sub, busca) {
       const rel = path.relative(pasta, cheio).split(path.sep).join('/');
       if (alvo && semAcento(rel).indexOf(alvo) === -1) continue;
       total++;
-      if (itens.length >= MAX_LISTA) continue;
+      if (itens.length >= limite) continue;
       let st = null; try { st = fs.statSync(cheio); } catch (e) {}
       itens.push({ caminho: rel, kb: st ? Math.round(st.size / 1024) : null, modificado: st ? st.mtime.toISOString().slice(0, 10) : null });
     }
@@ -88,11 +144,12 @@ async function lerConteudo(arquivo) {
 const FERRAMENTAS_ARQUIVOS = [
   {
     name: 'arquivos_do_cliente',
-    description: 'Lista os arquivos da pasta do cliente no Drive do escritório (G:\\Meu Drive\\2026\\<código - nome>): extratos, notas, guias, balancetes... Dá o caminho de cada arquivo pra abrir com ler_arquivo_do_cliente. Só leitura.',
+    description: 'Lista os arquivos da pasta do cliente no Drive do escritório (G:\\Meu Drive\\<ano>\\<código - nome>): extratos, notas, guias, balancetes... Sem o ano, procura no atual e no anterior. Dá o caminho de cada arquivo pra abrir com ler_arquivo_do_cliente. Só leitura.',
     parametersJsonSchema: {
       type: 'object',
       properties: {
         cliente: { type: 'string', description: 'Nome, código ou id do cliente.' },
+        ano: { type: 'string', description: 'Opcional: só a pasta deste ano (ex.: "2026").' },
         subpasta: { type: 'string', description: 'Opcional: só dentro desta subpasta (ex.: "CONTÁBIL/EXTRATOS/2026/08").' },
         busca: { type: 'string', description: 'Opcional: só arquivos cujo caminho tenha este texto (ex.: "extrato", "08", "sicoob").' },
       },
@@ -106,7 +163,7 @@ const FERRAMENTAS_ARQUIVOS = [
       type: 'object',
       properties: {
         cliente: { type: 'string', description: 'Nome, código ou id do cliente.' },
-        caminho: { type: 'string', description: 'Caminho do arquivo dentro da pasta do cliente, como veio da lista.' },
+        caminho: { type: 'string', description: 'Caminho do arquivo como veio da lista, com o ano na frente (ex.: "2026/CONTÁBIL/...").' },
       },
       required: ['cliente', 'caminho'],
     },
@@ -120,16 +177,16 @@ async function executarArquivo(db, nome, args) {
   const clientes = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
   const r = acharCliente(clientes, args && args.cliente);
   if (r.erro) return { erro: r.erro, candidatos: r.candidatos };
-  const p = pastaDoCliente(r.cliente);
+  const p = pastasDoCliente(r.cliente, nome === 'ler_arquivo_do_cliente' ? anoDoCaminho(args.caminho).ano : args.ano || anoDoCaminho(args.subpasta).ano);
   if (p.erro) return { erro: p.erro };
-  if (nome === 'arquivos_do_cliente') return Object.assign({ pasta: p.nome }, listar(p.pasta, args.subpasta, args.busca));
+  if (nome === 'arquivos_do_cliente') return Object.assign({ pasta: [...new Set(p.pastas.map(x => x.nome))].join(' · ') }, listarAnos(p.pastas, args.subpasta, args.busca));
   if (nome === 'ler_arquivo_do_cliente') {
-    const arq = dentro(p.pasta, args.caminho);
-    if (!arq) return { erro: 'caminho fora da pasta do cliente' };
-    if (!fs.existsSync(arq) || !fs.statSync(arq).isFile()) return { erro: 'arquivo não encontrado: ' + args.caminho };
+    const arq = acharArquivo(p.pastas, args.caminho);
+    if (arq === null) return { erro: 'caminho fora da pasta do cliente' };
+    if (!arq) return { erro: 'arquivo não encontrado: ' + args.caminho };
     return Object.assign({ arquivo: args.caminho }, await lerConteudo(arq));
   }
   return { erro: 'ferramenta desconhecida: ' + nome };
 }
 
-module.exports = { FERRAMENTAS_ARQUIVOS, NOMES_ARQUIVOS, executarArquivo, pastaDoCliente, dentro, listar, lerConteudo };
+module.exports = { FERRAMENTAS_ARQUIVOS, NOMES_ARQUIVOS, executarArquivo, pastaDoCliente, pastasDoCliente, dentro, listar, listarAnos, acharArquivo, lerConteudo };

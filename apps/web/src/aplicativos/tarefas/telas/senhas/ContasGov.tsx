@@ -104,7 +104,7 @@ export function ContasGov() {
             <Cartao titulo="gov.br">
               <Linha rotulo="CPF">
                 <span className="cofre-senha">
-                  <input type="text" className="pessoal-select" value={c.cpfFormatado(vm.conta.login)} onChange={e => vm.setConta({ ...vm.conta!, login: e.target.value.replace(/\D/g, '') })} aria-label="CPF" autoComplete="off" />
+                  <input type="text" className="pessoal-select" value={c.cpfFormatado(vm.conta.login)} readOnly title="O CPF não muda. Se está errado, adicione outra conta." aria-label="CPF" autoComplete="off" />
                   <BotaoIcone icone="copiar" titulo="Copiar" onClick={() => { void navigator.clipboard.writeText(vm.conta!.login).then(() => toast('Copiado.')); }} />
                 </span>
               </Linha>

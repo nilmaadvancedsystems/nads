@@ -197,6 +197,8 @@ export function useShadersCi() {
   }, [cadastros.porId, entrada.empresa]);
   const cnpj = cnpjDoCadastro || cnpjDoEntregas || guardado.cnpj;
   const ano = new Date().getFullYear();
+  // a data sem o ano: em janeiro, o "15/12" é o dezembro que passou (30/12/2026)
+  const anoDaCurta = sci.anoDaDataCurta();
 
   // o app aberto (?m=): os Lançamentos, o Extratudo ou nenhum (a tela dos apps); sem empresa, nenhum
   // na versão final, só os Lançamentos (e o Visualizar lançamentos, que abre dele); o Extratudo só no modo desenvolvedor
@@ -284,7 +286,7 @@ export function useShadersCi() {
   const historico = sci.historicoDoSci(form.historico);
   const valorLido = sci.valorDoTexto(form.valor);
   const lido = sci.lancamentoLimpo({
-    data: sci.dataDoTexto(form.data, ano), debito: form.debito, credito: form.credito, valor: isNaN(valorLido) ? 0 : Math.abs(valorLido), historico: form.historico,
+    data: sci.dataDoTexto(form.data, anoDaCurta), debito: form.debito, credito: form.credito, valor: isNaN(valorLido) ? 0 : Math.abs(valorLido), historico: form.historico,
     complemento: form.complemento, documento: form.documento, participanteD: pedeD ? form.participanteD : '', participanteC: pedeC ? form.participanteC : '',
   }, plano);
   const conta = (c: sci.ContaDoPlanoSci | null, lado: sci.LadoDoLancamento) => c
@@ -302,7 +304,7 @@ export function useShadersCi() {
     const pede = sci.participanteDoLado(conta, pt.lado);
     return {
       ...sci.lancamentoLimpo({
-        ...sci.LANCAMENTO_VAZIO, data: sci.dataDoTexto(multiplo.data, ano), documento: multiplo.documento,
+        ...sci.LANCAMENTO_VAZIO, data: sci.dataDoTexto(multiplo.data, anoDaCurta), documento: multiplo.documento,
         debito: pt.lado === 'debito' ? pt.conta : '', credito: pt.lado === 'credito' ? pt.conta : '',
         participanteD: pt.lado === 'debito' && pede ? pt.participante : '', participanteC: pt.lado === 'credito' && pede ? pt.participante : '',
         valor: isNaN(valor) ? 0 : Math.abs(valor), historico: pt.historico, complemento: pt.complemento,
@@ -340,7 +342,7 @@ export function useShadersCi() {
     catch { aviso({ tom: 'erro', titulo: 'Não consegui copiar', texto: 'O navegador não deixou usar a área de transferência. Tente o Ctrl+C.' }); }
   }
   function colarTexto(texto: string, depoisDe?: string) {
-    const lidos = sci.lancamentosDoTexto(texto, ano).map(l => ({ ...sci.lancamentoLimpo(l, plano), id: idNovo() }));
+    const lidos = sci.lancamentosDoTexto(texto, anoDaCurta).map(l => ({ ...sci.lancamentoLimpo(l, plano), id: idNovo() }));
     if (!lidos.length) { toast('Nada para colar: copie linhas da tabela ou do Excel (Data, Débito, Crédito, Valor, Histórico...).'); return; }
     // só entra o que está na norma do SCI (25/11/2026: "Nao existe lancamentos com problema, todos tem que estar dentro da norma"):
     // a linha fora fica de fora (o múltiplo, inteiro) e o aviso diz o porquê
@@ -670,7 +672,7 @@ export function useShadersCi() {
       const marcadosAgora = new Set(marcadosNaTela);
       if (!marcadosAgora.size) return 'Marque os lançamentos.';
       const m: sci.MudancaEmLote = {};
-      if (t.data.trim()) { m.data = sci.dataDoTexto(t.data, ano); if (!m.data) return 'A data ' + t.data.trim() + ' não é válida.'; }
+      if (t.data.trim()) { m.data = sci.dataDoTexto(t.data, sci.anoDaDataCurta(sci.mesPrincipal(doAlvo()))); if (!m.data) return 'A data ' + t.data.trim() + ' não é válida.'; }
       if (t.valor.trim()) { const v = sci.valorDoTexto(t.valor); if (isNaN(v) || v <= 0) return 'O valor ' + t.valor.trim() + ' não é válido.'; m.valor = Math.abs(v); }
       if (t.debito.trim()) { if (!sci.contaDoPlano(plano, t.debito)) return 'A conta ' + t.debito.trim() + ' não está no plano.'; m.debito = t.debito; }
       if (t.credito.trim()) { if (!sci.contaDoPlano(plano, t.credito)) return 'A conta ' + t.credito.trim() + ' não está no plano.'; m.credito = t.credito; }

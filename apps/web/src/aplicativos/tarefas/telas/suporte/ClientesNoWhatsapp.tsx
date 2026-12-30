@@ -504,8 +504,11 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const clientes = c.mensagens.filter(m => !m.minha);
   const daFaixa = (n: number) => (n > 0 && n <= clientes.length ? clientes[clientes.length - n].id : '');
   const [aoAbrir, setAoAbrir] = useState({ id: c.id, n: c.naoLidasAoChegar, primeira: daFaixa(c.naoLidasAoChegar), visto: c.mensagens.length > 0 });
-  if (aoAbrir.id !== c.id) setAoAbrir({ id: c.id, n: c.naoLidasAoChegar, primeira: daFaixa(c.naoLidasAoChegar), visto: c.mensagens.length > 0 });
-  else if (!aoAbrir.visto && c.mensagens.length) setAoAbrir({ ...aoAbrir, primeira: daFaixa(aoAbrir.n), visto: true });
+  if (aoAbrir.id !== c.id) {
+    setAoAbrir({ id: c.id, n: c.naoLidasAoChegar, primeira: daFaixa(c.naoLidasAoChegar), visto: c.mensagens.length > 0 });
+    // a caixa aberta (encerrar, transferir, enquete...) era da outra conversa: confirmada aqui, agia no cliente errado
+    setJanela(''); setCriando(''); setMenu(null);
+  } else if (!aoAbrir.visto && c.mensagens.length) setAoAbrir({ ...aoAbrir, primeira: daFaixa(aoAbrir.n), visto: true });
   const primeiraNaoLida = aoAbrir.id === c.id ? aoAbrir.primeira : '';
   const rolou = (p: HTMLDivElement) => {
     setLonge(p.scrollHeight - p.scrollTop - p.clientHeight > 160);
@@ -567,8 +570,8 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
       <div className="zap-pe"><Escrever key={c.id} vm={vm} criar={setCriando} /></div>
       {menu && <MenuNoPonteiro ponto={menu} fechar={fecharMenu}>{fazer => <ItensDaConversa vm={vm} c={c} fazer={fazer} />}</MenuNoPonteiro>}
       {vm.visor && <VisorDoZap vm={vm} c={c} />}
-      {criando && <CaixaDeCriar qual={criando} vm={vm} fechar={fecharCriar} />}
-      {janela && <JanelaDoAtendimento qual={janela} vm={vm} c={c} fechar={() => setJanela('')} />}
+      {criando && <CaixaDeCriar key={c.id} qual={criando} vm={vm} fechar={fecharCriar} />}
+      {janela && <JanelaDoAtendimento key={c.id} qual={janela} vm={vm} c={c} fechar={() => setJanela('')} />}
     </>
   );
 }

@@ -2,7 +2,7 @@
 // (inserir)": os documentos da empresa, a planilha da DEFIS, a da projeção do Fator R e a de rateio). O nads guarda só o
 // link (o arquivo continua no Drive) e quando foi posto ou trocado; grava no cadastro da empresa, com o histórico. A pasta
 // da empresa no Drive (o mapa do robô, que só o admin e o contábil leem) abre no Drive do nads ou no Google Drive.
-import { empresas } from '@nads/core';
+import { empresas, entregas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useDriveDoEntregas } from '../../../dados/repo';
@@ -21,7 +21,8 @@ export function useDocumentosDoFiscal(rota: string) {
   const [erro, setErro] = useState<Partial<Record<string, string>>>({});
   const [novo, setNovo] = useState({ nome: '', link: '' });
   const mapa = drive.mapa();
-  const pasta = c.empresa.codigo != null ? mapa.clientes.find(p => p.codigo === String(c.empresa.codigo)) || null : null;
+  // a empresa que só tem pasta no outro ano (a nova, em janeiro) abre nele: ?a= (30/12/2026)
+  const { pasta, ano, carregado } = entregas.pastaDaEmpresaNosAnos(drive.mapa, c.empresa.codigo);
   function gravar(mudar: () => empresas.cadastro.CadastroDaEmpresa | { erro: string }, chave: string, ok: string, base = c.cadastro): boolean {
     const r = mudar();
     if ('erro' in r) { setErro(e => ({ ...e, [chave]: r.erro })); return false; }
@@ -73,8 +74,8 @@ export function useDocumentosDoFiscal(rota: string) {
       gravar(() => cad.tirarDocumentoDoFiscal(atual, onde, c.por, new Date()), 'novo', 'Documento tirado.', atual);
     },
     /** a pasta da empresa no Drive (o mapa do robô; sem permissão ou sem pasta, null) */
-    pasta: pasta ? { nome: pasta.nomePasta || pasta.nome, noNads: '/tarefas/drive/pastas?c=' + encodeURIComponent(pasta.id), noGoogle: 'https://drive.google.com/drive/folders/' + encodeURIComponent(pasta.id), mod: pasta.mod ? quando(pasta.mod) : '' } : null,
-    mapaCarregado: mapa.carregado,
+    pasta: pasta ? { nome: pasta.nomePasta || pasta.nome, noNads: '/tarefas/drive/pastas?' + (ano ? 'a=' + ano + '&' : '') + 'c=' + encodeURIComponent(pasta.id), noGoogle: 'https://drive.google.com/drive/folders/' + encodeURIComponent(pasta.id), mod: pasta.mod ? quando(pasta.mod) : '' } : null,
+    mapaCarregado: carregado,
     semMapa: mapa.carregado && !!mapa.erro,
   };
 }

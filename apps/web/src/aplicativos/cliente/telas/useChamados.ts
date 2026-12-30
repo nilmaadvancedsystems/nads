@@ -7,6 +7,7 @@ import { areaCliente as ac } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
+import { documentoDoAnexo } from '../dados/anexoDaConversa';
 import { guardarNota, notasDadas } from '../dados/avaliadas';
 import { dobrarNoEnvelope } from '../partes/movimentosDaTela';
 import { baixarArquivo } from '../dados/baixar';
@@ -56,8 +57,8 @@ const DO_FILTRO: Record<FiltroDasSolicitacoes, (s: ac.SituacaoDoChamado) => bool
 };
 
 export function useChamados(casca: DaCasca) {
-  const { token, area, marcarLida } = casca;
-  const { toast } = useRetorno();
+  const { token, area, marcarLida, irPara } = casca;
+  const { toast, modal } = useRetorno();
   // os pedidos do DP (23/11/2026: "cada solicitacao tenha uma tela diferente"): o mesmo formulário e o mesmo envio do RH
   const dp = useDp(casca);
   // o pedido que veio com a aba (só na abertura dela)
@@ -66,9 +67,23 @@ export function useChamados(casca: DaCasca) {
 
   // o arquivo anexado numa resposta do escritório: o documento "Do escritório" com o mesmo nome (o robô põe na hora do envio)
   const [baixandoAnexo, setBaixandoAnexo] = useState('');
-  async function baixarAnexo(nome: string) {
-    const doc = area.documentos.find(d => d.nome === nome);
-    if (!doc) { toast('O arquivo ainda está chegando. Tente de novo em alguns minutos ou veja em Documentos.'); return; }
+  // em Todas: "A pagar" não mostra a guia já paga nem a que venceu em mês passado (resposta antiga)
+  const verGuias = () => irPara('inicio', { todas: true });
+  async function baixarAnexo(c: ac.ChamadoDoCliente, nome: string, em: string) {
+    const achado = documentoDoAnexo(area.documentos, c, nome, em);
+    // a guia não entra em Documentos, só em Minhas guias (30/12/2026): o aviso leva até lá em vez de mandar esperar
+    if (!achado) {
+      if (await modal<boolean>({ titulo: 'O arquivo não está em Documentos', texto: 'Se for uma guia, ela está em Minhas guias. Se não for, ainda pode estar chegando: tente de novo em alguns minutos.',
+        botoes: [{ rotulo: 'Fechar', valor: false, variante: 'btn-outline' }, { rotulo: 'Ver as guias', valor: true, variante: 'btn-primary' }] })) verGuias();
+      return;
+    }
+    const { doc } = achado;
+    if (achado.conferir) {
+      const qual = await modal<'guias' | 'este' | ''>({ titulo: 'Este arquivo pode ser outro', texto: 'Em Documentos há um arquivo com este nome' + (Number.isNaN(Date.parse(doc.enviadoEm)) ? '' : ', de ' + new Date(doc.enviadoEm).toLocaleDateString('pt-BR')) + '. A guia que o escritório mandou nesta resposta deve estar em Minhas guias.',
+        botoes: [{ rotulo: 'Cancelar', valor: '', variante: 'btn-outline' }, { rotulo: 'Baixar este', valor: 'este', variante: 'btn-outline' }, { rotulo: 'Ver as guias', valor: 'guias', variante: 'btn-primary' }] });
+      if (qual === 'guias') verGuias();
+      if (qual !== 'este') return;
+    }
     setBaixandoAnexo(nome);
     try {
       const r = await repoAreaCliente.baixarDocumento(token, doc.id);
@@ -169,7 +184,7 @@ export function useChamados(casca: DaCasca) {
         const a = m.de === 'cliente' ? { texto: m.texto, nome: null } : ac.anexoDaMensagem(m.texto);
         return {
           chave: i + '-' + m.em, deVoce: m.de === 'cliente', autor: m.de === 'cliente' ? 'Você' : m.autor || 'Escritório', em: m.em, texto: a.texto,
-          anexo: a.nome ? { nome: a.nome, baixar: () => void baixarAnexo(a.nome!), baixando: baixandoAnexo === a.nome } : null,
+          anexo: a.nome ? { nome: a.nome, baixar: () => void baixarAnexo(c, a.nome!, m.em), baixando: baixandoAnexo === a.nome } : null,
         };
       })),
       escolhida: c.id === atualId,

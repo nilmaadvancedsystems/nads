@@ -5,10 +5,10 @@
 // Aqui só as regras (TypeScript puro): validar, ordenar, filtrar por aba, buscar, montar o histórico de cada mudança e ler
 // o documento do banco. A gravação é do repositório da Tarefas (dados/tarefasDelegadas*.ts).
 import { diaEmBrasilia, nomeNorm } from '../../formatos';
-import { feriadoDoDia } from './feriados';
+import { ehFeriado } from './diasUteis';
 import { mesmoPeriodoDaTarefa } from './competencias';
 import { proximaOcorrencia, type Recorrencia } from './recorrencia';
-import { desmarcarTudo } from './checklist';
+import { desmarcarTudo, juntarDescricoes } from './checklist';
 import { mudancasDoChecklist, separar as separarChecklist } from './checklist';
 
 export type Prioridade = 'baixa' | 'normal' | 'alta' | 'urgente';
@@ -518,12 +518,13 @@ const dataDoDia = (meiaNoite: number) => new Date(meiaNoite + FUSO_DE_BRASILIA *
 
 /**
  * O expediente do dia de Brasília que começa em "meiaNoite" (ms UTC): de segunda a quinta até 18:05, na sexta até 17:05, e no
- * sábado, no domingo e nos feriados nada (o cronômetro não anda). Os feriados são os do calendário de Taiobeiras (feriados.ts);
+ * sábado, no domingo e nos feriados nada (o cronômetro não anda). Os feriados são os do calendário de Taiobeiras e os
+ * nacionais, que valem mesmo sem o decreto do ano (diasUteis.ts; 30/12/2026);
  * o ponto facultativo e o meio expediente seguem como um dia comum (Vitor, 15/11/2026: "Só nos feriados").
  */
 export function expedienteDoDia(meiaNoite: number): readonly { de: number; ate: number }[] {
   const dia = diaDaSemana(meiaNoite);
-  if (dia === 0 || dia === 6 || feriadoDoDia(dataDoDia(meiaNoite))?.tipo === 'feriado') return [];
+  if (dia === 0 || dia === 6 || ehFeriado(dataDoDia(meiaNoite), 'municipal')) return [];
   return dia === 5 ? EXPEDIENTE_DE_SEXTA : EXPEDIENTE;
 }
 
@@ -1325,6 +1326,13 @@ export function mudancasDoRascunho(inicial: Rascunho, r: Rascunho): Partial<Rasc
 /** O rascunho da tarefa como está agora com as mudanças da pessoa por cima (o resto fica como está no banco). */
 export const comMudancas = (t: TarefaDelegada, m: Partial<Rascunho>): Rascunho => ({ ...rascunhoDe(t), ...m });
 
+/**
+ * As mudanças com a descrição junta com a do banco (30/12/2026): partida é a descrição de quando a pessoa começou a mexer. O que
+ * outra pessoa marcou no checklist nesse meio-tempo fica (juntarDescricoes). Sem a partida ou sem mexer na descrição, as mesmas.
+ */
+export const comDescricaoJunta = (t: Pick<TarefaDelegada, 'descricao'>, m: Partial<Rascunho>, partida?: string): Partial<Rascunho> =>
+  (m.descricao === undefined || partida === undefined ? m : { ...m, descricao: juntarDescricoes(partida, m.descricao, t.descricao) });
+
 const CAMPOS_DA_MUDANCA = ['titulo', 'descricao', 'cliente', 'clientes', 'prioridade', 'prazo', 'prazoHora', 'status', 'responsavel', 'concluidaEm', 'entrega', 'participantes'] as const;
 export type CampoDaMudanca = typeof CAMPOS_DA_MUDANCA[number];
 
@@ -1553,6 +1561,59 @@ export function rascunhoDaProxima(t: TarefaDelegada): Rascunho | null {
     ...(t.lembreteMin ? { lembreteMin: t.lembreteMin } : {}),
     // a próxima continua em conjunto com os mesmos
     ...(t.participantes?.length ? { participantes: t.participantes } : {}),
+  };
+}
+
+/** título, quem faz, clientes e âncora: o que identifica a ocorrência sem série */
+const chaveSemSerie = (t: TarefaDelegada, ancora: string) =>
+  [t.titulo, t.responsavel.uid, t.clientes.map(c => c.codigo ?? c.nome).sort().join(','), ancora].join('|');
+
+/** A próxima esperada de uma recorrente concluída: a chave (uma vez só por ela), o id fixo no banco e se ela já está na lista. */
+export interface ProximaDaRecorrente { t: TarefaDelegada; r: Rascunho; chave: string; id?: string; jaTem: boolean }
+
+/** As próximas das recorrentes concluídas de quem criou (minhas = as que a pessoa criou). */
+export function proximasDasRecorrentes(minhas: readonly TarefaDelegada[]): ProximaDaRecorrente[] {
+  const proximas = minhas.flatMap(t => {
+    if (t.status !== 'concluida' || !t.recorrencia) return [];
+    const r = rascunhoDaProxima(t);
+    return r?.recorrencia ? [{ t, r, recorrencia: r.recorrencia }] : [];
+  });
+  // as próximas esperadas: a que é exatamente de uma série não vale para outra
+  const esperadas = new Set(proximas.map(p => chaveSemSerie(p.t, p.recorrencia.ancora)));
+  return proximas.map(({ t, r, recorrencia: { ancora, serie } }) => {
+    const propria = t.recorrencia!.serie;
+    const igual = chaveSemSerie(t, ancora);
+    const jaTem = minhas.some(x => {
+      if (x.recorrencia?.ancora !== ancora) return false;
+      if (x.recorrencia.serie === serie) return true;
+      const dela = chaveSemSerie(x, ancora);
+      if (!propria && dela === igual) return true;
+      if (x.recorrencia.serie) return false;
+      // a de antes: igual, ou a de mesmo título que foi repassada (não é exatamente a de nenhuma outra)
+      return dela === igual || (x.titulo === t.titulo && !esperadas.has(dela));
+    });
+    // o mesmo id em toda aba e aparelho (30/12/2026): a segunda gravação não vira outra tarefa. A regra dos anexos aceita até 60
+    const id = 'rec-' + serie + '-' + ancora;
+    return { t, r, chave: propria ? propria + '|' + ancora : igual, ...(/^[A-Za-z0-9_-]{1,60}$/.test(id) ? { id } : {}), jaTem };
+  });
+}
+
+/**
+ * O que acontece ao excluir uma recorrente (30/12/2026: a excluída voltava sozinha ao recarregar). renasce: uma anterior concluída a
+ * criaria de novo, então ela fica Cancelada em vez de sair do banco. acaba: ela era a última da fila, e as próximas não nascem mais.
+ */
+export function aoExcluirRecorrente(t: TarefaDelegada, lista: readonly TarefaDelegada[]): { renasce: boolean; acaba: boolean } {
+  if (!t.recorrencia) return { renasce: false, acaba: false };
+  const outras = lista.filter(x => x.id !== t.id && x.criadaPor.uid === t.criadaPor.uid);
+  const faltavam = new Set(proximasDasRecorrentes([...outras, t]).filter(p => !p.jaTem).map(p => p.t.id));
+  const dela = proximasDasRecorrentes([...outras, { ...t, status: 'concluida' }]).find(p => p.t.id === t.id);
+  // a repetida (duas da mesma vez): tirar uma não encerra, a outra segue
+  const { ancora, serie } = t.recorrencia;
+  const temIgual = outras.some(x => x.status !== 'cancelada' && x.recorrencia?.ancora === ancora
+    && (serie || x.recorrencia.serie ? (serie || t.id) === (x.recorrencia.serie || x.id) : chaveSemSerie(x, ancora) === chaveSemSerie(t, ancora)));
+  return {
+    renasce: proximasDasRecorrentes(outras).some(p => !p.jaTem && !faltavam.has(p.t.id)),
+    acaba: t.status !== 'cancelada' && !!dela && !dela.jaTem && !temIgual,
   };
 }
 

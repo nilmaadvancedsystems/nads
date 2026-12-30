@@ -5,7 +5,7 @@
 // quanto os impostos são do faturamento; e baixa a mesma conta em planilha. Sem robô novo: tudo vem do espelho que a Área
 // já tem (resumo/faturamento, resumo/pessoal e as guias). É o valor das guias EMITIDAS, nunca "quanto paguei". Só a lógica.
 import * as XLSX from 'xlsx';
-import { idDaGuiaNoEspelho, type GuiaDoCliente } from './guias';
+import { ehParcelaDoSimples, idDaGuiaNoEspelho, type GuiaDoCliente } from './guias';
 
 export const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const FORMATO_REAIS = '"R$" #,##0.00';
@@ -48,11 +48,11 @@ export function impostoDaGuia(g: Pick<GuiaDoCliente, 'tipo' | 'tributo'>): strin
 const redondo = (n: number) => Math.round(n * 100) / 100;
 const doAno = (competencia: string, ano: number) => /^\d{4}-\d{2}$/.test(competencia) && Number(competencia.slice(0, 4)) === ano;
 
-/** As linhas do ano por imposto: { imposto, meses[12], total }, o maior total primeiro. */
+/** As linhas do ano por imposto: { imposto, meses[12], total }, o maior total primeiro. A parcela do Simples não soma. */
 export function impostosDoAno(guias: readonly GuiaDoQuadro[], ano: number): { imposto: string; meses: number[]; total: number }[] {
   const porImposto = new Map<string, number[]>();
   for (const g of guias) {
-    if (!doAno(g.competencia, ano) || !Number.isFinite(g.valor)) continue;
+    if (!doAno(g.competencia, ano) || !Number.isFinite(g.valor) || ehParcelaDoSimples(g)) continue;
     const nome = impostoDaGuia(g);
     const meses = porImposto.get(nome) ?? Array(12).fill(0);
     meses[Number(g.competencia.slice(5, 7)) - 1] += g.valor;

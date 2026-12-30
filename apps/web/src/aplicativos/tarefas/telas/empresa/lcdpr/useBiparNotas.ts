@@ -51,7 +51,7 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada 
   let carregando = false, erro = '', achados: lcdpr.Lancamento[] = [];
   const em = (cs: readonly string[]) => cs.flatMap(c => {
     const m = mes(c);
-    if (m && !m.carregado) carregando = true;
+    if (m && !m.carregado && !m.erro) carregando = true;
     if (m?.erro) erro = m.erro;
     return m?.mes.lancamentos || [];
   });
@@ -111,7 +111,8 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada 
     const estavam = [mesDe(l), p.data.slice(0, 7)].filter(baixado);
     setEmGravacao(l);
     try {
-      const novo = await repo.pagar(empresa, l.id, { data: p.data, conta: p.conta });
+      // o valor corrigido na janela vai junto (30/12/2026: ficava o da nota); a pilha não manda valor
+      const novo = await repo.pagar(empresa, l.id, { data: p.data, conta: p.conta, ...(p.valor != null ? { valor: p.valor } : {}) });
       if (busca && 'chave' in busca) gravadas.current.add(busca.chave);
       if (novo.chave) gravadas.current.add(novo.chave);
       setBaixados(x => [...new Set([...x, ...estavam])]);

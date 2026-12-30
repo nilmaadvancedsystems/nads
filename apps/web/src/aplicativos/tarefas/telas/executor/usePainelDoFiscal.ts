@@ -77,15 +77,15 @@ export function usePainelDoFiscal(empresa: string, codigo: string, competencia: 
       // valores nota a nota (09/10/2026: "valores, não só quantidade"), só com o relatório daquele lado importado
       valoresSaidas: xmlDados && saidasAlt.qtd ? t.sieg.conferirValores(xmlDados.emitidas, notasDe(saidasAlt), 'emitidas') : null,
       valoresEntradas: xmlDados && entradasAlt.qtd ? t.sieg.conferirValores(xmlDados.recebidas, notasDe(entradasAlt), 'recebidas') : null,
-      // os erros de tributação das notas emitidas (09/10/2026), pelo regime da empresa
-      errosTributacao: xmlDados && !xmlDados.itensCortados ? t.sieg.errosDeTributacao(xmlDados, t.regimeDaEmpresa(Number(codigo) || null)) : [],
+      // os erros de tributação das notas emitidas (09/10/2026), pelo regime da empresa no mês aberto
+      errosTributacao: xmlDados && !xmlDados.itensCortados ? t.sieg.errosDeTributacao(xmlDados, t.regimeDaEmpresa(Number(codigo) || null, competencia)) : [],
       // o Simples pelos XMLs (13/10/2026): a receita separada (monofásico e ST), a de serviços e a REINF
       segregacao: xmlDados && !xmlDados.itensCortados ? t.sieg.segregacaoDasSaidas(xmlDados) : null,
       servicosDoMes: xmlDados ? t.sieg.servicosDoMes(xmlDados) : null,
       reinf: xmlDados ? t.sieg.reinfDasNotas(xmlDados) : [],
       interestaduais: t.painel.interestaduais(entradas, p),
     };
-  }, [entradas, saidas, tomados, prestados, chave, doXml, xmlDados, codigo]);
+  }, [entradas, saidas, tomados, prestados, chave, doXml, xmlDados, codigo, competencia]);
   const c = cont?.dados || null;
   // a folha do DP (Vitor, 07/10/2026: "trazer quanto é gasto em folha do DP"): o total que o DP informou na etapa Folha
   // de pagamento do mesmo mês (pelo código da empresa)
@@ -105,8 +105,8 @@ export function usePainelDoFiscal(empresa: string, codigo: string, competencia: 
   return {
     carregado: !!lidas,
     folhaDoDp,
-    /** o regime da empresa (o do cadastro do nads; sem ele, o do Entregas ou o da lista) */
-    regime: t.regimeDaEmpresa(Number(codigo) || null),
+    /** o regime da empresa na competência aberta (o do cadastro do nads; sem ele, o do Entregas ou o da lista) */
+    regime: t.regimeDaEmpresa(Number(codigo) || null, competencia),
     /** o Presumido e o Real pelos XMLs do mês (null = sem XML) */
     lucro,
     /** os outros meses do trimestre (Presumido): os valores que a rotina de cada mês guardou */

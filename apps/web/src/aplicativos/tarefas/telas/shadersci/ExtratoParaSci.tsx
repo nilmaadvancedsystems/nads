@@ -26,7 +26,7 @@ export function ExtratoParaSci({ min, naContabilizacao = false }: { min: VmShade
   // sem extrato, a janela de trazer o arquivo já abre, como no Visualizar lançamentos (na Contabilização, a tela de puxar)
   const [janela, setJanela] = useState(() => !vm.extrato && !naContabilizacao);
   useEffect(() => { if (vm.extrato) setJanela(false); }, [vm.extrato]);
-  if (!vm.carregado) return null;
+  if (!vm.carregado) return vm.erroDasRegras ? <p className="registro-dica registro-dica-erro"><Icone nome="alert" />{vm.erroDasRegras}</p> : null;
   return (
     <>
       <AcoesDoTopo>

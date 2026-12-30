@@ -8,7 +8,7 @@ import { useRepo } from '../../../dados/repo';
 import { useEmpresasPermitidas } from '../../empresas/andamento';
 
 /** `serve`: quais empresas a busca mostra (a DEFIS, só as do Simples); sem ele, todas as que a pessoa pode abrir */
-export function useModuloAlterdata(serve: (e: { codigo: number | null; regime: string }) => boolean = () => true) {
+export function useModuloAlterdata(serve: (e: { codigo: number | null; nome: string; regime: string }) => boolean = () => true) {
   const repo = useRepo();
   const permitidas = useEmpresasPermitidas();
   const [params, setParams] = useSearchParams();

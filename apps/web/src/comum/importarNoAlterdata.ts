@@ -23,6 +23,8 @@ export interface ImportacaoNoAlterdata {
   mesmoQue: string;
   /** o robô do PC já viu o pedido (recebidoEm; 19/11/2026) */
   recebido: boolean;
+  /** falhou depois do Concluir, sem resposta do Alterdata: pode ter entrado, e só vai de novo com a pessoa dizendo que conferiu */
+  podeTerImportado?: boolean;
 }
 
 export interface PedidoDeImportacao {
@@ -33,7 +35,12 @@ export interface PedidoDeImportacao {
   origem: string;
   planilha: Uint8Array;
   linhas: number;
+  /** a pessoa conferiu no Alterdata que a tentativa anterior não entrou */
+  conferido?: boolean;
 }
+
+/** O fim da origem do pedido conferido (o robô lê: robo/alterdata-fila.js, CONFERIDO). */
+const CONFERIDO = ' · conferido';
 
 /** O documento do Firestore vai até 1 MiB: a planilha em base64 até ~900 mil caracteres (uns 9 mil lançamentos). */
 export const LIMITE_BASE64 = 900 * 1000;
@@ -50,7 +57,7 @@ const STATUS = ['pendente', 'trabalhando', 'pronto', 'erro', 'cancelado'] as con
 function doBanco(id: string, d: Record<string, unknown>): ImportacaoNoAlterdata {
   const a = (d.andamento && typeof d.andamento === 'object' ? d.andamento : {}) as Record<string, unknown>;
   const st = STATUS.find(s => s === d.status) ?? 'pendente';
-  return { id, status: st, pct: Math.max(0, Math.min(100, Number(a.pct) || 0)), etapa: texto(a.etapa), clique: texto(a.clique), resultado: texto(d.resultado), erro: texto(d.erro), mesmoQue: texto(d.mesmoQue), recebido: !!d.recebidoEm };
+  return { id, status: st, pct: Math.max(0, Math.min(100, Number(a.pct) || 0)), etapa: texto(a.etapa), clique: texto(a.clique), resultado: texto(d.resultado), erro: texto(d.erro), mesmoQue: texto(d.mesmoQue), recebido: !!d.recebidoEm, podeTerImportado: d.podeTerImportado === true };
 }
 
 /** Manda a planilha ao robô; devolve o id do pedido. */
@@ -73,7 +80,7 @@ export async function pedirImportacao(p: PedidoDeImportacao, quem: string): Prom
   return gravarPedidoAlterdata({
     // o dono do robô de PC importa no PC dele (a fila só dele); os outros, no servidor
     status: roboDePcDoUsuario() ? 'pendentePc' : 'pendente', tipo: 'importar', codigo: p.codigo, empresa: p.empresa.slice(0, 200), lote: p.lote.slice(0, 60),
-    origem: p.origem.slice(0, 40), planilha, linhas: p.linhas, criadoEm: new Date().toISOString(),
+    origem: p.conferido ? p.origem.slice(0, 40 - CONFERIDO.length) + CONFERIDO : p.origem.slice(0, 40), planilha, linhas: p.linhas, criadoEm: new Date().toISOString(),
     criadoPor: (quem || conta.email).slice(0, 200), criadoPorUid: conta.uid,
   });
 }

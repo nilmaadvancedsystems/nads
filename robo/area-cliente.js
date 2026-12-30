@@ -59,12 +59,17 @@ const CORE = path.join(__dirname, '..', 'packages', 'core', 'src');
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 const hojeIso = () => R.isoDaData(new Date());
 
-/** A pasta do cliente no Drive (a mesma regra do fgts-claude.js): a que começa com "<cód> - "; senão cria "<cód> - <nome>". */
+/** A pasta do cliente no Drive (a mesma regra do fgts-claude.js): a que começa com "<cód> - "; senão o nome da pasta do ano anterior; senão "<cód> - <nome>". */
 function pastaDoCliente(ano, codigo, empresa) {
   const raiz = path.join(DRIVE, ano);
   fs.mkdirSync(raiz, { recursive: true });
-  const achada = fs.readdirSync(raiz, { withFileTypes: true }).find(d => d.isDirectory() && d.name.startsWith(codigo + ' - '));
-  return path.join(raiz, achada ? achada.name : (codigo + ' - ' + empresa).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim());
+  const doCodigo = pasta => fs.readdirSync(pasta, { withFileTypes: true }).filter(d => d.isDirectory() && d.name.startsWith(codigo + ' - '));
+  const achada = doCodigo(raiz)[0];
+  if (achada) return path.join(raiz, achada.name);
+  // outro nome aqui viraria uma segunda pasta do cliente quando o robô da nuvem usasse o do ano anterior (30/12/2026)
+  const anterior = path.join(DRIVE, String(Number(ano) - 1));
+  const antes = fs.existsSync(anterior) ? doCodigo(anterior) : [];
+  return path.join(raiz, antes.length === 1 ? antes[0].name : (codigo + ' - ' + empresa).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
 /** Grava sem sobrescrever: o mesmo conteúdo de novo não duplica; nome repetido com outro conteúdo vira "nome (2).ext". */
@@ -80,6 +85,120 @@ function salvarSemRepetir(pasta, nome, buffer) {
   return destino;
 }
 
+// ---------- a baixa do documento do mês (documentosMensal) pelo que o cliente mandou pela Área ----------
+
+/**
+ * O arquivo da Área baixa o documento do mês (qual: extrato, aplicação ou comprovante). O que já estava recebido por outro
+ * caminho, ou marcado à mão, fica como está; o que veio da Área junta o arquivo à lista. Depois de uma recusa, a lista é nova.
+ */
+async function baixarPelaArea(db, id, qual, { cliente, competencia, em, arquivo }) {
+  const ref = db.collection('documentosMensal').doc(id);
+  await db.runTransaction(async tx => {
+    const d = (await tx.get(ref)).data() || {};
+    const det = (d.detalhes || {})[qual] || {};
+    if (d[qual] === true && det.origem !== 'areaCliente') return;
+    const arquivos = d[qual] === true ? [...new Set([...(det.arquivos || []), arquivo])] : [arquivo];
+    tx.set(ref, { clienteId: cliente.id, clienteNome: cliente.nome, competencia, atualizadoEm: em, [qual]: true, detalhes: { [qual]: { origem: 'areaCliente', em, arquivos } } },
+      { mergeFields: ['clienteId', 'clienteNome', 'competencia', 'atualizadoEm', qual, 'detalhes.' + qual] });
+  });
+}
+
+/** O arquivo recusado sai da lista; a pendência só volta quando a baixa era da Área e não sobrou nenhum. Devolve se voltou. */
+async function desfazerBaixaDaArea(db, id, qual, { arquivo, em, motivo }) {
+  const ref = db.collection('documentosMensal').doc(id);
+  return db.runTransaction(async tx => {
+    const d = (await tx.get(ref)).data() || {};
+    const det = (d.detalhes || {})[qual] || {};
+    if (d[qual] !== true || det.origem !== 'areaCliente' || !(det.arquivos || []).includes(arquivo)) return false;
+    const arquivos = det.arquivos.filter(a => a !== arquivo);
+    if (arquivos.length) { tx.set(ref, { atualizadoEm: em, detalhes: { [qual]: { arquivos } } }, { merge: true }); return false; }
+    tx.set(ref, { [qual]: false, atualizadoEm: em, detalhes: { [qual]: { origem: 'areaCliente', recusadoEm: em, motivo } } }, { merge: true });
+    return true;
+  });
+}
+
+// ---------- as certidões e o acervo do escritório, lidos do Drive ----------
+// A pasta deste ano e a do anterior (30/12/2026): em 1º de janeiro a certidão válida e o documento guardados no ano que passou
+// continuam na Área. A pasta que não existe é uma lista vazia; a leitura que falhou (o Drive fora do ar) joga erro, e quem chama
+// não apaga nada do espelho. Tudo sem parar o programa: abrir estas pastas no G: era um terço do tempo do arquivador depois de religar.
+
+/** O conteúdo da pasta; [] = ela não existe. */
+async function listarPasta(pasta, drive) {
+  try { return await fs.promises.readdir(pasta, { withFileTypes: true }); }
+  catch (e) { if (e.code === 'ENOENT' && fs.existsSync(drive)) return []; throw e; }
+}
+
+/** O tamanho e a data do arquivo; null = saiu da pasta agora há pouco. */
+async function dadosDoArquivo(arquivo, drive) {
+  try { return await fs.promises.stat(arquivo); }
+  catch (e) { if (e.code === 'ENOENT' && fs.existsSync(drive)) return null; throw e; }
+}
+
+/** As pastas da empresa, a deste ano primeiro: [{ ano, pasta }]. */
+async function pastasDaEmpresa(codigo, drive, hoje) {
+  const r = [];
+  let anos = 0;
+  for (const ano of [hoje.getFullYear(), hoje.getFullYear() - 1]) {
+    const raiz = path.join(drive, String(ano));
+    const itens = await listarPasta(raiz, drive);
+    if (itens.length) anos++;
+    const cliente = itens.find(d => d.isDirectory() && d.name.startsWith(codigo + ' - '));
+    if (cliente) r.push({ ano, pasta: path.join(raiz, cliente.name) });
+  }
+  // nenhum dos dois anos: o Drive ainda está subindo, não é a empresa sem arquivo
+  if (!anos) throw new Error('o Drive (' + drive + ') está sem as pastas dos anos');
+  return r;
+}
+
+/** O que a equipe pôs em ÁREA DO CLIENTE\DO ESCRITÓRIO (até 60, os deste ano na frente; nome repetido: vale o deste ano). */
+async function arquivosDoEscritorio(codigo, { drive = DRIVE, hoje = new Date() } = {}) {
+  const P = doCore();
+  const achados = new Map();
+  const ler = async (pasta, sub) => {
+    for (const it of await listarPasta(pasta, drive)) {
+      if (it.isDirectory()) { if (!sub) await ler(path.join(pasta, it.name), it.name); continue; }
+      if (!it.isFile() || it.name.startsWith('.') || /^desktop\.ini$/i.test(it.name)) continue;
+      const st = await dadosDoArquivo(path.join(pasta, it.name), drive);
+      if (!st) continue;
+      const id = P.idDoDocumentoDoEscritorio(Number(codigo), (sub ? sub + '/' : '') + it.name);
+      if (!achados.has(id)) achados.set(id, { id, nome: it.name, area: P.areaDaSubpasta(sub), arquivo: path.join(pasta, it.name), tamanho: st.size, enviadoEm: st.mtime.toISOString() });
+    }
+  };
+  for (const { pasta } of await pastasDaEmpresa(codigo, drive, hoje)) await ler(path.join(pasta, PASTA_DOS_RECEBIDOS, P.PASTA_DO_ESCRITORIO), '');
+  return [...achados.values()].slice(0, 60);
+}
+
+/** A última certidão de cada órgão, entre as deste ano e as do anterior (destas, a já vencida não volta). */
+async function certidoesDaPasta(codigo, { drive = DRIVE, hoje = new Date() } = {}) {
+  const P = doCore();
+  const arquivos = [];
+  for (const { ano, pasta } of await pastasDaEmpresa(codigo, drive, hoje)) {
+    const base = path.join(pasta, 'SOCIETÁRIO', 'CERTIDÕES');
+    for (const o of (await listarPasta(base, drive)).filter(d => d.isDirectory())) {
+      for (const it of await listarPasta(path.join(base, o.name), drive)) {
+        if (!it.isFile() || !/\.pdf$/i.test(it.name)) continue;
+        const st = await dadosDoArquivo(path.join(base, o.name, it.name), drive);
+        if (!st) continue;
+        const c = { orgao: P.orgaoDaCertidao(o.name), nome: it.name, modificadoEm: st.mtime.toISOString(), arquivo: path.join(base, o.name, it.name), tamanho: st.size };
+        const { validoAte } = P.ultimaPorOrgao([c])[0];
+        if (ano < hoje.getFullYear() && validoAte && validoAte < R.isoDaData(hoje)) continue;
+        arquivos.push(c);
+      }
+    }
+  }
+  const slug = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return P.ultimaPorOrgao(arquivos).map(c => Object.assign(c, { id: 'cert-' + codigo + '-' + slug(c.orgao) }));
+}
+
+/**
+ * Os documentos do escritório que saem do espelho: o que estava (antes) e não está mais (vivos). Com a leitura da pasta que
+ * falhou, só as notas dos honorários (nfse-, que não vêm do Drive) podem sair, e o resto continua guardado.
+ */
+function saidaDoEscritorio(antes, vivos, leituraFalhou) {
+  const saem = [...antes].filter(id => !vivos.has(id) && (!leituraFalhou || id.startsWith('nfse-')));
+  return { saem, ficam: new Set([...antes, ...vivos].filter(id => !saem.includes(id))) };
+}
+
 /** Os dados do core (a lista de empresas e a planilha do DP), lidos do arquivo; sem eles, a agenda usa só o banco. */
 function lerDadosDoCore(log) {
   const ler = (arq, f) => {
@@ -89,8 +208,8 @@ function lerDadosDoCore(log) {
 }
 
 /**
- * O link foi trocado: os atendimentos do WhatsApp vão para o novo, cada um para o da empresa dele (o resto do espelho o robô refaz;
- * estes só a Sona escreve, e só quando mudam). Revogado, não há link novo e nada é copiado.
+ * O link foi trocado: os atendimentos do WhatsApp vão para o novo, cada um para o da empresa dele (estes só a Sona escreve, e só
+ * quando mudam). Revogado, não há link novo e nada é copiado.
  */
 async function levarAtendimentos(db, ref, log) {
   try {
@@ -115,13 +234,88 @@ async function levarAtendimentos(db, ref, log) {
 }
 
 /**
+ * O que mais o robô não refaz sozinho no link novo: as guias de imposto (DAS, DARF, DAE, DAM), os documentos enviados ao cliente
+ * e os que ele mandou, com os recibos. Cada item vai para o link da empresa dele (nunca para o de outra) e não troca o que o
+ * link novo já tem. O recebido passa a apontar para o link novo: a recusa, a aprovação e o pedido do arquivo usam esse campo.
+ */
+async function levarGuiasEDocumentos(db, ref, log, pausaMs) {
+  try {
+    const porCodigo = new Map();   // código → os links novos da empresa
+    const linksDe = async codigo => {
+      const c = Number(codigo);
+      if (!c) return [];
+      if (!porCodigo.has(c)) porCodigo.set(c, (await require('./envios-do-nads').tokensDaEmpresa(db, c)).filter(t => t !== ref.id && R.tokenValido(t)));
+      return porCodigo.get(c);
+    };
+    const recebidos = new Map();   // id do recibo → o registro interno (diz de que empresa é)
+    const recebido = async id => {
+      if (!recebidos.has(id)) recebidos.set(id, (await db.collection('areaClienteRecebidos').doc(id).get()).data() || {});
+      return recebidos.get(id);
+    };
+    const novoDe = (token, nome) => db.collection('areasCliente').doc(token).collection(nome);
+    let levados = 0;
+
+    for (const d of (await ref.collection('guias').get()).docs) {
+      // o FGTS e os honorários a volta do espelho refaz
+      if (['FGTS', 'HON'].includes(d.get('tipo'))) continue;
+      const links = await linksDe((/-(\d+)$/.exec(d.id) || [])[1]);
+      for (const token of links) {
+        const novo = novoDe(token, 'guias').doc(d.id);
+        if ((await novo.get()).exists) continue;
+        // o PDF antes da guia (a guia diz temPdf)
+        for (const p of (await d.ref.collection('pdf').get()).docs) await novo.collection('pdf').doc(p.id).set(p.data());
+        await novo.set(d.data());
+        levados++;
+        await dormir(pausaMs);
+      }
+    }
+
+    const documentos = ref.collection('documentos');
+    for (const tipo of ['enviado', 'mandado']) {
+      for (const d of (await documentos.where('tipo', '==', tipo).get()).docs) {
+        const links = await linksDe(tipo === 'enviado' ? (/^env-(\d+)-/.exec(d.id) || [])[1] : (await recebido(d.id)).codigo);
+        for (const token of links) {
+          const col = novoDe(token, 'documentos');
+          if ((await col.doc(d.id).get()).exists) continue;
+          for (let n = 0; n < Number(d.get('partes') || 0); n++) {
+            const p = await documentos.doc(d.id + '~' + n).get();
+            if (!p.exists) throw new Error('falta um pedaço de ' + d.id);
+            await col.doc(d.id + '~' + n).set(p.data());
+          }
+          await col.doc(d.id).set(d.data());
+          levados++;
+          await dormir(pausaMs);
+        }
+      }
+    }
+
+    // os recibos por último: só então o recebido aponta para o link novo
+    for (const d of (await ref.collection('envios').get()).docs) {
+      const rec = await recebido(d.id);
+      const links = await linksDe(rec.codigo);
+      for (const token of links) {
+        const novo = novoDe(token, 'envios').doc(d.id);
+        if ((await novo.get()).exists) continue;
+        // lido de novo: a equipe pode ter recusado ou aprovado durante a cópia
+        await novo.set((await d.ref.get()).data() || d.data());
+        levados++;
+        await dormir(pausaMs);
+      }
+      if (links.length && rec.token === ref.id) await db.collection('areaClienteRecebidos').doc(d.id).set({ token: links[0] }, { merge: true });
+    }
+    if (levados) log('Área do Cliente: link trocado, ' + levados + ' guia(s), documento(s) e recibo(s) levados para o novo');
+    return true;
+  } catch (e) { log('Área do Cliente: as guias e os documentos não foram para o link novo -', e.message); return false; }
+}
+
+/**
  * Apaga o espelho dos links que não existem mais: o nads revoga (e troca) apagando areasCliente/{token}, mas as
  * subcoleções (resumo, guias + pdf, agenda, envios, chamados, documentos) ficam. listDocuments() traz também esses
  * tokens sem documento ("missing"). Em lotes, com pausa entre eles, e confere de novo antes de apagar (um link criado
  * agora há pouco não é órfão). `vivos`: os tokens que o ouvinte conhece; `so`: só estes tokens (o link que acabou de
  * sumir). Devolve os tokens apagados.
  */
-async function limparEspelhosOrfaos(db, vivos, log, { so = null, lote = 20, pausaMs = 1000 } = {}) {
+async function limparEspelhosOrfaos(db, vivos, log, { so = null, lote = 20, pausaMs = 1000, pausaDaCopiaMs = Math.min(pausaMs, 300) } = {}) {
   const col = db.collection('areasCliente');
   const refs = so ? so.map(t => col.doc(t)) : await col.listDocuments();
   const candidatos = refs.filter(r => R.tokenValido(r.id) && !vivos.has(r.id));
@@ -130,7 +324,7 @@ async function limparEspelhosOrfaos(db, vivos, log, { so = null, lote = 20, paus
     for (const ref of candidatos.slice(i, i + lote)) {
       if ((await ref.get()).exists) continue;
       // sem a cópia, o antigo fica para a varredura do dia seguinte (sem o documento do link, o cliente já não o lê)
-      if (!(await levarAtendimentos(db, ref, log))) continue;
+      if (!(await levarAtendimentos(db, ref, log)) || !(await levarGuiasEDocumentos(db, ref, log, pausaDaCopiaMs))) continue;
       await db.recursiveDelete(ref);
       apagados.push(ref.id);
     }
@@ -534,42 +728,22 @@ function iniciarAreaDoCliente(db, log) {
     const mes = /^\d{4}-\d{2}/.test(c) ? ' - honorários de ' + MESES_DA_NOTA[Number(c.slice(5, 7)) - 1] + ' de ' + c.slice(0, 4) : ' - honorários';
     return ('NFS-e ' + String(n.numeroNfse || '').trim() + mes).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
   }
-  function arquivosDoEscritorio(codigo) {
-    const P = doCore();
-    const ano = String(new Date().getFullYear());
-    const raizAno = path.join(DRIVE, ano);
-    let cliente;
-    try { cliente = fs.readdirSync(raizAno, { withFileTypes: true }).find(d => d.isDirectory() && d.name.startsWith(codigo + ' - ')); } catch (e) { return []; }
-    if (!cliente) return [];
-    const base = path.join(raizAno, cliente.name, PASTA_DOS_RECEBIDOS, P.PASTA_DO_ESCRITORIO);
-    const achados = [];
-    const ler = (pasta, sub) => {
-      let itens;
-      try { itens = fs.readdirSync(pasta, { withFileTypes: true }); } catch (e) { return; }
-      for (const it of itens) {
-        if (it.isDirectory()) { if (!sub) ler(path.join(pasta, it.name), it.name); continue; }
-        if (!it.isFile() || it.name.startsWith('.') || /^desktop\.ini$/i.test(it.name)) continue;
-        let st;
-        try { st = fs.statSync(path.join(pasta, it.name)); } catch (e) { continue; }
-        const caminho = (sub ? sub + '/' : '') + it.name;
-        achados.push({ id: P.idDoDocumentoDoEscritorio(Number(codigo), caminho), nome: it.name, area: P.areaDaSubpasta(sub), arquivo: path.join(pasta, it.name), tamanho: st.size, enviadoEm: st.mtime.toISOString() });
-      }
-    };
-    ler(base, '');
-    return achados.slice(0, 60);
-  }
   async function espelharDoEscritorio(token, empresas) {
     let gravados = 0;
     const vivos = new Set();
+    let leituraFalhou = false;
     for (const e of empresas) {
-      for (const d of arquivosDoEscritorio(e.codigo)) {
+      let arquivos = [];
+      try { arquivos = await arquivosDoEscritorio(e.codigo); }
+      catch (err) { leituraFalhou = true; log('Do escritório: a pasta da ' + e.codigo + ' não foi lida, nada sai do espelho -', err.message); }
+      for (const d of arquivos) {
         if (vivos.has(d.id)) continue;
         const doc = { tipo: 'escritorio', id: d.id, nome: d.nome, area: d.area, enviadoEm: d.enviadoEm, tamanho: d.tamanho, partes: d.tamanho > MAIOR_ARQUIVO_DP ? 0 : pedacosDe(d.tamanho) };
         const ref = espelhoDe(token).collection('documentos').doc(d.id);
         if (await hashAtual(ref, token + '/documentos/' + d.id) === R.hashDoEspelho(doc)) { vivos.add(d.id); continue; }
         if (doc.partes) {
           let bytes;
-          try { bytes = fs.readFileSync(d.arquivo); } catch (err) { continue; } // ainda não sincronizou neste PC
+          try { bytes = fs.readFileSync(d.arquivo); } catch (err) { vivos.add(d.id); continue; } // ainda não sincronizou neste PC: o que está no espelho fica
           doc.tamanho = bytes.length;
           if (bytes.length > MAIOR_ARQUIVO_DP) doc.partes = 0;
           else {
@@ -609,39 +783,16 @@ function iniciarAreaDoCliente(db, log) {
     }
     let antes = escritorioNoEspelho.get(token);
     if (!antes) antes = new Set((await espelhoDe(token).collection('documentos').where('tipo', '==', 'escritorio').select().get()).docs.map(x => x.id));
-    for (const id of antes) if (!vivos.has(id)) await apagarDocumentoDp(token, id);
-    escritorioNoEspelho.set(token, vivos);
+    const { saem, ficam } = saidaDoEscritorio(antes, vivos, leituraFalhou);
+    for (const id of saem) await apagarDocumentoDp(token, id);
+    escritorioNoEspelho.set(token, ficam);
     return gravados;
   }
 
   // ---------- as certidões (plano do Acessórias, 18/11/2026, ficha certidoes) ----------
-  // A última certidão de cada órgão de <ano>\<cód> - nome\SOCIETÁRIO\CERTIDÕES\<ÓRGÃO> (a pasta do arquivador), com a
-  // validade do nome do arquivo. O id é por empresa e órgão: a certidão nova substitui a velha no espelho.
+  // A última certidão de cada órgão de <ano>\<cód> - nome\SOCIETÁRIO\CERTIDÕES\<ÓRGÃO> (a pasta do arquivador, deste ano e
+  // do anterior: certidoesDaPasta), com a validade do nome do arquivo. O id é por empresa e órgão: a certidão nova substitui a velha no espelho.
   const certidoesNoEspelho = new Map();
-  // sem parar o programa (30/12/2026): abrir estas pastas no G: era um terço do tempo do arquivador depois de religar
-  async function certidoesDaPasta(codigo) {
-    const P = doCore();
-    const raizAno = path.join(DRIVE, String(new Date().getFullYear()));
-    let cliente;
-    try { cliente = (await fs.promises.readdir(raizAno, { withFileTypes: true })).find(d => d.isDirectory() && d.name.startsWith(codigo + ' - ')); } catch (e) { return []; }
-    if (!cliente) return [];
-    const base = path.join(raizAno, cliente.name, 'SOCIETÁRIO', 'CERTIDÕES');
-    const arquivos = [];
-    let orgaos;
-    try { orgaos = (await fs.promises.readdir(base, { withFileTypes: true })).filter(d => d.isDirectory()); } catch (e) { return []; }
-    for (const o of orgaos) {
-      let itens;
-      try { itens = await fs.promises.readdir(path.join(base, o.name), { withFileTypes: true }); } catch (e) { continue; }
-      for (const it of itens) {
-        if (!it.isFile() || !/\.pdf$/i.test(it.name)) continue;
-        let st;
-        try { st = await fs.promises.stat(path.join(base, o.name, it.name)); } catch (e) { continue; }
-        arquivos.push({ orgao: P.orgaoDaCertidao(o.name), nome: it.name, modificadoEm: st.mtime.toISOString(), arquivo: path.join(base, o.name, it.name), tamanho: st.size });
-      }
-    }
-    const slug = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    return P.ultimaPorOrgao(arquivos).map(c => Object.assign(c, { id: 'cert-' + codigo + '-' + slug(c.orgao) }));
-  }
   async function espelharCertidoes(token, empresas) {
     let gravados = 0;
     const vivos = new Set();
@@ -654,7 +805,7 @@ function iniciarAreaDoCliente(db, log) {
         if (await hashAtual(ref, token + '/documentos/' + c.id) === R.hashDoEspelho(doc) && certidoesLidas.get(token + '/' + c.id) === marca.de) { vivos.add(c.id); continue; }
         if (doc.partes) {
           let bytes;
-          try { bytes = fs.readFileSync(c.arquivo); } catch (err) { continue; }
+          try { bytes = fs.readFileSync(c.arquivo); } catch (err) { vivos.add(c.id); continue; } // o que está no espelho fica
           doc.tamanho = bytes.length;
           if (bytes.length > MAIOR_ARQUIVO_DP) doc.partes = 0;
           else {
@@ -1792,11 +1943,7 @@ function iniciarAreaDoCliente(db, log) {
         const comp = qual ? doCore().competenciaDoEnvio(v.envio.tipo, agora, v.envio.nome) : null;
         const cli = comp ? (await clientesDoEntregas()).get(String(empresa.codigo)) : null;
         if (comp && cli && cli._id) {
-          await db.collection('documentosMensal').doc(cli._id + '_' + comp).set({
-            clienteId: cli._id, clienteNome: cli.nome || empresa.nome, competencia: comp, atualizadoEm: recebidoEm,
-            [qual]: true,
-            detalhes: { [qual]: { origem: 'areaCliente', em: recebidoEm, arquivos: [path.basename(final)] } },
-          }, { merge: true });
+          await baixarPelaArea(db, cli._id + '_' + comp, qual, { cliente: { id: cli._id, nome: cli.nome || empresa.nome }, competencia: comp, em: recebidoEm, arquivo: path.basename(final) });
           pendenciasEmCache.delete(cli._id + '_' + comp);
         }
       } catch (e) { log('Área do Cliente: a pendência do mês não baixou -', e.message); }
@@ -1851,13 +1998,8 @@ function iniciarAreaDoCliente(db, log) {
         const comp = qual ? doCore().competenciaDoEnvio(rec.tipo, new Date(rec.recebidoEm || agora), rec.nome) : null;
         const cli = comp ? (await clientesDoEntregas()).get(String(rec.codigo)) : null;
         if (comp && cli && cli._id) {
-          const ref = db.collection('documentosMensal').doc(cli._id + '_' + comp);
-          const d = (await ref.get()).data() || {};
-          const det = (d.detalhes || {})[qual] || {};
-          if (d[qual] === true && det.origem === 'areaCliente' && (det.arquivos || []).includes(rec.arquivoDrive)) {
-            await ref.set({ [qual]: false, atualizadoEm: agora, detalhes: { [qual]: { origem: 'areaCliente', recusadoEm: agora, motivo: recusa.motivo } } }, { merge: true });
-            pendenciasEmCache.delete(cli._id + '_' + comp);
-          }
+          const id = cli._id + '_' + comp;
+          if (await desfazerBaixaDaArea(db, id, qual, { arquivo: rec.arquivoDrive, em: agora, motivo: recusa.motivo })) pendenciasEmCache.delete(id);
         }
       } catch (e) { log('Área do Cliente: a recusa não reabriu a pendência -', e.message); }
       await recSnap.ref.set({ recusa: { motivo: recusa.motivo, por: recusa.por, em: recusa.em || agora } }, { merge: true });
@@ -1888,4 +2030,4 @@ function iniciarAreaDoCliente(db, log) {
   log('Área do Cliente: ligado (espelho dos links, caixas de chamados e de envios)');
 }
 
-module.exports = { iniciarAreaDoCliente, limparEspelhosOrfaos, pastaDoCliente, salvarSemRepetir, cadastroDoCodigo, cadastrosOuvidos, ESCRITORIO };
+module.exports = { iniciarAreaDoCliente, limparEspelhosOrfaos, arquivosDoEscritorio, certidoesDaPasta, saidaDoEscritorio, pastaDoCliente, baixarPelaArea, desfazerBaixaDaArea, salvarSemRepetir, cadastroDoCodigo, cadastrosOuvidos, ESCRITORIO };

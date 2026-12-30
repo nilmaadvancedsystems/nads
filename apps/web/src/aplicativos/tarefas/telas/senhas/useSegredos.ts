@@ -34,6 +34,8 @@ export function useSegredos(cofre: VmCofre, empresa: string, codigo: number | nu
   const [cert, setCert] = useState({ nomeArquivo: '', arquivo: '', senha: '', validade: '', titular: '', obs: '' });
   // a leitura do .pfx com a senha (07/10/2026): a validade e o titular saem do próprio certificado
   const [leitura, setLeitura] = useState<{ lendo: boolean; erro: string }>({ lendo: false, erro: '' });
+  // o arquivo e a senha da última leitura terminada, e se a senha não abriu
+  const [lido, setLido] = useState({ arquivo: '', senha: '', senhaErrada: false });
   const aberto = cofre.estado === 'aberto';
   // a versão do documento no banco (o cofre é guardado pelo slug do nome; antes procurava pelo nome e quase nunca achava)
   const doc = cofre.itens.get(formatos.slug(empresa));
@@ -72,15 +74,27 @@ export function useSegredos(cofre: VmCofre, empresa: string, codigo: number | nu
       setLeitura({ lendo: true, erro: '' });
       void c.lerCertificado(cert.arquivo, cert.senha).then(r => {
         if (!vale) return;
+        setLido({ arquivo: cert.arquivo, senha: cert.senha, senhaErrada: !r.ok && !!r.senhaErrada });
         if (!r.ok) { setLeitura({ lendo: false, erro: r.erro }); return; }
         setLeitura({ lendo: false, erro: '' });
         const titular = r.titular + (r.documento ? ':' + r.documento : '');
         setCert(x => (x.validade === c.dataBr(r.validade) && x.titular === titular ? x : { ...x, validade: c.dataBr(r.validade), titular }));
+      }).catch(() => {
+        if (!vale) return;
+        setLido({ arquivo: cert.arquivo, senha: cert.senha, senhaErrada: false });
+        setLeitura({ lendo: false, erro: 'Não consegui ler o certificado agora.' });
       });
     }, 400);
     return () => { vale = false; clearTimeout(t); };
   }, [cert.arquivo, cert.senha]);
-  const certSituacao = c.situacaoDoCertificado(dataIso(cert.validade) || segredos.certificado?.validade, new Date());
+  // a validade gravada só vale para o arquivo gravado (30/12/2026: trocar o arquivo seguia avisando pelo certificado velho)
+  const mesmoArquivo = cert.arquivo === (segredos.certificado?.arquivo || '');
+  const certSituacao = c.situacaoDoCertificado(dataIso(cert.validade) || (mesmoArquivo ? segredos.certificado?.validade : undefined), new Date());
+  // arquivo ou senha novos só vão para o cofre depois de lidos, e nunca com a senha que não abre (o arquivo que a biblioteca não
+  // entende ainda pode ser guardado, sem a validade); quem só muda a observação não espera
+  const mudouOArquivoOuASenha = !mesmoArquivo || cert.senha !== (segredos.certificado?.senha || '');
+  const certTravado = mudouOArquivoOuASenha && !!cert.arquivo && !!cert.senha
+    && (lido.arquivo !== cert.arquivo || lido.senha !== cert.senha || lido.senhaErrada);
   const [gravando, setGravando] = useState(false);
   /** grava a mudança no cofre; se falhar, avisa (o cofre.mudar lança o erro para quem importa em lote parar) */
   async function gravar(parte: Parte, mudanca: (atuais: c.SegredosDaEmpresa) => c.SegredosDaEmpresa) {
@@ -105,6 +119,8 @@ export function useSegredos(cofre: VmCofre, empresa: string, codigo: number | nu
     cert, setCert,
     leitura,
     certSituacao,
+    /** ainda lendo o certificado, ou a senha não abre: não salva */
+    certTravado,
     temCertificado: !!segredos.certificado?.arquivo,
     mudouGov: gov.login !== (segredos.gov?.login || '') || gov.senha !== (segredos.gov?.senha || '') || gov.obs !== (segredos.gov?.obs || ''),
     mudouCert: cert.arquivo !== (segredos.certificado?.arquivo || '') || cert.senha !== (segredos.certificado?.senha || '')
@@ -113,7 +129,9 @@ export function useSegredos(cofre: VmCofre, empresa: string, codigo: number | nu
     async escolherArquivo(f: File | null) {
       if (!f) { setCert(x => ({ ...x, nomeArquivo: '', arquivo: '' })); return; }
       const arquivo = c.paraBase64(await f.arrayBuffer());
-      setCert(x => ({ ...x, nomeArquivo: f.name, arquivo }));
+      // outro arquivo: a validade e o titular eram do anterior (a senha fica, muita empresa repete); o mesmo do cofre volta com os dele
+      const guardado = segredos.certificado?.arquivo === arquivo ? formCert(segredos) : null;
+      setCert(x => ({ ...x, nomeArquivo: f.name, arquivo, ...(x.arquivo === arquivo ? {} : { validade: guardado?.validade || '', titular: guardado?.titular || '' }) }));
     },
     // cada Salvar muda só a sua parte, sobre os segredos como estão no banco na hora de gravar (30/10/2026)
     async salvarSimples() {
@@ -127,6 +145,7 @@ export function useSegredos(cofre: VmCofre, empresa: string, codigo: number | nu
       await gravar('gov', atuais => ({ ...atuais, gov: parte }));
     },
     async salvarCert() {
+      if (certTravado) return;
       if (!cert.arquivo && segredos.certificado?.arquivo && !podeExcluirCert) { toast('Só o Diretor exclui o certificado.'); return; }
       const validade = dataIso(cert.validade);
       const parte = cert.arquivo ? { nomeArquivo: cert.nomeArquivo, arquivo: cert.arquivo, senha: cert.senha, validade, ...(cert.titular ? { titular: cert.titular } : {}), ...(cert.obs.trim() ? { obs: cert.obs.trim() } : {}) } : undefined;

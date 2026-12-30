@@ -52,19 +52,19 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
             {vm.sieg.pct !== null && <b className="num">{vm.sieg.pct}%</b>}
             <span className="lcdpr-sieg-barra" aria-hidden="true"><span style={{ width: (vm.sieg.pct ?? 6) + '%' }} /></span>
           </span>
-        ) : vm.sieg.baixadasEm ? (
+        ) : vm.sieg.baixadasEm && vm.carregada && !vm.erro ? (
           <MenuSuspenso rotulo="Puxar do SIEG" titulo={'As notas do mês, baixadas pelo robô em ' + vm.sieg.baixadasEm} className="btn btn-outline" largura={300} itens={[
             { rotulo: 'Usar as notas já baixadas (' + vm.sieg.baixadasEm + ')', icone: 'fileDown', onClick: () => void vm.puxarDoSieg() },
             { rotulo: 'Baixar de novo do SIEG', icone: 'girar', onClick: () => void vm.puxarDoSieg(true) },
           ]} />
         ) : (
-          <button type="button" className="btn btn-outline" disabled={!vm.carregada || vm.sieg.baixando} title={vm.sieg.motivo || 'O robô baixa as notas e os CT-e do mês no SIEG'} onClick={() => void vm.puxarDoSieg()}>
+          <button type="button" className="btn btn-outline" disabled={!vm.carregada || !!vm.erro || vm.sieg.baixando} title={vm.sieg.motivo || 'O robô baixa as notas e os CT-e do mês no SIEG'} onClick={() => void vm.puxarDoSieg()}>
             <Icone nome="fileDown" />Puxar do SIEG
           </button>
         )}
         <button type="button" className="btn btn-outline" disabled={!vm.carregada || !!vm.erro} onClick={vm.abrirBipar} title="Com a nota na mão: leia o código de barras e marque o dia e o banco em que foi paga"><Icone nome="codigoBarras" />Bipar notas</button>
         <button type="button" className="btn btn-outline" disabled={!vm.carregada || !!vm.erro} onClick={vm.abrirPapeis} title="O PDF que a impressora digitalizou: o nads lê cada página, confronta com as notas do SIEG e mostra a página para marcar o dia e o banco"><Icone nome="fileSearch" />Conferir papéis</button>
-        <button type="button" className="btn btn-primary" disabled={!vm.carregada} onClick={vm.novoLancamento}><Icone nome="plus" />Novo lançamento</button>
+        <button type="button" className="btn btn-primary" disabled={!vm.carregada || !!vm.erro} onClick={vm.novoLancamento}><Icone nome="plus" />Novo lançamento</button>
       </div>
 
       <AnoDoLcdpr abrirMes={abrirMes} />
@@ -99,7 +99,8 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
           </div>
         </section>
       )}
-      {vm.total === 0 ? (
+      {/* o mês que não abriu não é um mês vazio: fica só o erro de cima */}
+      {vm.total === 0 && vm.erro && !vm.carregada ? null : vm.total === 0 ? (
         <div className="gh-blank">
           <Icone nome="fileUp" />
           <h4>Nenhum lançamento ainda</h4>
@@ -121,7 +122,7 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
                 <span className={'bolinha-sit ' + (vm.revisar ? 'parada' : 'concluida')} aria-hidden="true" />
                 {vm.revisar ? <>Faltam <b>{vm.revisar}</b> para revisar antes de baixar</> : 'Tudo classificado: pode baixar a planilha'}
               </span>
-              <button type="button" className={'btn ' + (vm.pronto ? 'btn-primary' : 'btn-outline')} onClick={() => void vm.baixar()}>
+              <button type="button" className={'btn ' + (vm.pronto ? 'btn-primary' : 'btn-outline')} disabled={!vm.carregada} onClick={() => void vm.baixar()}>
                 <Icone nome="download" />Baixar planilha .xls
               </button>
             </div>
@@ -181,7 +182,7 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
               <input type="text" placeholder="Fornecedor, documento, histórico" aria-label="Buscar por fornecedor, documento, histórico ou produto" value={vm.busca}
                 onChange={e => vm.setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') vm.setBusca(''); }} />
             </label>
-            <CampoArquivos id="lcdpr-mais" compacto aceitar={ACEITA} desabilitado={!vm.carregada || !!vm.lendo} onEscolher={fs => void vm.importar(fs)}
+            <CampoArquivos id="lcdpr-mais" compacto aceitar={ACEITA} desabilitado={!vm.carregada || !!vm.lendo || !!vm.erro} onEscolher={fs => void vm.importar(fs)}
               rotulo="Importar mais relatórios do SIEG" />
           </div>
           {vm.lendo && <p className="registro-dica nf-exemplos"><Icone nome="clock" />{vm.lendo}</p>}

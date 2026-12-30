@@ -1,6 +1,6 @@
 // A nota paga em parcelas (09/12/2026: cada boleto com o seu "PG Sicoob" e o seu dia). Notas e CNPJs fictícios.
 import { describe, expect, it } from 'vitest';
-import { baseDoMes, chaveDoLancamento, dividirEmParcelas, juntarNoMes, lancamentoGuardado, mesVazio, mesParaOndeFoi, chaveValida, type Lancamento, type MesDoLcdpr } from '.';
+import { baseDoMes, chaveDoLancamento, dividirEmParcelas, juntarNoMes, lancamentoDoRascunho, lancamentoGuardado, marcarPagamento, mesVazio, mesParaOndeFoi, chaveValida, rascunhoDoLancamento, type Lancamento, type MesDoLcdpr } from '.';
 
 function chave(semDv: string) { for (let d = 0; d < 10; d++) if (chaveValida(semDv + d)) return semDv + d; throw new Error('sem dígito'); }
 const CNPJ = '11222333000181';
@@ -52,5 +52,20 @@ describe('a nota paga em parcelas', () => {
     expect(dividirEmParcelas([junho, mes('2026-07')], nota().id, [parcelas[0], { ...parcelas[1], conta: '' }])).toMatchObject({ erro: expect.stringContaining('banco') });
     expect(dividirEmParcelas([junho, mes('2026-07')], nota().id, parcelas)).toMatchObject({ erro: expect.stringContaining('2026-08') });
     expect(dividirEmParcelas([mes('2026-07')], nota().id, parcelas)).toMatchObject({ erro: expect.stringContaining('não está') });
+  });
+
+  // 30/12/2026: a janela do lançamento apagava a marca, e a parcela movida tomava o lugar da outra
+  it('editada na janela, a parcela guarda a marca, e mudar o mês de uma não apaga a outra', () => {
+    const r = dividirEmParcelas([junho, mes('2026-07'), mes('2026-08')], nota().id, [parcelas[0], parcelas[2]]);
+    if ('erro' in r) throw new Error(r.erro);
+    const naJanela = (m: MesDoLcdpr): MesDoLcdpr => ({ ...m, lancamentos: m.lancamentos.map(l => lancamentoDoRascunho({ ...rascunhoDoLancamento(l), imovel: '002' }, { categorias: [] }, l)) });
+    const [jul, ago] = ['2026-07', '2026-08'].map(c => naJanela(r.meses.find(m => m.competencia === c)!));
+    expect([...jul.lancamentos, ...ago.lancamentos].map(l => [l.parcela, l.imovel])).toEqual([['1/2', '002'], ['2/2', '002']]);
+    const movida = marcarPagamento(ago, jul, ago.lancamentos[0].id, { data: '2026-07-30', conta: SICOOB })!;
+    expect(movida.destino.lancamentos.map(l => l.parcela)).toEqual(['1/2', '2/2']);
+  });
+  it('o lançamento sem parcela continua sem a marca', () => {
+    expect(lancamentoDoRascunho(rascunhoDoLancamento(nota()), { categorias: [] }, nota())).not.toHaveProperty('parcela');
+    expect(lancamentoDoRascunho(rascunhoDoLancamento(nota()), { categorias: [] }, { id: 5 })).not.toHaveProperty('parcela');
   });
 });

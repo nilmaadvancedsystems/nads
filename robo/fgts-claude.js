@@ -298,12 +298,17 @@ function instrucoesDoLote(itens) {
   ].join('\n');
 }
 
-/** A pasta do cliente no Drive: a que começa com "<cód> - "; se não houver, cria "<cód> - <nome>". */
+/** A pasta do cliente no Drive: a que começa com "<cód> - "; se não houver, o nome da pasta do ano anterior; senão "<cód> - <nome>". */
 function pastaDoCliente(ano, codigo, empresa) {
   const raiz = path.join(DRIVE, ano);
   fs.mkdirSync(raiz, { recursive: true });
-  const achada = fs.readdirSync(raiz, { withFileTypes: true }).find(d => d.isDirectory() && d.name.startsWith(codigo + ' - '));
-  return path.join(raiz, achada ? achada.name : semProibidos(codigo + ' - ' + empresa));
+  const doCodigo = pasta => fs.readdirSync(pasta, { withFileTypes: true }).filter(d => d.isDirectory() && d.name.startsWith(codigo + ' - '));
+  const achada = doCodigo(raiz)[0];
+  if (achada) return path.join(raiz, achada.name);
+  // outro nome aqui viraria uma segunda pasta do cliente quando o robô da nuvem usasse o do ano anterior (30/12/2026)
+  const anterior = path.join(DRIVE, String(Number(ano) - 1));
+  const antes = fs.existsSync(anterior) ? doCodigo(anterior) : [];
+  return path.join(raiz, antes.length === 1 ? antes[0].name : semProibidos(codigo + ' - ' + empresa));
 }
 
 /** A mesma guia (os mesmos bytes) já na pasta, com qualquer nome: o caminho dela, ou null (22/12/2026: a guia ficava duas vezes). */
@@ -869,4 +874,4 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
   }
 }
 
-module.exports = { iniciarFgtsPeloClaude, ordenarNaFrente, ROTEIRO_PERFIL, ROTEIRO_GUIA, nomeNoTexto, _teste: { arquivarGuia, guiaJaNaPasta } };
+module.exports = { iniciarFgtsPeloClaude, ordenarNaFrente, ROTEIRO_PERFIL, ROTEIRO_GUIA, nomeNoTexto, _teste: { arquivarGuia, guiaJaNaPasta, pastaDoCliente } };

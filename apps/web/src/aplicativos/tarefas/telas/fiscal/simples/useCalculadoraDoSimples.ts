@@ -5,7 +5,7 @@
 //   - a receita do mês: os XMLs do mês no SIEG (normal, ICMS-ST, monofásico; as NFS-e, com o ISS retido à parte);
 //   - o anexo: o que o Fiscal marcou na rotina; sem ele, o I para a mercadoria e, para o serviço, o Fator R (com a folha)
 //     ou o III;
-//   - a folha do Fator R, dos mesmos 12 meses: o salário que o DP informou na etapa Folha e o FGTS das guias do FGTS
+//   - a folha do Fator R, dos mesmos 12 meses (de 2027 em diante, um mês antes; core fatorR.defasagemDaFolha): o salário que o DP informou na etapa Folha e o FGTS das guias do FGTS
 //     Digital; a CPP se digita (o nads não guarda).
 // Cada número pode ser trocado à mão e a tela diz de onde veio. As contas são as da planilha (core sieg.calculadora).
 import { empresas as emp, formatos, tarefas as t } from '@nads/core';
@@ -68,16 +68,19 @@ export function useCalculadoraDoSimples() {
   const paraEscolher = [...empresas].sort((a, b) => Number(!DO_SIMPLES.includes(regimeDe(a))) - Number(!DO_SIMPLES.includes(regimeDe(b))) || Number(a.codigo) - Number(b.codigo)).map(e => ({ ...e, regime: regimeDe(e) }));
   const regime = empresa ? regimeDe(empresa) : '';
 
-  // os 12 meses antes da competência: o RBT12 e a folha do Fator R
+  // os 12 meses antes da competência: o RBT12
   const meses = s.competenciasDoPeriodo('12m', mesAnterior(competencia));
   const saidas = meses.map(c => ({ c, mes: sieg.doMes(c) }));
   const comSaidas = saidas.map(x => (cod ? s.faturamentoDasSaidas(x.mes.saidas.get(cod)) : null)).filter((v): v is number => v != null);
   const xml = cod ? sieg.notas(cod, competencia) : null;
   const fiscal = useExecucoes(competencia, 'fiscal');
   const daRotina = fiscal.execucoes.find(e => String(e.codigo) === cod)?.valores || {};
-  const dp = useExecucoesDoPeriodo(meses, 'dp');
+  // os 12 meses da folha do Fator R (30/12/2026: com a defasagem da Projeção do Fator R, 2 meses a partir do PA 01/2027)
+  const defasagem = t.fatorR.defasagemDaFolha(competencia);
+  const mesesDaFolha = t.fatorR.competenciasEntre(t.fatorR.somarMeses(competencia, -11 - defasagem), t.fatorR.somarMeses(competencia, -defasagem));
+  const dp = useExecucoesDoPeriodo(mesesDaFolha, 'dp');
   const folhas = dp.porMes.map(m => m.execucoes.find(e => String(e.codigo) === cod)?.valores?.folha).filter((v): v is number => typeof v === 'number');
-  const guias = meses.map(c => [...fgts.pedidos(c).porCnpj.values()].find(p => p.codigo === cod && p.valor)).filter(p => !!p);
+  const guias = mesesDaFolha.map(c => [...fgts.pedidos(c).porCnpj.values()].find(p => p.codigo === cod && p.valor)).filter(p => !!p);
   const valoresDasGuias = guias.map(p => lerValor(p!.valor)).filter((v): v is number => v != null);
 
   const doXml = useMemo(() => {
@@ -90,7 +93,7 @@ export function useCalculadoraDoSimples() {
   const sem = { valor: 0, fonte: null, detalhe: '' };
   const semXml = { ...sem, detalhe: doXml ? 'Os XMLs do mês não trouxeram os itens das notas.' : 'O nads não tem os XMLs deste mês (baixe na etapa Inicial da rotina do Fiscal).' };
   const deXml = (v: number | undefined, detalhe: string) => (doXml && v != null ? { valor: v, fonte: 'SIEG' as const, detalhe } : semXml);
-  const nfe = 'Soma dos itens de venda das NF-e e NFC-e emitidas no mês (XMLs do SIEG), ';
+  const nfe = 'Soma dos itens de venda, com o frete e sem o desconto, das NF-e e NFC-e emitidas no mês (XMLs do SIEG), ';
   const rbt12DaRotina = typeof daRotina.rbt12 === 'number' ? daRotina.rbt12 : null;
   const doNads: Record<CampoDoSimples, { valor: number; fonte: FonteDoNumero; detalhe: string }> = {
     rbt12: rbt12DaRotina != null ? { valor: rbt12DaRotina, fonte: 'Rotina do Fiscal', detalhe: 'O RBT12 que o Fiscal informou na rotina de ' + t.rotuloCompetencia(competencia) + ' (etapa do PGDAS).' }
@@ -152,6 +155,8 @@ export function useCalculadoraDoSimples() {
     trocarEmpresa() { setCodigo(null); limpar(); },
     competencia, setCompetencia(c: string) { setCompetenciaBruta(c); setDigitados({}); },
     rotuloDosMeses: s.mesCurto(meses[0]) + ' a ' + s.mesCurto(meses[11]),
+    /** o período da folha do Fator R (de 2027 em diante não é o do RBT12) */
+    rotuloDosMesesDaFolha: s.mesCurto(mesesDaFolha[0]) + ' a ' + s.mesCurto(mesesDaFolha[11]),
     // o anexo
     anexosUsados,
     anexosDaMercadoria: ANEXOS_DA_MERCADORIA.map(a => ({ valor: a, rotulo: 'Anexo ' + a })),

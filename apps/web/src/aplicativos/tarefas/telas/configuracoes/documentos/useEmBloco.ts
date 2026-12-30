@@ -23,7 +23,7 @@ export function useEmBloco<L extends EmpresaDoBloco>({ linhas, achadas, gravar, 
   const [ligada, setLigada] = useState<boolean | undefined>(undefined);
   const [criados, setCriados] = useState<readonly string[]>([]);
   const [aplicando, setAplicando] = useState(false);
-  const [desfazer, setDesfazer] = useState<readonly { nome: string; codigo: number; antes: em.cadastro.RelacaoEmBloco }[]>([]);
+  const [desfazer, setDesfazer] = useState<readonly { nome: string; codigo: number; antes: em.cadastro.RelacaoGravada; depois: em.cadastro.RelacaoGravada }[]>([]);
 
   const documentos = useMemo(() => ac.documentosEmBloco([...linhas.flatMap(l => l.extras), ...criados]), [linhas, criados]);
   const alvos = linhas.filter(l => marcadas.has(l.nome));
@@ -84,10 +84,19 @@ export function useEmBloco<L extends EmpresaDoBloco>({ linhas, achadas, gravar, 
       const ok = await modal<boolean>({ icone: 'checkCircle', titulo: 'Mudar ' + empresasEscritas(mudam.length) + '?', texto: resumo.join('. ') + '.', botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Aplicar', valor: true, variante: 'btn-primary' }] });
       if (!ok) return;
       setAplicando(true);
-      const voltar = mudam.map(l => ({ nome: l.nome, codigo: l.codigo, antes: { ligada: l.ligado, desmarcados: [...l.desmarcados], extras: [...l.extras] } }));
       try {
         // as escolhas valem sobre o cadastro como ele está na hora de gravar, não sobre o que a tela mostrava
-        await Promise.all(mudam.map(l => gravar(l.nome, l.codigo, c => cad.mudarRelacaoEmBloco(c, depoisDe({ ...l, desmarcados: c.relacaoDesmarcados || [], extras: c.relacaoExtras || [] }), por, new Date(), 'Em bloco. ' + resumo.join('. ')))));
+        // e o Desfazer guarda o antes e o depois desse mesmo cadastro
+        const voltar = await Promise.all(mudam.map(async l => {
+          let antes: em.cadastro.RelacaoGravada = {}, depois: em.cadastro.RelacaoGravada = {};
+          await gravar(l.nome, l.codigo, c => {
+            antes = c;
+            const novo = cad.mudarRelacaoEmBloco(c, depoisDe({ ...l, desmarcados: c.relacaoDesmarcados || [], extras: c.relacaoExtras || [] }), por, new Date(), 'Em bloco. ' + resumo.join('. '));
+            depois = novo;
+            return novo;
+          });
+          return { nome: l.nome, codigo: l.codigo, antes, depois };
+        }));
         setDesfazer(voltar);
         setEscolhas({}); setLigada(undefined); setMarcadas(new Set());
         toast('Pronto: ' + empresasEscritas(voltar.length) + '.');
@@ -97,7 +106,8 @@ export function useEmBloco<L extends EmpresaDoBloco>({ linhas, achadas, gravar, 
       if (aplicando) return;
       setAplicando(true);
       try {
-        await Promise.all(desfazer.map(d => gravar(d.nome, d.codigo, c => cad.mudarRelacaoEmBloco(c, d.antes, por, new Date(), 'Desfez a mudança em bloco'))));
+        // só o que o bloco mudou: o que foi marcado na empresa depois do Aplicar fica
+        await Promise.all(desfazer.map(d => gravar(d.nome, d.codigo, c => cad.mudarRelacaoEmBloco(c, cad.inversoDoBloco(c, d.antes, d.depois), por, new Date(), 'Desfez a mudança em bloco'))));
         toast('Desfeito: ' + empresasEscritas(desfazer.length) + '.');
         setDesfazer([]);
       } finally { setAplicando(false); }

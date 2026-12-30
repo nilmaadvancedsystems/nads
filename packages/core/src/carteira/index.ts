@@ -2,6 +2,7 @@
 // o cara do financeiro pode upar o holerite e o comprovante de pagamento, aparecendo pra pessoa"): o dashboard do
 // salário e das finanças de cada pessoa e o controle das comissões, resumido para o Financeiro pagar.
 // Só a lógica (sem tela e sem banco). Por enquanto só o Vitor usa; os outros veem o botão e a tela "em desenvolvimento".
+import { diaEmBrasilia } from '../formatos';
 import { rotuloDoVinculo, type ContaAPagar, type TipoDoVinculo } from '../financeiro/contasPagar';
 import type { ContaDoPlano, LancamentoDeCaixa } from '../financeiro/index';
 
@@ -430,7 +431,7 @@ export function baixaDoSalario(docsDoMes: readonly DocumentoDaCarteira[], pagsDo
   const doc = docsDoMes.filter(d => d.tipo === 'comprovante').sort((a, b) => a.enviadoEm.localeCompare(b.enviadoEm))[0] ?? null;
   const comAnexo = salarios.find(p => p.comprovantes.length > 0) ?? null;
   const anexo = comAnexo ? { contaId: comAnexo.id, id: comAnexo.comprovantes[0].id, nome: comAnexo.comprovantes[0].nome } : null;
-  if (doc) return { pago: true, como: 'comprovante', pagoEm: doc.enviadoEm.slice(0, 10) || null, doc, anexo, contas };
+  if (doc) return { pago: true, como: 'comprovante', pagoEm: diaEmBrasilia(doc.enviadoEm) || null, doc, anexo, contas };
   const caixa = salarios.find(p => p.pago && p.peloCaixa);
   if (caixa) return { pago: true, como: 'caixa', pagoEm: caixa.pagoEm, doc: null, anexo, contas };
   if (comAnexo && comAnexo.pago) return { pago: true, como: 'comprovante', pagoEm: comAnexo.pagoEm, doc: null, anexo, contas };
@@ -505,7 +506,7 @@ export function salariosParaOCaixa(contas: readonly ContaAPagar[], docs: readonl
     const seguinte = mes === 12 ? (ano + 1) + '-01' : ano + '-' + String(mes + 1).padStart(2, '0');
     const daConta = salarios.find(c => c.funcionario!.uid === d.uid && c.pagamento && mesmoValor(c.pagamento.valorPago, valor) && (c.vencimento.startsWith(seguinte) || c.pagamento.data.startsWith(seguinte)));
     const motivo = daConta ? 'Parece ser o da conta a pagar ID ' + daConta.numero + ', paga no mês seguinte' : '';
-    itens.push({ id, uid: d.uid, nome: d.nome, competencia: d.competencia, data: d.enviadoEm.slice(0, 10), valor, origem: 'Ihul!, comprovante ' + d.arquivo, parecido: null, ...(motivo ? { motivo } : {}) });
+    itens.push({ id, uid: d.uid, nome: d.nome, competencia: d.competencia, data: diaEmBrasilia(d.enviadoEm), valor, origem: 'Ihul!, comprovante ' + d.arquivo, parecido: null, ...(motivo ? { motivo } : {}) });
   }
   // a saída parecida (o mesmo valor no mesmo mês), uma para cada: primeiro a que tem o nome da pessoa, depois qualquer uma
   const usados = new Set<string>();

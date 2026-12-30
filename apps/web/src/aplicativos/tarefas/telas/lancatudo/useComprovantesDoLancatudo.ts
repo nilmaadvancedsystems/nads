@@ -238,7 +238,7 @@ export function useComprovantesDoLancatudo(vm: Vm) {
     const banco = vm.banco.id;
     setNoDrive({ competencia, banco, arquivos: [], procurando: true, erro: '' });
     try {
-      const pasta = await drive.pastaDoCliente(vm.empresa.codigo);
+      const pasta = await drive.pastaDoCliente(vm.empresa.codigo, [competencia]);
       if (!pasta) throw new Error('A empresa não tem pasta no Drive (pelo código ' + vm.empresa.codigo + ').');
       const doMes = x.comprovantesNoDrive(pasta.itens, pasta.raiz, [competencia])[competencia] || [];
       const doBanco = new Set(x.comprovantesDoBanco(doMes, cr.bancoDaLinha(vm.banco.nome, vm.banco.id), vm.bancos.length === 1).map(c => c.id));

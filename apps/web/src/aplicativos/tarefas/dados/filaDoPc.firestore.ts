@@ -43,6 +43,8 @@ const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
  * Passar este pedido na frente cancelando os outros do robô do PC (Vitor, 04/12/2026: "dá a opção de cancelar todos os robôs e
  * priorizar ele, se eu quiser"): os que esperam no PC (pendentePc, e os 'pendente' do dono) e o que ele está fazendo nesta
  * máquina viram 'cancelado' (o robô para o que está fazendo e volta o Alterdata ao ponto de antes). Devolve quantos cancelou.
+ * Menos a importação de lançamentos que já está andando: ela não para no meio, e cancelada entraria no Alterdata sem ninguém
+ * saber (e iria em dobro). Este pedido vem logo depois dela.
  */
 export async function cancelarOsOutrosDaFila(id: string, maquina: string, dono: string): Promise<number> {
   const db = abrirBancoDoEntregas(appDoEntregas());
@@ -52,7 +54,7 @@ export async function cancelarOsOutrosDaFila(id: string, maquina: string, dono: 
     if (d.id === id) return false;
     const x = d.data();
     const onde = String(x.onde || x.recebidoPor || '');
-    if (x.status === 'trabalhando') return !onde || onde === maquina;
+    if (x.status === 'trabalhando') return x.tipo !== 'importar' && (!onde || onde === maquina);
     return x.status === 'pendentePc' || (x.status === 'pendente' && !!dono && x.criadoPorUid === dono);
   });
   for (const d of outros) await updateDoc(doc(db, 'pedidosAlterdata', d.id), { status: 'cancelado', canceladoEm: new Date().toISOString(), canceladoPor: quem + ' (passou outro na frente)' });

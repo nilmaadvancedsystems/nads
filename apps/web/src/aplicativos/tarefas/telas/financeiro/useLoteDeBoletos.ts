@@ -166,13 +166,20 @@ export function useLoteDeBoletos() {
       setLendo({ feitos: 0, total: arquivos.length });
       // os contratos desta subida: os de agora e os criados pelo cliente achado (dois boletos do mesmo cliente não criam dois)
       const lista = [...contratos.lista];
-      let criados = 0;
+      let criados = 0, pulados = 0, entraram = 0, gravando = false;
+      // subir de novo o mesmo arquivo não põe o boleto em dobro: vale a linha digitável, contra os do mês ainda não enviados (o
+      // já enviado pode subir outra vez, e o que saiu do lote também; e o que deu erro ou ficou sem o PDF inteiro, para consertar)
+      const noLote = new Set<string>();
+      const antigos = repo.boletos(competencia).lista.filter(b => b.linha && !b.fora && b.envio?.status !== 'enviado' && b.envio?.status !== 'erro');
       try {
         const clientes = await clientesDoEscritorio();
         for (const [i, f] of arquivos.entries()) {
           const bytes = new Uint8Array(await f.arrayBuffer());
           const texto = await textoDoPdf(bytes);
           const leitura = texto ? financeiro.lerBoleto(texto, dia) : null;
+          for (const b of antigos) if (b.linha === leitura?.linha && !noLote.has(b.linha) && await repo.pdfInteiro(b.id)) noLote.add(b.linha);
+          if (leitura?.linha && noLote.has(leitura.linha)) { pulados++; setLendo({ feitos: i + 1, total: arquivos.length }); continue; }
+          if (leitura?.linha) noLote.add(leitura.linha);
           const achado = await contratoDoBoleto(texto, f.name, leitura?.valor ?? null, lista, clientes);
           if (achado?.criado) criados++;
           const contrato = achado ? lista.find(c => c.id === achado.contratoId) : undefined;
@@ -184,11 +191,16 @@ export function useLoteDeBoletos() {
           });
           setLendo({ feitos: i + 1, total: arquivos.length });
         }
+        const jaEstavam = pulados ? `${pulados} já ${pulados === 1 ? 'estava' : 'estavam'} no lote` : '';
+        if (!novos.length) { toast(`Nenhum boleto novo: ${jaEstavam}.`); return; }
+        gravando = true;
         setLendo({ feitos: 0, total: novos.length, gravando: true });
-        await repo.adicionar(novos, (feitos, total) => setLendo({ feitos, total, gravando: true }));
+        await repo.adicionar(novos, (feitos, total) => { entraram = feitos; setLendo({ feitos, total, gravando: true }); });
         const semCliente = novos.filter(n => !n.contratoId).length;
-        toast(`${novos.length} ${novos.length === 1 ? 'boleto lido' : 'boletos lidos'}${semCliente ? `, ${semCliente} sem cliente` : ''}${criados ? `; ${criados} ${criados === 1 ? 'cliente entrou' : 'clientes entraram'} nos honorários` : ''}.`);
-      } catch (e) { falhou(e, 'Não consegui ler os boletos.'); } finally { setLendo(null); }
+        toast(`${novos.length} ${novos.length === 1 ? 'boleto lido' : 'boletos lidos'}${semCliente ? `, ${semCliente} sem cliente` : ''}${criados ? `; ${criados} ${criados === 1 ? 'cliente entrou' : 'clientes entraram'} nos honorários` : ''}${jaEstavam ? `; ${jaEstavam}` : ''}.`);
+      } catch (e) {
+        falhou(e, gravando ? `Entraram ${entraram} de ${novos.length} boletos${entraram ? `, até ${novos[entraram - 1].arquivo}` : ''}.` : 'Não consegui ler os boletos.');
+      } finally { setLendo(null); }
     },
 
     /** os boletos do mês que ficaram sem cliente (os que subiram antes da leitura nova) */
@@ -268,12 +280,9 @@ export function useLoteDeBoletos() {
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
       });
       if (!ok) return;
-      let feitos = 0;
-      for (const l of vao) {
-        try { await repo.excluir(l.boleto.id); feitos++; } catch (e) { falhou(e, 'Não consegui excluir ' + l.boleto.arquivo + '.'); }
-      }
+      const { feitos, erro } = await repo.excluirVarios(vao.map(l => l.boleto));
       setMarcadas(new Set());
-      toast(`${feitos} ${feitos === 1 ? 'boleto excluído' : 'boletos excluídos'}${feitos < n ? `; ${n - feitos} não saíram` : ''}.`);
+      toast(`${feitos} ${feitos === 1 ? 'boleto excluído' : 'boletos excluídos'}${feitos < n ? `; ${n - feitos} não ${n - feitos === 1 ? 'saiu' : 'saíram'}` : ''}.${erro ? ' ' + erro : ''}`);
     },
 
     /** abre o PDF do boleto numa aba nova */

@@ -2,7 +2,8 @@
 // mim"; "a data da nota = a da planilha"): lê o relatório de recebimentos do banco (código, nome, data, valor), acha cada
 // cliente na lista do escritório, traz o CPF/CNPJ, o e-mail e o telefone que o nads tem (como a busca da Nova nota), busca o
 // endereço dos CNPJs na Receita (um por vez, com pausa: a API pública limita) e mostra a prévia com a situação de cada linha.
-// Só as prontas vêm marcadas; "Emitir" pede uma nota por linha marcada (o robô emite), depois de confirmar o ambiente.
+// Só as prontas vêm marcadas (a repetida no arquivo, não: a pessoa marca se forem mesmo duas notas); "Emitir" pede uma
+// nota por linha marcada (o robô emite), depois de confirmar o ambiente.
 import { empresas, formatos, nfse } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -36,6 +37,8 @@ export interface LinhaImportada {
   tom: 'ok' | 'warn' | 'bad' | 'neutral';
   buscando: boolean;
   pronta: boolean;
+  /** pronta, mas o mesmo cliente já apareceu antes, no mesmo mês, neste arquivo: vem desmarcada */
+  repetida: boolean;
   marcada: boolean;
 }
 
@@ -130,6 +133,8 @@ export function useImportarPlanilha() {
   // a nota que já existe do cliente no mês da data (não conta a recusada nem a cancelada)
   const existentes = repo.notas().lista.filter(n => n.status !== 'erro' && n.status !== 'cancelada');
 
+  // cliente e mês das linhas de cima que estão prontas ou já foram pedidas (a com problema não conta)
+  const vistas = new Set<string>();
   const linhas: LinhaImportada[] = base.map((b, indice) => {
     const e = enderecos[doc(b)];
     const mes = b.rec.data.slice(0, 7);
@@ -150,15 +155,21 @@ export function useImportarPlanilha() {
       if (conferido.length) problema = conferido[0];
     }
     const pronta = !problema;
+    const chave = b.rec.codigo + ' ' + mes;
+    const repetida = pronta && vistas.has(chave);
+    if (pronta || pedidas[indice]) vistas.add(chave);
     return {
       indice, codigo: b.rec.codigo, cliente: b.empresa?.nome || b.rec.nome, documento: b.documento, valor: b.rec.valor, data: b.rec.data,
-      descricao: nfse.descricaoPadrao(b.rec.data, config.descricao), problema, situacao: pronta ? 'Pronta' : problema, tom: pronta ? 'ok' : tom, buscando, pronta,
-      marcada: pronta && (marcas[indice] ?? true),
+      descricao: nfse.descricaoPadrao(b.rec.data, config.descricao), problema, situacao: repetida ? 'Repetida neste arquivo' : pronta ? 'Pronta' : problema, tom: repetida ? 'warn' : pronta ? 'ok' : tom, buscando, pronta, repetida,
+      marcada: pronta && (marcas[indice] ?? !repetida),
     };
   });
 
   const prontas = linhas.filter(l => l.pronta);
   const marcadas = linhas.filter(l => l.marcada);
+  // o Marcar todas não leva as repetidas: essas, só uma a uma
+  const semRepetir = prontas.filter(l => !l.repetida);
+  const todasMarcadas = semRepetir.length > 0 && semRepetir.every(l => l.marcada);
   const totalMarcado = marcadas.reduce((s, l) => s + l.valor, 0);
   const feitos = cnpjs.filter(c => enderecos[c] && enderecos[c].estado !== 'buscando').length;
   const falharam = cnpjs.filter(c => enderecos[c]?.estado === 'falhou');
@@ -200,12 +211,11 @@ export function useImportarPlanilha() {
     enderecos: { feitos, total: cnpjs.length, andando: cnpjs.length > 0 && feitos < cnpjs.length, falharam: falharam.length },
     buscarDeNovo: () => { void buscarEnderecos(falharam, rodada.current); },
     marcar(indice: number) {
-      if (linhas[indice]?.pronta) setMarcas(m => ({ ...m, [indice]: !(m[indice] ?? true) }));
+      if (linhas[indice]?.pronta) setMarcas(m => ({ ...m, [indice]: !(m[indice] ?? !linhas[indice].repetida) }));
     },
-    todasMarcadas: prontas.length > 0 && marcadas.length === prontas.length,
+    todasMarcadas,
     marcarTodas() {
-      const marcar = marcadas.length !== prontas.length;
-      setMarcas(Object.fromEntries(prontas.map(l => [l.indice, marcar])));
+      setMarcas(Object.fromEntries(prontas.map(l => [l.indice, !todasMarcadas && (!l.repetida || l.marcada)])));
     },
     marcadas: marcadas.length, totalMarcado, progresso, emitir,
   };

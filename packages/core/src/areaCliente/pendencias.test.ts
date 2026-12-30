@@ -1,7 +1,7 @@
 // O que falta o cliente mandar (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei).
 import { describe, expect, it } from 'vitest';
 import { guiaDoComprovante, nomeComPrefixo } from './comprovanteDaGuia';
-import { competenciaDoEnvio, documentoDoEnvio, envioDaPendencia, pendenciasDoMes, prefixoDoReenvio } from './pendencias';
+import { competenciaDoEnvio, documentoDoEnvio, envioDaPendencia, pendenciasDoMes, prefixoDoReenvio, prefixoDoSolto } from './pendencias';
 
 describe('o que falta mandar', () => {
   it('os títulos do NADS, o tipo do envio e os ids estáveis', () => {
@@ -43,6 +43,17 @@ describe('qual documento o envio baixa e o que o aviso abre (22/11/2026)', () =>
     const nome = nomeComPrefixo(p.prefixo!, 'extrato.pdf');
     expect(nome).toBe('Aplicação - extrato.pdf');
     expect(documentoDoEnvio(p.tipo, nome)).toBe('aplicacao');
+  });
+  it('o mês do arquivo recusado não vale pelo do novo (30/12/2026)', () => {
+    const dezembro = new Date(2026, 11, 30);
+    const mes = (tipo: string, recusado: string, novo: string) => competenciaDoEnvio(tipo, dezembro, nomeComPrefixo(prefixoDoSolto(recusado), novo));
+    expect(mes('extrato', 'Extrato 10-2026.pdf', 'Extrato 11-2026.pdf')).toBe('2026-11');
+    expect(mes('comprovante', 'Pagamentos 10.2026.pdf', 'Pagamentos 11-2026.pdf')).toBe('2026-11');
+    expect(mes('extrato', '10-2026.pdf', 'foto.pdf')).toBe('2026-11');
+    expect(mes('extrato', 'Extrato 24-10-2026 a 09-2026.pdf', 'Extrato 12-2026.pdf')).toBe('2026-12');
+    // um recusado não se confunde com o outro, e o da Relação guarda o mês certo
+    expect(prefixoDoSolto('Extrato 10-2026.pdf')).not.toBe(prefixoDoSolto('Extrato 11-2026.pdf'));
+    expect(prefixoDoSolto('Relação 10-2026 entradas - nota.xml')).toBe('Relação 10-2026 entradas - nota - ');
   });
   it('o reenvio do recusado leva o prefixo de novo: a aplicação e a guia do comprovante', () => {
     const aplicacao = nomeComPrefixo(prefixoDoReenvio('extrato', 'Aplicação - a.pdf'), 'novo.pdf');

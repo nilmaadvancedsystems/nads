@@ -32,6 +32,8 @@ process.on('unhandledRejection', e => log('erro não tratado (segui rodando):', 
   const apenas = arg('--apenas', null);
   // vários filtros separados por vírgula: qualquer um vale (05/11/2026: o reprocesso automático dos últimos dias)
   const filtros = apenas ? String(apenas).split(',').map(x => x.trim().toUpperCase()).filter(Boolean) : [];
+  // o G: ainda não montou: sair com erro, senão a rodada vazia conta como feita (reprocesso-pedido.js tenta de novo)
+  try { fs.readdirSync(pastaNi); } catch (e) { log('não consegui ler ' + pastaNi + ': ' + e.message); process.exit(3); }
   const naPasta = A.arquivosDosNaoIdentificados(pastaNi);
   const todos = naPasta.filter(r => !filtros.length || filtros.some(f => f === '*' || r.toUpperCase().includes(f)));
   log('em NÃO IDENTIFICADOS: ' + todos.length + ' arquivos · ' + (APLICAR ? 'PRODUÇÃO' : 'simulação'));

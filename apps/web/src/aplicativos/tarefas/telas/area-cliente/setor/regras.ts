@@ -255,8 +255,10 @@ export interface LinhaDoMes {
   paraConferir: number;
   /** o que chegou: 'Notas de entrada', 'Extrato Sicoob' */
   documentos: string[];
-  /** o aviso "Enviar para a contabilidade" deste mês que ainda está aberto ('' = o cliente não avisou) */
+  /** o aviso "Enviar para a contabilidade" deste mês que ainda está aberto ('' = o cliente não avisou); com mais de um, o mais novo */
   avisoId: string;
+  /** todos os avisos abertos deste mês, o mais novo primeiro (o cliente que manda mais arquivos avisa de novo) */
+  avisoIds: string[];
   desde: string;
   dias: number;
   tom: Tom;
@@ -317,11 +319,13 @@ export function filaDoSetor(d: {
   );
   // o aviso "Enviar para a contabilidade" entra na linha do mês da empresa; sem arquivo esperando, a linha existe só por ele
   const avisos = setor !== 'dp' ? doSetor.filter(c => vezDoPedido(c) && tipoDoPedido(c) === 'envio') : [];
+  // o mais novo primeiro: é o que traz a lista completa do mês
+  avisos.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   const meses = new Map<string, LinhaDoMes>();
   for (const l of lotes) {
     const dias = diasDesde(l.desde, agora);
     meses.set(l.codigo + ':' + l.competencia, { chave: 'mes:' + l.codigo + ':' + l.competencia, codigo: l.codigo, empresa: l.empresa, competencia: l.competencia,
-      paraConferir: l.quantos, documentos: l.documentos, avisoId: '', desde: l.desde, dias, tom: tomDaEspera('equipe', dias) });
+      paraConferir: l.quantos, documentos: l.documentos, avisoId: '', avisoIds: [], desde: l.desde, dias, tom: tomDaEspera('equipe', dias) });
   }
   for (const c of avisos) {
     const e = envioAvisado(c)!;
@@ -329,10 +333,10 @@ export function filaDoSetor(d: {
     for (const codigo of c.codigos.length ? [c.codigos[0]] : []) {
       const chave = codigo + ':' + e.competencia;
       const ja = meses.get(chave);
-      if (ja) { ja.avisoId = c.id; continue; }
+      if (ja) { ja.avisoId ||= c.id; ja.avisoIds.push(c.id); continue; }
       const dias = diasDesde(c.criadoEm, agora);
       meses.set(chave, { chave: 'mes:' + chave, codigo, empresa: c.empresa, competencia: e.competencia, paraConferir: 0, documentos,
-        avisoId: c.id, desde: c.criadoEm, dias, tom: tomDaEspera('equipe', dias) });
+        avisoId: c.id, avisoIds: [c.id], desde: c.criadoEm, dias, tom: tomDaEspera('equipe', dias) });
     }
   }
   fila.meses = [...meses.values()].sort(maisAntigoPrimeiro);
@@ -388,7 +392,9 @@ export function mesDaEmpresa(e: { codigo: number; nome: string }, rel: RelacaoDa
   const itens = ac.relacaoDaEmpresa(rel.empresa, rel.desmarcados, competencia);
   const linha = (item: { id: string; rotulo: string }, arquivos: readonly RecebidoDoCliente[], nome: (n: string) => string): ItemDoMes => {
     const marcado = rel.conferidos.includes(competencia + ':' + item.id);
-    const situacao = ac.situacaoDoItem(envios, item.id, competencia, marcado);
+    // um arquivo aprovado não confere os outros do mesmo documento que ainda esperam (o cliente continua lendo "conferido")
+    const noCliente = ac.situacaoDoItem(envios, item.id, competencia, marcado);
+    const situacao = !marcado && noCliente === 'conferido' && arquivos.some(esperaConferir) ? 'enviado' : noCliente;
     return { item: { id: item.id, rotulo: item.rotulo }, situacao, arquivos: arquivos.map(r => ({ r, nome: nome(r.nome) })), peloArquivo: !marcado && situacao === 'conferido' };
   };
   const linhas = itens.map(i => linha(i, ac.enviosDoItem(envios, i.id, competencia) as RecebidoDoCliente[], ac.nomeNaListaDaRelacao));

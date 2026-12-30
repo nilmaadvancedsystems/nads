@@ -151,12 +151,16 @@ export function useSolicitacoes() {
       if (anexo && codigo == null) { toast('Esta solicitação não tem o código da empresa; não dá para anexar o arquivo.'); return; }
       setEnviando(true);
       try {
-        let nomeFinal: string | null = null;
-        if (anexo && codigo != null) nomeFinal = (await envio.enviar(anexo, { codigo, nome: c.empresa }, area)).nomeFinal;
-        await repo.responder(c.id, textoDaResposta(resposta, nomeFinal));
-        if (concluir) await repo.mudarSituacao(c.id, 'concluido');
+        const enviado = anexo && codigo != null ? await envio.enviar(anexo, { codigo, nome: c.empresa }, area) : null;
+        await repo.responder(c.id, textoDaResposta(resposta, enviado?.nomeFinal ?? null));
+        // já chegou ao cliente: o texto e o anexo saem da caixa mesmo que concluir falhe, para não irem em dobro
         setResposta(''); setAnexo(null); setAreaEscolhida(null);
-        toast((concluir ? 'Respondida e concluída.' : 'Resposta enviada ao cliente.') + (nomeFinal ? ' O arquivo aparece para o cliente em até 30 min.' : ''));
+        const doArquivo = !enviado ? '' : enviado.comoGuia ? ' O arquivo é uma guia: o cliente vê em Minhas guias.' : ' O arquivo aparece para o cliente em até 30 min.';
+        if (concluir) {
+          try { await repo.mudarSituacao(c.id, 'concluido'); }
+          catch (e) { toast('A resposta foi enviada, mas não deu para concluir: ' + mensagemDoErro(e)); return; }
+        }
+        toast((concluir ? 'Respondida e concluída.' : 'Resposta enviada ao cliente.') + doArquivo);
       }
       catch (e) { toast('Não deu para responder: ' + mensagemDoErro(e)); }
       finally { setEnviando(false); }

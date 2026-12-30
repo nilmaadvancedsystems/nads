@@ -109,6 +109,15 @@ describe('o PDF da guia', () => {
   it('o vencimento ao lado de "vencimento" não vira competência', () => {
     expect(competenciaDoPdf('Vencimento 10/2026 competência 08/2026')).toBe('2026-08');
   });
+  it('o vencimento de "Pagar este documento até" e o do layout em colunas, sem pegar a data da apuração nem a de emissão', () => {
+    expect(vencimentoDoPdf('Pagar este documento até 21/12/2026 Valor Total R$ 10,00')).toBe('2026-12-21');
+    expect(vencimentoDoPdf('Número do Documento 07.20 Pagar este documento até: 21/12/2026')).toBe('2026-12-21');
+    expect(vencimentoDoPdf('Período de Apuração Data de Vencimento Número do Documento Novembro/2026 21/12/2026 07.20')).toBe('2026-12-21');
+    expect(vencimentoDoPdf('Período de Apuração Data de Vencimento Número do Documento Pagar este documento até\n11/2026 21/12/2026')).toBe('2026-12-21');
+    // a primeira data das colunas pode ser a da apuração: em branco
+    expect(vencimentoDoPdf('Período de Apuração Número do Documento Pagar este documento até 30/11/2026 21/12/2026')).toBeNull();
+    expect(vencimentoDoPdf('Período de Apuração Data de Emissão Número do Documento Novembro/2026 10/12/2026')).toBeNull();
+  });
   it('o PIX do escritório confere o CRC; a chave vai como o Banco Central pede', () => {
     const pix = pixCopiaECola('11.222.333/0001-81', 'Escritório Exemplo', 'Cidade', 150);
     expect(pixValido(pix)).toBe(true);

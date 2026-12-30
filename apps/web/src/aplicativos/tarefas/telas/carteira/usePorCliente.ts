@@ -1,12 +1,13 @@
 // Financeiro › Equipe › Por cliente (Vitor, 19/11/2026: "o agrupamento por clientes daquele mes... uma tela que eu consiga ver quais
 // sao as transacoes: Insumos e [os servicos] que foram daquele mes para aquele cliente"; "Nao a comissao, o servico completo"): os
 // insumos e os serviços do mês, pela data de cada um, juntos por cliente (o do Cadastro pelo código; o avulso pelo nome).
-// Os serviços vêm das comissões registradas: a comissão de um serviço feito no mês entra no pagamento do mês seguinte (ou no
-// mesmo, a retroativa do Financeiro), então as duas competências são lidas e fica o que tem a data no mês.
+// Os serviços vêm das comissões registradas, pela data. As duas competências de sempre (o mês, a retroativa do Financeiro, e o
+// seguinte) são ouvidas ao vivo; a registrada bem depois (o Diretor e o Dono não têm a trava do mês) é paga em outro mês e vem
+// de uma leitura pela data, ao abrir o mês.
 import { carteira, formatos } from '@nads/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useCarteira, useInsumos as useRepoDosInsumos } from '../../dados/repo';
-import { useMes } from './comum';
+import { mensagem, useMes } from './comum';
 
 const mesSeguinte = (mes: string) => {
   const [a, m] = mes.split('-').map(Number);
@@ -26,6 +27,14 @@ export function usePorCliente() {
   const [aberto, setAberto] = useState('');
   const doMes = repo.comissoesDoMes(m.mes);
   const doSeguinte = repo.comissoesDoMes(mesSeguinte(m.mes));
+  const [lidas, setLidas] = useState<{ repo: typeof repo; mes: string; lista: carteira.Comissao[]; erro: string } | null>(null);
+  useEffect(() => {
+    let vale = true;
+    const guardar = (lista: carteira.Comissao[], erro: string) => { if (vale) setLidas({ repo, mes: m.mes, lista, erro }); };
+    repo.comissoesFeitasEm(m.mes).then(l => guardar(l, ''), e => guardar([], mensagem(e, 'Não consegui ler os serviços do mês.')));
+    return () => { vale = false; };
+  }, [repo, m.mes]);
+  const pelaData = lidas && lidas.repo === repo && lidas.mes === m.mes ? lidas : null;
   const insumos = repoInsumos.insumosDoMes(m.mes);
   const tipos = repoInsumos.tipos();
 
@@ -38,7 +47,9 @@ export function usePorCliente() {
       return c;
     };
     const vistas = new Set<string>();
-    for (const x of [...doMes.lista, ...doSeguinte.lista]) {
+    // da leitura, só as de outra competência: as duas ouvidas ao vivo valem mais (a excluída agora não volta)
+    const deOutroMes = (pelaData?.lista ?? []).filter(x => x.competencia !== m.mes && x.competencia !== mesSeguinte(m.mes));
+    for (const x of [...doMes.lista, ...doSeguinte.lista, ...deOutroMes]) {
       if (vistas.has(x.id) || !x.data.startsWith(m.mes) || x.situacao === 'recusada') continue;
       vistas.add(x.id);
       const c = doCliente(x.clienteCodigo ?? null, x.cliente);
@@ -59,14 +70,14 @@ export function usePorCliente() {
       c.insumos.sort((a, b) => a.data.localeCompare(b.data));
     }
     return [...porChave.values()].sort((a, b) => (b.totalServicos + b.totalInsumos) - (a.totalServicos + a.totalInsumos) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  }, [doMes.lista, doSeguinte.lista, insumos.lista, tipos.lista, m.mes]);
+  }, [doMes.lista, doSeguinte.lista, pelaData, insumos.lista, tipos.lista, m.mes]);
 
   const q = formatos.normalizarTexto(busca).trim();
   const lista = q ? clientes.filter(c => formatos.normalizarTexto(c.nome).includes(q) || String(c.codigo ?? '').startsWith(q)) : clientes;
   return {
     m, busca, setBusca, lista, exemplos: repo.exemplos || repoInsumos.exemplos,
-    carregada: doMes.carregada && doSeguinte.carregada && insumos.carregada,
-    erro: doMes.erro || doSeguinte.erro || insumos.erro,
+    carregada: doMes.carregada && doSeguinte.carregada && !!pelaData && insumos.carregada,
+    erro: doMes.erro || doSeguinte.erro || pelaData?.erro || insumos.erro,
     totais: {
       clientes: clientes.length,
       servicos: clientes.reduce((s, c) => s + c.totalServicos, 0),

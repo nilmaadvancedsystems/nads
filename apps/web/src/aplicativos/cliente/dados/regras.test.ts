@@ -335,7 +335,7 @@ describe('o que o aviso do sino carrega para abrir o lugar certo', () => {
       { id: 'b', nome: 'Comprovante FGTS 10-2026 - x.pdf', tipo: 'comprovante', tamanho: 1, recebidoEm: hoje.toISOString(), recusa },
       { id: 'c', nome: 'sicoob.pdf', tipo: 'extrato', tamanho: 1, recebidoEm: hoje.toISOString(), recusa },
     ] }, hoje, g => g.tipo);
-    expect(n.map(x => x.prefixo)).toEqual(['Aplicação - ', 'Comprovante FGTS 10-2026 - ', undefined]);
+    expect(n.map(x => x.prefixo)).toEqual(['Aplicação - ', 'Comprovante FGTS 10-2026 - ', 'sicoob - ']);
   });
 });
 
@@ -395,7 +395,7 @@ describe('o documento recusado no sino', () => {
   const envio = (em: string) => ({ id: 'e1', nome: 'extrato.pdf', tipo: 'extrato' as const, tamanho: 1, recebidoEm: '2026-11-01T10:00:00Z', recusa: { motivo: 'É de outro mês', em } });
   it('aparece com o motivo e abre o envio no mesmo tipo', () => {
     const n = notificacoes({ ...base, envios: [envio('2026-11-20T10:00:00Z')] }, new Date('2026-11-22T12:00:00Z'), g => g.tipo);
-    expect(n).toEqual([{ id: 'rec-e1', titulo: 'Documento recusado', texto: 'extrato.pdf: É de outro mês', ir: 'documentos', enviar: 'extrato' }]);
+    expect(n).toEqual([{ id: 'rec-e1', titulo: 'Documento recusado', texto: 'extrato.pdf: É de outro mês', ir: 'documentos', enviar: 'extrato', prefixo: 'extrato - ' }]);
   });
   it('some depois de 30 dias', () => {
     expect(notificacoes({ ...base, envios: [envio('2026-10-01T10:00:00Z')] }, new Date('2026-11-22T12:00:00Z'), g => g.tipo)).toEqual([]);

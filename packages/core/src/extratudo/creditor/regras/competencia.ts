@@ -78,7 +78,7 @@ export function titulosForaDaCompetencia(titulos: Titulo[], c: Competencia): Tit
 
 /**
  * Os relatórios de cada mês num só (a liquidação por período): os grupos um atrás do outro, renumerados (grupos e
- * títulos), e os totais somados.
+ * títulos), e os totais somados. O formato fica quando é o mesmo em todos (é dele que sai a conta banco; 30/12/2026).
  */
 export function juntarRelatorios(rels: readonly RelatorioBanco[]): RelatorioBanco {
   if (rels.length === 1) return rels[0];
@@ -86,8 +86,10 @@ export function juntarRelatorios(rels: readonly RelatorioBanco[]): RelatorioBanc
   const grupos: Grupo[] = rels.flatMap(r => r.grupos.map(g => ({ ...g, id: idGrupo++, titulos: g.titulos.map(t => ({ ...t, id: idTitulo++ })) })));
   const soma = (k: keyof RelatorioBanco['totalGeral']) =>
     rels.some(r => r.totalGeral[k] == null) ? null : Math.round(rels.reduce((a, r) => a + (r.totalGeral[k] as number), 0) * 100) / 100;
+  const formato = rels[0]?.formato;
   return {
     grupos,
+    ...(formato && rels.every(r => r.formato === formato) ? { formato } : {}),
     totalGeral: { valor: soma('valor'), mora: soma('mora'), desconto: soma('desconto'), outros: soma('outros'), cobrado: soma('cobrado') },
     registrosGeral: rels.some(r => r.registrosGeral == null) ? null : rels.reduce((a, r) => a + (r.registrosGeral as number), 0),
     ignorados: rels.reduce((a, r) => a + r.ignorados, 0),

@@ -91,8 +91,8 @@ export function Lancamentos() {
           </div>
           {/* o do fim do último mês não dá para dizer que o banco não creditou (28/12/2026) */}
           <p className="hint" style={{ margin: '0 0 8px' }}>{vm.semCredito.some(t => t.noFimDoMes)
-            ? 'Não achei crédito (CRÉD.LIQ.COBRANÇA) para estes títulos nos meses escolhidos, e não vieram de um TD: ficam fora do arquivo. Os marcados com * são dos últimos 7 dias de ' + vm.ultimoMes + ' e podem ter sido creditados no começo do mês seguinte: fazendo os dois meses juntos, ele casa. Confira no extrato.'
-            : 'O banco não creditou estes títulos na conta (nenhum CRÉD.LIQ.COBRANÇA soma o valor, e não vieram de um TD): ficam fora do arquivo. Confira no extrato.'}</p>
+            ? 'Não achei crédito de liquidação de cobrança para estes títulos nos meses escolhidos, e não vieram de um TD: ficam fora do arquivo. Os marcados com * são dos últimos 7 dias de ' + vm.ultimoMes + ' e podem ter sido creditados no começo do mês seguinte: fazendo os dois meses juntos, ele casa. Confira no extrato.'
+            : 'O banco não creditou estes títulos na conta (nenhum crédito de liquidação de cobrança soma o valor, e não vieram de um TD): ficam fora do arquivo. Confira no extrato.'}</p>
           <div className="table-wrap" style={{ maxHeight: 'none' }}>
             <table className="table-compact">
               <thead><tr><th>Liquidação</th><th>NF</th><th>Cliente</th><th className="num">Valor</th></tr></thead>
@@ -117,7 +117,7 @@ export function Lancamentos() {
               <thead><tr><th>Data</th><th>Histórico</th><th className="num">Valor</th></tr></thead>
               <tbody>
                 {vm.creditosSemTitulo.map((c, i) => (
-                  <tr key={i}><td>{c.data}</td><td className="wrap">{c.historico || 'CRÉD.LIQ.COBRANÇA'}</td><td className="num">{cr.reais(c.valor)}</td></tr>
+                  <tr key={i}><td>{c.data}</td><td className="wrap">{c.historico || 'Liquidação de cobrança'}</td><td className="num">{cr.reais(c.valor)}</td></tr>
                 ))}
               </tbody>
             </table>

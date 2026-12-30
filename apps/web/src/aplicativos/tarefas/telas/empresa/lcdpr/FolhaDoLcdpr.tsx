@@ -9,6 +9,7 @@ export const FORMULARIO_DA_FOLHA = 'lcdpr-folha-form';
 
 export function FolhaDoLcdpr({ vm }: { vm: VmDaFolha }) {
   if (vm.carregando) return <p className="hint">Carregando a folha…</p>;
+  if (vm.erroDosMeses) return <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{vm.erroDosMeses}</p>;
   if (vm.marcando) {
     return (
       <form id={FORMULARIO_DA_FOLHA} className="lcdpr-folha" onSubmit={e => { e.preventDefault(); void vm.gravar(); }}>
