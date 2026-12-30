@@ -438,7 +438,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         if (!tarefa || agindo) return;
         setAgindo(true);
         try {
-          if (id === 'confirmarRecebimento') { await repo.salvar(tarefa.id, { status: 'concluida' }); toast('Recebimento confirmado.'); voltar(); }
+          if (id === 'confirmarRecebimento') { await repo.salvar(tarefa.id, { status: 'andamento' }); toast('Recebimento confirmado. A tarefa fica aberta até você concluir.'); }
+          if (id === 'concluirEnvio') { await repo.salvar(tarefa.id, { status: 'concluida' }); toast('Tarefa concluída. Ela fica em Concluídas.'); voltar(); }
           if (id === 'enviarDocumentos') { await repo.salvar(tarefa.id, { entrega: 'enviada' }); toast('Enviado para ' + tarefa.criadaPor.nome + ' conferir.'); }
           if (id === 'confirmarTudo') { await repo.salvar(tarefa.id, { status: 'concluida' }); toast('Tarefa concluída.'); voltar(); }
           if (id === 'contestar') {

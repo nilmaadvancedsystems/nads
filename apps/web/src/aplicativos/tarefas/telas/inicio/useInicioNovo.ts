@@ -327,7 +327,7 @@ export function useInicioNovo() {
       return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'contestou os documentos de', linha2: 'Falta mandar', curto: primeiro(t.criadaPor.nome) + ' contestou os documentos', em, estado }];
     if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && d.requerDocumentos(t) && t.entrega !== 'enviada')
       return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', linha2: 'Para você enviar', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em, estado }];
-    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && !d.requerDocumentos(t))
+    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && !d.requerDocumentos(t) && !d.recebimentoConfirmado(t))
       return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'enviou documentos em', linha2: 'Para você conferir', curto: primeiro(t.criadaPor.nome) + ' enviou documentos', em, estado }];
     if (t.criadaPor.uid === uid && t.responsavel.uid !== uid && d.requerDocumentos(t) && t.entrega === 'enviada')
       return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: claras ? 'enviou os documentos de' : 'respondeu ao seu pedido em', linha2: 'Os que você pediu', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em, estado }];

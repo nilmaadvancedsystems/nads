@@ -634,6 +634,16 @@ export const pedeDocumentos = (t: Pick<TarefaDelegada, 'tipo'>): boolean => t.ti
 export const requerDocumentos = (t: Pick<TarefaDelegada, 'tipo'>): boolean => t.tipo === 'documentos';
 /** O envio de documentos: quem recebe baixa e confirma o recebimento. */
 export const enviaDocumentos = (t: Pick<TarefaDelegada, 'tipo'>): boolean => t.tipo === 'envio';
+const CONFIRMOU_O_RECEBIMENTO = 'Confirmou o recebimento';
+/**
+ * O envio com o recebimento confirmado. Confirmar só passa a tarefa para Em andamento (30/12/2026, o dono: "quero que quando ele
+ * clique em salvar não suma e quando conclua fique na parte de concluídas"): antes já concluía, e ela sumia da lista de quem
+ * ainda tinha o que fazer com os documentos. Concluir é outro botão.
+ */
+export const recebimentoConfirmado = (t: Pick<TarefaDelegada, 'tipo' | 'status'> & Partial<Pick<TarefaDelegada, 'historico'>>): boolean =>
+  enviaDocumentos(t) && (t.status !== 'pendente' || !!t.historico?.some(h => h.texto === CONFIRMOU_O_RECEBIMENTO));
+/** A tarefa entra nas listas das Tarefas: os documentos em aberto ficam só na aba Documentos; os encerrados, também nas Concluídas. */
+export const naListaDasTarefas = (t: Pick<TarefaDelegada, 'tipo' | 'status'>): boolean => !pedeDocumentos(t) || !emAberto(t);
 
 /**
  * Quem recebe os documentos da tarefa (Vitor, 16/11/2026: "os documentos enviados para pessoa, dê a opção de quem recebeu, baixar
@@ -698,16 +708,16 @@ const ENVIOU_OS_DOCUMENTOS = 'Enviou os documentos para conferir';
 const CONTESTOU_OS_DOCUMENTOS = 'Contestou os documentos';
 
 /** Os botões dos documentos, de quem está com a tarefa agora. */
-export type AcaoDosDocumentos = 'confirmarRecebimento' | 'enviarDocumentos' | 'repassar' | 'contestar' | 'confirmarTudo';
+export type AcaoDosDocumentos = 'confirmarRecebimento' | 'concluirEnvio' | 'enviarDocumentos' | 'repassar' | 'contestar' | 'confirmarTudo';
 
 /**
- * O envio: quem recebe confirma o recebimento. O requerer: quem recebe envia os documentos (com algum arquivo ou link) ou
+ * O envio: quem recebe confirma o recebimento e, terminado, conclui. O requerer: quem recebe envia os documentos (com algum arquivo ou link) ou
  * repassa; enviado, quem pediu contesta ou confirma que veio tudo (e a tarefa conclui). Encerrada, nada.
  */
-export function acoesDosDocumentos(t: Pick<TarefaDelegada, 'tipo' | 'status' | 'entrega' | 'criadaPor' | 'responsavel' | 'anexos' | 'links'>, uid: string): { id: AcaoDosDocumentos; rotulo: string }[] {
+export function acoesDosDocumentos(t: Pick<TarefaDelegada, 'tipo' | 'status' | 'entrega' | 'criadaPor' | 'responsavel' | 'anexos' | 'links'> & Partial<Pick<TarefaDelegada, 'historico'>>, uid: string): { id: AcaoDosDocumentos; rotulo: string }[] {
   if (!uid || !emAberto(t)) return [];
   const recebeu = t.responsavel.uid === uid, pediu = t.criadaPor.uid === uid;
-  if (enviaDocumentos(t)) return recebeu ? [{ id: 'confirmarRecebimento', rotulo: 'Confirmar recebimento' }] : [];
+  if (enviaDocumentos(t)) return !recebeu ? [] : recebimentoConfirmado(t) ? [{ id: 'concluirEnvio', rotulo: 'Concluir' }] : [{ id: 'confirmarRecebimento', rotulo: 'Confirmar recebimento' }];
   if (!requerDocumentos(t)) return [];
   if (t.entrega === 'enviada') return pediu ? [{ id: 'contestar', rotulo: 'Contestar' }, { id: 'confirmarTudo', rotulo: 'Veio tudo, concluir' }] : [];
   if (!recebeu || pediu) return [];
@@ -716,8 +726,9 @@ export function acoesDosDocumentos(t: Pick<TarefaDelegada, 'tipo' | 'status' | '
 }
 
 /** Onde estão os documentos, em uma frase (o aviso no alto da tarefa). */
-export function situacaoDosDocumentos(t: Pick<TarefaDelegada, 'tipo' | 'status' | 'entrega' | 'visualizadaEm' | 'responsavel'> & Partial<Pick<TarefaDelegada, 'pareceres' | 'criadaPor'>>): string {
-  if (enviaDocumentos(t)) return t.status === 'concluida' ? t.responsavel.nome + ' confirmou o recebimento.' : t.visualizadaEm ? t.responsavel.nome + ' visualizou e ainda não confirmou o recebimento.' : t.responsavel.nome + ' ainda não visualizou.';
+export function situacaoDosDocumentos(t: Pick<TarefaDelegada, 'tipo' | 'status' | 'entrega' | 'visualizadaEm' | 'responsavel'> & Partial<Pick<TarefaDelegada, 'pareceres' | 'criadaPor' | 'historico'>>): string {
+  if (enviaDocumentos(t)) return t.status === 'concluida' ? t.responsavel.nome + ' confirmou o recebimento e concluiu.' : t.status === 'cancelada' ? 'Cancelado.'
+    : recebimentoConfirmado(t) ? t.responsavel.nome + ' confirmou o recebimento e ainda não concluiu.' : t.visualizadaEm ? t.responsavel.nome + ' visualizou e ainda não confirmou o recebimento.' : t.responsavel.nome + ' ainda não visualizou.';
   if (!requerDocumentos(t)) return '';
   if (t.status === 'concluida') return 'Concluído: veio tudo.';
   if (t.status === 'cancelada') return 'Cancelado.';
@@ -746,8 +757,8 @@ export function passoDosDocumentos(t: Pick<TarefaDelegada, 'tipo' | 'entrega' | 
 export const LEMBRETE_DE_RECEBIMENTO_MS = 10 * 60_000;
 
 /** O envio que a pessoa já visualizou e ainda não confirmou: o sistema pede a confirmação. */
-export const lembraDeConfirmar = (t: Pick<TarefaDelegada, 'tipo' | 'status' | 'visualizadaEm' | 'responsavel' | 'criadaPor'>, uid: string): boolean =>
-  !!uid && enviaDocumentos(t) && emAberto(t) && !!t.visualizadaEm && t.responsavel.uid === uid && t.criadaPor.uid !== uid;
+export const lembraDeConfirmar = (t: Pick<TarefaDelegada, 'tipo' | 'status' | 'visualizadaEm' | 'responsavel' | 'criadaPor'> & Partial<Pick<TarefaDelegada, 'historico'>>, uid: string): boolean =>
+  !!uid && enviaDocumentos(t) && emAberto(t) && !recebimentoConfirmado(t) && !!t.visualizadaEm && t.responsavel.uid === uid && t.criadaPor.uid !== uid;
 
 /** O pedido de documentos com anexo e em aberto: quem recebeu já pode confirmar que anexou tudo. */
 export const podeConfirmarDocumentos = (t: Pick<TarefaDelegada, 'tipo' | 'anexos' | 'status'>): boolean => requerDocumentos(t) && t.anexos.length > 0 && emAberto(t);
@@ -856,9 +867,11 @@ export function historicoDaMudanca(antes: TarefaDelegada, r: Rascunho, por: stri
     if (r.entrega === 'enviada') linhas.push(ENVIOU_OS_DOCUMENTOS);
     if (r.entrega === 'contestada') linhas.push(CONTESTOU_OS_DOCUMENTOS);
   }
-  if (r.status !== antes.status && r.status === 'concluida' && enviaDocumentos(antes)) linhas.push('Confirmou o recebimento');
+  // confirmar (Em andamento) é uma linha só; concluir direto, sem ter confirmado, são as duas
+  const confirmaAgora = r.status !== antes.status && (r.status === 'concluida' || r.status === 'andamento') && enviaDocumentos(antes) && !recebimentoConfirmado(antes);
+  if (confirmaAgora) linhas.push(CONFIRMOU_O_RECEBIMENTO);
   if (r.status !== antes.status && r.status === 'concluida' && requerDocumentos(antes) && antes.entrega === 'enviada') linhas.push('Conferiu: veio tudo');
-  if (r.status !== antes.status) linhas.push(linhaDoStatus(antes.status, r.status));
+  if (r.status !== antes.status && !(confirmaAgora && r.status === 'andamento')) linhas.push(linhaDoStatus(antes.status, r.status));
   if (r.prioridade !== antes.prioridade) linhas.push('Mudou a prioridade de ' + rotuloDaPrioridade(antes.prioridade) + ' para ' + rotuloDaPrioridade(r.prioridade));
   if (r.prazo !== antes.prazo || r.prazoHora !== antes.prazoHora) {
     if (!antes.prazo) linhas.push('Pôs o prazo ' + prazoComHora(r));

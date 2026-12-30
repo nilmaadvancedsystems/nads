@@ -57,7 +57,7 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
   const concluirComPergunta = useConcluirComPergunta();
   const lidas = repo.lista();
   const { carregadas, erro } = lidas;
-  const todas = opcoes.documentos ? lidas.tarefas.filter(d.pedeDocumentos) : opcoes.semDocumentos ? lidas.tarefas.filter(t => !d.pedeDocumentos(t)) : lidas.tarefas;
+  const todas = opcoes.documentos ? lidas.tarefas.filter(d.pedeDocumentos) : opcoes.semDocumentos ? lidas.tarefas.filter(d.naListaDasTarefas) : lidas.tarefas;
   const hoje = d.hojeIso();
   const agora = new Date().toTimeString().slice(0, 5);
   // a em andamento aparece Pausada nos intervalos (11:05–13:00 e 18:05–07:00); o banco segue Em andamento
