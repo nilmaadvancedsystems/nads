@@ -1,13 +1,13 @@
 // A relação de documentos do cadastro do nads até a tela do cliente (29/12/2026): o que o robô grava no espelho e o que a tela
 // lê de lá, com as duas pontas vendo a mesma lista.
 import { describe, expect, it } from 'vitest';
-import { cadastroDoDocumento, cadastroVazio, conferirNaRelacao, documentoDoCadastro, gravacaoDoCadastro, ligarRelacaoNaArea, marcarExtraNaRelacao, marcarNaRelacao, mudarRelacaoEmBloco, renomearNaRelacao } from '../empresas/cadastro/regras';
+import { cadastroDoDocumento, cadastroVazio, conferirNaRelacao, documentoDoCadastro, gravacaoDoCadastro, ligarRelacaoNaArea, marcarExtraNaRelacao, obrigarNaRelacao, marcarNaRelacao, mudarRelacaoEmBloco, renomearNaRelacao } from '../empresas/cadastro/regras';
 import type { CadastroDaEmpresa, ContaBancaria } from '../empresas/cadastro/tipos';
 import { parametrosFiscaisQueValem } from '../empresas/fiscal';
 import { guiaDoComprovante } from './comprovanteDaGuia';
 import { competenciaDoEnvio, documentoDoEnvio } from './pendencias';
 import { arquivoDaRelacao } from './chegada';
-import { andamentoDaRelacao, aplicarEscolhas, documentoProprio, documentosEmBloco, ehExtraDaRelacao, escolhasDaEmpresa, opcoesDaRelacao, prefixoDaRelacao, relacaoDaEmpresa, situacaoDoItem } from './relacaoDeDocumentos';
+import { pedidoDaEmpresa, andamentoDaRelacao, aplicarEscolhas, documentoProprio, documentosEmBloco, ehExtraDaRelacao, escolhasDaEmpresa, opcoesDaRelacao, prefixoDaRelacao, relacaoDaEmpresa, situacaoDoItem } from './relacaoDeDocumentos';
 import { lerRelacaoDoEspelho, relacaoDoCadastro, relacaoDoDocumentoDoCadastro } from './relacaoNoEspelho';
 
 const HOJE = new Date(2026, 11, 29);
@@ -173,8 +173,8 @@ describe('a lista personalizada', () => {
 
   it('em bloco: o Extrato é o de todos os bancos, e o que não foi escolhido fica como está', () => {
     const c = { ...base(), relacaoDesmarcados: ['saidas'], relacaoExtras: ['agua'] };
-    const r = aplicarEscolhas(opcoesDe(c), { desmarcados: c.relacaoDesmarcados, extras: c.relacaoExtras }, { extrato: false, energia: true, 'proprio-Frete': true });
-    expect(r).toEqual({ desmarcados: ['saidas', 'extrato-sicoob-1', 'extrato-bb-1'], extras: ['agua', 'energia', 'proprio-Frete'] });
+    const r = aplicarEscolhas(opcoesDe(c), { desmarcados: c.relacaoDesmarcados, extras: c.relacaoExtras }, { extrato: 'nao', energia: 'opcional', 'proprio-Frete': 'opcional' });
+    expect(r).toEqual({ desmarcados: ['saidas', 'extrato-sicoob-1', 'extrato-bb-1'], extras: ['agua', 'energia', 'proprio-Frete'], obrigatorios: [] });
     const d = mudarRelacaoEmBloco(c, r, 'Fulano', new Date(), 'Em bloco');
     expect(d.historico.length).toBe(1);
     // de novo não muda nada, e desfazer volta ao que era
@@ -185,6 +185,27 @@ describe('a lista personalizada', () => {
   it('começar igual a uma empresa leva a lista dela na língua do bloco', () => {
     const c = { ...base(), relacaoDesmarcados: ['saidas', 'extrato-bb-1'], relacaoExtras: ['proprio-Frete'] };
     const e = escolhasDaEmpresa(opcoesDe(c), documentosEmBloco(c.relacaoExtras));
-    expect(e).toMatchObject({ entradas: true, saidas: false, extrato: true, comprovantes: true, distribuicao: true, energia: false, 'proprio-Frete': true });
+    expect(e).toMatchObject({ entradas: 'opcional', saidas: 'nao', extrato: 'opcional', comprovantes: 'opcional', distribuicao: 'opcional', energia: 'nao', 'proprio-Frete': 'opcional' });
+  });
+
+  // 30/12/2026: "o enviar para contabilidade e somente se o cliente ja tiver upado os obrigatorios"
+  it('o obrigatório chega ao cliente, e o que deixa de ser pedido deixa de ser obrigatório', () => {
+    let c = obrigarNaRelacao(base(), { id: 'extrato-bb-1', rotulo: 'Extrato' }, true, 'Fulano', AGORA);
+    c = obrigarNaRelacao(c, { id: 'saidas', rotulo: 'Saída' }, true, 'Fulano', AGORA);
+    const itens = () => { const r = lerRelacaoDoEspelho(JSON.parse(JSON.stringify(relacaoDoDocumentoDoCadastro(999999, documentoDoCadastro(c), AGORA))))!; return relacaoDaEmpresa(r, r.desmarcados, '2026-11').filter(i => i.obrigatorio).map(i => i.id); };
+    expect(itens()).toEqual(['saidas', 'extrato-bb-1']);
+    c = marcarNaRelacao(c, { id: 'saidas', rotulo: 'Saída' }, false, 'Fulano', AGORA);
+    expect(itens()).toEqual(['extrato-bb-1']);
+    c = marcarNaRelacao(c, { id: 'saidas', rotulo: 'Saída' }, true, 'Fulano', AGORA);
+    expect(itens()).toEqual(['extrato-bb-1']);
+  });
+
+  it('em bloco, o obrigatório vale em todos os bancos, e a tela sabe quando cada um está de um jeito', () => {
+    const c = { ...base(), relacaoObrigatorios: ['extrato-bb-1'] };
+    const opcoes = opcoesDaRelacao({ segmentos: ['comercio'], bancos: c.bancos, obrigatorios: c.relacaoObrigatorios }, [], '2026-11');
+    expect(['extrato', 'comprovantes', 'nfse', 'agua'].map(d => pedidoDaEmpresa(opcoes, d))).toEqual(['varia', 'opcional', null, 'nao']);
+    const r = aplicarEscolhas(opcoes, { desmarcados: [], extras: [], obrigatorios: c.relacaoObrigatorios }, { extrato: 'obrigatorio', agua: 'obrigatorio' });
+    expect(r).toEqual({ desmarcados: [], extras: ['agua'], obrigatorios: ['extrato-sicoob-1', 'extrato-bb-1', 'agua'] });
+    expect(aplicarEscolhas(opcoes, r, { extrato: 'opcional', agua: 'nao' })).toEqual({ desmarcados: [], extras: [], obrigatorios: [] });
   });
 });

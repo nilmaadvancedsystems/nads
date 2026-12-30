@@ -111,3 +111,6 @@
 .cli-app .cli-docs-arquivos li > .cli-docs-barra{flex:1 0 100%;height:4px;margin-bottom:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent);}
 .cli-app .cli-docs-barra i{display:block;height:100%;border-radius:inherit;background:var(--success);transition:width .25s ease;}
 @media (max-width:520px){.cli-app .cli-docs-pergunta .cli-q-pilula{flex:1;min-width:0;}}
+/* o que o escritório exige antes do "Enviar para a contabilidade" (30/12/2026) */
+.cli-app .cli-docs i.cli-docs-obrigatorio,.cli-app.cli-docs i.cli-docs-obrigatorio{margin-left:8px;color:var(--accent);font-size:13px;font-style:normal;font-weight:500;}
+.cli-app .cli-rec-nome small.cli-docs-obrigatorio{color:var(--accent);}

@@ -46,16 +46,16 @@ export function useGestaoDeDocumentos() {
       const codigo = x.codigo;
       const bancos = c?.bancos ?? cad.juntarComEntregas(cad.pontoDePartida(codigo, []), doEntregas.porCodigo.get(codigo) ?? null);
       const segmentos = em.parametrosFiscaisQueValem(codigo, c?.fiscal).valores.segmentos || [];
-      const opcoes = ac.opcoesDaRelacao({ segmentos, prestaServico: c?.prestaServico === true, bancos, extras: c?.relacaoExtras, nomes: c?.relacaoNomes }, c?.relacaoDesmarcados || [], hoje);
-      const quantos = opcoes.filter(o => o.marcado).length;
+      const opcoes = ac.opcoesDaRelacao({ segmentos, prestaServico: c?.prestaServico === true, bancos, extras: c?.relacaoExtras, obrigatorios: c?.relacaoObrigatorios, nomes: c?.relacaoNomes }, c?.relacaoDesmarcados || [], hoje);
+      const quantos = opcoes.filter(o => o.marcado).length, exige = opcoes.filter(o => o.obrigatorio).length;
       // o banco sem cadastro vem num bloco só ('banco'), sem logo
       const blocos = [...new Map(opcoes.map(o => [o.grupo?.id ?? o.id, { id: o.grupo?.id ?? o.id, nome: o.grupo?.nome ?? o.rotulo, marca: o.grupo?.marca }])).values()]
         .map(b => ({ ...b, opcoes: opcoes.filter(o => (o.grupo?.id ?? o.id) === b.id) }));
       return [{
         codigo, nome: x.nome, regime: x.regime, nomeNaTela: em.nomeParaMostrar(x), rota: em.rotaDaEmpresa(x), ligado: cad.relacaoLigada(c), bancos, segmentos, blocos, opcoes,
-        desmarcados: c?.relacaoDesmarcados || [], extras: c?.relacaoExtras || [],
+        desmarcados: c?.relacaoDesmarcados || [], extras: c?.relacaoExtras || [], obrigatorios: c?.relacaoObrigatorios || [],
         semBanco: !blocos.some(b => b.id.startsWith('banco-')),
-        resumo: quantos + (quantos === 1 ? ' documento' : ' documentos'),
+        resumo: quantos + (quantos === 1 ? ' documento' : ' documentos') + (exige ? ', ' + exige + (exige === 1 ? ' obrigatório' : ' obrigatórios') : ''),
       }];
     });
   }, [cadastros.porId, doEntregas.porCodigo, hoje]);
@@ -68,8 +68,11 @@ export function useGestaoDeDocumentos() {
     && (!situacao || (situacao === 'ligado' && l.ligado) || (situacao === 'desligado' && !l.ligado) || (situacao === 'sem-banco' && l.semBanco) || (situacao === 'sem-segmento' && !l.segmentos.length)));
 
   const mudar = (l: Linha, f: (c: em.cadastro.CadastroDaEmpresa) => em.cadastro.CadastroDaEmpresa) => gravar(l.nome, l.codigo, f);
-  const marcar = (l: Linha, o: { id: string; rotulo: string; marcado: boolean }) =>
-    mudar(l, c => (ac.ehExtraDaRelacao(o.id) ? cad.marcarExtraNaRelacao : cad.marcarNaRelacao)(c, o, !o.marcado, por, new Date()));
+  /** branco = não pede, opcional ou obrigatório */
+  const pedir = (l: Linha, o: { id: string; rotulo: string }, p: ac.PedidoNaRelacao) => mudar(l, c => {
+    const pedido = (ac.ehExtraDaRelacao(o.id) ? cad.marcarExtraNaRelacao : cad.marcarNaRelacao)(c, o, p !== 'nao', por, new Date());
+    return cad.obrigarNaRelacao(pedido, o, p === 'obrigatorio', por, new Date());
+  });
   const bloco = useEmBloco({ linhas, achadas, gravar, por });
 
   return {
@@ -82,14 +85,14 @@ export function useGestaoDeDocumentos() {
     aberta,
     abrir: (l: Linha) => setAberta(a => (a === l.nome ? '' : l.nome)),
     ligar: (l: Linha) => mudar(l, c => cad.ligarRelacaoNaArea(c, !l.ligado, l.bancos, por, new Date())),
-    marcar,
+    pedir,
     /** o documento com o nome que ele escrever; o que já existe na lista só fica marcado */
     criar(l: Linha, nome: string): boolean {
       const novo = ac.documentoProprio(nome);
       if (!novo) { toast('Escreva o nome do documento.'); return false; }
       const igual = l.opcoes.find(o => [o.rotulo, o.curto ?? ''].some(n => formatos.slug(n) === formatos.slug(novo.rotulo)));
       if (igual?.marcado) { toast(novo.rotulo + ' já está na lista.'); return false; }
-      void marcar(l, { ...(igual ?? novo), marcado: false });
+      void pedir(l, igual ?? novo, 'opcional');
       return true;
     },
     /** vazio volta ao nome de sempre */

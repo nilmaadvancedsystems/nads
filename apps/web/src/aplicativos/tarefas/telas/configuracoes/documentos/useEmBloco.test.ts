@@ -13,20 +13,20 @@ const NOME = 'Empresa Inventada';
 let banco: Cadastro;
 const gravar = async (_nome: string, _codigo: number | null, f: (c: Cadastro) => Cadastro) => { banco = f(banco); };
 const linhaDe = (c: Cadastro) => ({
-  codigo: 999999, nome: NOME, ligado: cad.relacaoLigada(c), desmarcados: c.relacaoDesmarcados || [], extras: c.relacaoExtras || [],
-  opcoes: ac.opcoesDaRelacao({ segmentos: ['comercio'], bancos: [], extras: c.relacaoExtras }, c.relacaoDesmarcados || [], '2026-11'),
+  codigo: 999999, nome: NOME, ligado: cad.relacaoLigada(c), desmarcados: c.relacaoDesmarcados || [], extras: c.relacaoExtras || [], obrigatorios: c.relacaoObrigatorios || [],
+  opcoes: ac.opcoesDaRelacao({ segmentos: ['comercio'], bancos: [], extras: c.relacaoExtras, obrigatorios: c.relacaoObrigatorios }, c.relacaoDesmarcados || [], '2026-11'),
 });
 
 beforeEach(() => { banco = { ...cad.cadastroVazio(NOME, 999999), relacaoDesmarcados: ['saidas'], relacaoExtras: ['agua'] }; });
 afterEach(() => { cleanup(); });
 
 /** aplica "pede energia e saídas, não pede entradas nem água" com a tela mostrando `naTela` */
-async function aplicar(naTela = banco, passo: '' | 'sim' | 'nao' = '') {
+async function aplicar(naTela = banco, passo?: 'nao') {
   const linhas = [linhaDe(naTela)];
   const { result } = renderHook(() => useEmBloco({ linhas, achadas: linhas, gravar, por: 'Fulano' }));
   act(() => {
-    result.current.marcar(NOME); result.current.mudarPassoAPasso(passo);
-    result.current.escolher('energia', 'sim'); result.current.escolher('saidas', 'sim');
+    result.current.marcar(NOME); if (passo) result.current.mudarPassoAPasso(passo);
+    result.current.escolher('energia', 'opcional'); result.current.escolher('saidas', 'opcional');
     result.current.escolher('entradas', 'nao'); result.current.escolher('agua', 'nao');
   });
   await act(() => result.current.aplicar());
@@ -67,4 +67,29 @@ it('com a tela atrasada, o antes é o do cadastro na hora de gravar', async () =
   const vm = await aplicar(velha);
   await act(() => vm.current.voltarAtras());
   expect([...banco.relacaoExtras!].sort()).toEqual(['agua', 'proprio-Frete']);
+});
+
+// 30/12/2026: "se ja estiver ativado, da o feedback de ativado, nao somente a legenda embaixo"
+it('os botões acendem como as marcadas estão, e clicar no que já vale desfaz a escolha', async () => {
+  banco = { ...banco, relacaoObrigatorios: ['entradas'] };
+  const outra = { ...linhaDe({ ...banco, relacaoObrigatorios: [], relacaoDesmarcados: [] }), nome: 'Outra' };
+  const linhas = [linhaDe(banco), outra];
+  const { result: r } = renderHook(() => useEmBloco({ linhas, achadas: linhas, gravar, por: 'Fulano' }));
+  expect(r.current.documento('entradas').aceso).toBe('');
+  act(() => r.current.marcar(NOME));
+  expect(['entradas', 'saidas', 'agua', 'comprovantes'].map(d => r.current.documento(d).aceso)).toEqual(['obrigatorio', 'nao', 'opcional', 'opcional']);
+  expect(r.current.passo).toMatchObject({ aceso: 'sim', nova: false });
+  expect(r.current.documento('nfse').naoTem).toBe(true);
+  act(() => r.current.escolher('entradas', 'nao'));
+  expect(r.current.documento('entradas')).toMatchObject({ aceso: 'nao', nova: true });
+  act(() => r.current.escolher('entradas', 'obrigatorio'));
+  expect(r.current.documento('entradas')).toMatchObject({ aceso: 'obrigatorio', nova: false });
+  // com as duas marcadas, cada uma de um jeito: nenhum aceso, e a conta em cada botão
+  act(() => r.current.marcar('Outra'));
+  expect(r.current.documento('entradas')).toMatchObject({ aceso: '', varia: true, quantas: { obrigatorio: 1, opcional: 1 } });
+  act(() => { r.current.marcar('Outra'); r.current.escolher('agua', 'obrigatorio'); });
+  await act(() => r.current.aplicar());
+  expect(banco.relacaoObrigatorios).toEqual(['entradas', 'agua']);
+  await act(() => r.current.voltarAtras());
+  expect(banco.relacaoObrigatorios).toEqual(['entradas']);
 });

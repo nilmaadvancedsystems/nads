@@ -109,12 +109,18 @@ export function JanelaDeDocumentos({ token, codigo, relacao, envios, chamados, h
   if (destinacao.comDestino) doMes.push({ documento: 'Destino das notas de entrada', arquivos: 1 });
   const quantos = doMes.reduce((s, d) => s + d.arquivos, 0);
   const paraEnviar = quantos > ac.jaRegistrados(chamados, competencia);
+  // 30/12/2026: "o enviar para contabilidade e somente se o cliente ja tiver upado os obrigatorios". Vale também o que acabou de
+  // subir (o recibo leva alguns segundos) e, nas entradas, todas as notas do SIEG com destino
+  const chegou = (i: ac.ItemDaRelacao) => foi(i) || doMes.find(d => d.documento === i.rotulo)!.arquivos > nosRecibos(i.id)
+    || (i.id === 'entradas' && destinacao.notas.length > 0 && destinacao.prontas === destinacao.notas.length);
+  const obrigatoriosQueFaltam = itens.filter(i => i.obrigatorio && !chegou(i));
+  const podeEnviar = paraEnviar && !obrigatoriosQueFaltam.length;
   const [registrando, setRegistrando] = useState(false);
   const [erroDoRegistro, setErroDoRegistro] = useState('');
 
   /** Enviar para a contabilidade: registra em Solicitações o que o mês tem; a Sona confirma no WhatsApp */
   async function enviarParaContabilidade() {
-    if (registrando || ocupado) return;
+    if (registrando || ocupado || !podeEnviar) return;
     const dist = etapa?.itens.find(i => i.tipo === 'distribuicao');
     if (dist && rascunho) {
       if (!(await mandarDistribuicao(dist, rascunho))) return;
@@ -188,7 +194,7 @@ export function JanelaDeDocumentos({ token, codigo, relacao, envios, chamados, h
         onDrop={e => { e.preventDefault(); void arquivosDoArraste(e.dataTransfer).then(a => mandar(item, a)); }}>
         <div className="cli-rec-linha">
           <span className="cli-docs-marca" aria-hidden="true">{feito && <Icone nome="check" width={14} height={14} />}</span>
-          <span className="cli-rec-nome"><b>{rotulo}</b>{detalhe(item) && <small>{detalhe(item)}</small>}</span>
+          <span className="cli-rec-nome"><b>{rotulo}{item.obrigatorio && !feito && <i className="cli-docs-obrigatorio">Obrigatório</i>}</b>{detalhe(item) && <small>{detalhe(item)}</small>}</span>
           <label className="cli-docs-clip" title={feito ? 'Anexar mais um' : 'Anexar'}>
             {ocupado === item.id ? <span className="btn-spinner" role="status" aria-label="Enviando" /> : <Icone nome="clipe" width={20} height={20} />}
             <input type="file" className="sr-only" multiple accept={ac.ACEITAR_NA_RELACAO} disabled={!!ocupado} aria-label={'Anexar ' + item.rotulo}
@@ -276,7 +282,7 @@ export function JanelaDeDocumentos({ token, codigo, relacao, envios, chamados, h
             {s !== 'conferido' && <button type="button" className="cli-q-pilula cli-docs-branco" onClick={corrigir}>Corrigir</button>}
           </div>
         </> : <>
-          <p>Teve distribuição de lucro em {mmAaaa(competencia)}?</p>
+          <p>Teve distribuição de lucro em {mmAaaa(competencia)}?{item.obrigatorio && <i className="cli-docs-obrigatorio">Obrigatório</i>}</p>
           <div className="cli-docs-pergunta">
             <button type="button" className="cli-q-pilula cli-docs-branco" disabled={salvando} onClick={() => { setErro(null); setRascunho([lancamento()]); }}>Sim, teve</button>
             <button type="button" className="cli-q-pilula cli-docs-branco" disabled={salvando} onClick={() => void mandarDistribuicao(item, null)}>{salvando ? 'Salvando…' : 'Não teve'}</button>
@@ -299,7 +305,7 @@ export function JanelaDeDocumentos({ token, codigo, relacao, envios, chamados, h
         <li key={e.id} className="cli-docs-grupo">
           <button type="button" className="cli-rec-linha" onClick={() => irPara(k)}>
             {logo(e)}
-            <span className="cli-rec-nome"><b>{e.nome}</b>{e.opcional && !completa(e) && <small>Opcional</small>}</span>
+            <span className="cli-rec-nome"><b>{e.nome}</b>{e.opcional && !completa(e) ? <small>Opcional</small> : e.itens.some(i => obrigatoriosQueFaltam.includes(i)) && <small className="cli-docs-obrigatorio">Obrigatório</small>}</span>
             {completa(e) && <span className="cli-docs-marca feita" role="img" aria-label="Tudo enviado"><Icone nome="check" width={14} height={14} /></span>}
             <Icone nome="chevronRight" width={18} height={18} className="cli-docs-seta" />
           </button>
@@ -334,22 +340,26 @@ export function JanelaDeDocumentos({ token, codigo, relacao, envios, chamados, h
         </div>
         <div className="cli-docs-corpo">
           <h3 ref={titulo} tabIndex={-1}>{etapa ? <>{logo(etapa)}{etapa.nome}</> : !quantos ? 'Nenhum arquivo ainda' : feitos === itens.length ? 'Tudo anexado' : 'Confira o que você anexou'}</h3>
-          {etapa?.id === 'distribuicao' ? null : etapa ? <p className="cli-docs-opcional">{etapa.opcional ? 'Mande só o que aconteceu em ' + mmAaaa(competencia) : 'Mande só o que tiver, pode deixar vazio'}</p>
+          {etapa?.id === 'distribuicao' ? null : etapa ? <p className="cli-docs-opcional">{etapa.opcional ? 'Mande só o que aconteceu em ' + mmAaaa(competencia) : etapa.itens.some(i => obrigatoriosQueFaltam.includes(i)) ? (etapa.itens.every(i => i.obrigatorio) ? 'Precisa mandar para enviar à contabilidade' : 'O obrigatório precisa ir, o resto é só se tiver') : 'Mande só o que tiver, pode deixar vazio'}</p>
+            : obrigatoriosQueFaltam.length ? <p className="cli-docs-opcional">Para enviar para a contabilidade, mande antes {lista(obrigatoriosQueFaltam.map(i => i.rotulo))}</p>
             : paraEnviar && <p className="cli-docs-opcional">Falta só enviar para a contabilidade</p>}
           {etapa ? <ul key={etapa.id} className="cli-docs-etapa">{etapa.itens.map(i => (i.tipo === 'distribuicao' ? distribuicao(i) : linha(i, i.curto ?? i.rotulo)))}</ul> : conferencia}
         </div>
         <footer>
           {erroDoRegistro && <p className="cli-rec-erro" role="alert">{erroDoRegistro}</p>}
           {n > 0 && <button type="button" className="cli-q-pilula" onClick={() => irPara(n - 1)}>Voltar</button>}
-          {paraEnviar && !rascunho && <button type="button" className={'cli-q-pilula cli-docs-contabilidade' + (etapa ? ' cli-docs-branco' : ' principal')} disabled={!!ocupado || registrando} onClick={() => void enviarParaContabilidade()}>{registrando ? 'Enviando…' : 'Enviar para a contabilidade'}</button>}
+          {podeEnviar && !rascunho && <button type="button" className={'cli-q-pilula cli-docs-contabilidade' + (etapa ? ' cli-docs-branco' : ' principal')} disabled={!!ocupado || registrando} onClick={() => void enviarParaContabilidade()}>{registrando ? 'Enviando…' : 'Enviar para a contabilidade'}</button>}
           {etapa ? <button type="button" className="cli-q-pilula principal" disabled={!!ocupado} onClick={() => void continuar()}>{salvando ? 'Salvando…' : etapa.id === 'distribuicao' && rascunho ? 'Salvar e continuar' : 'Continuar'}</button>
-            : !paraEnviar && <button type="button" className="cli-q-pilula principal" onClick={fechar}>{quantos ? 'Concluir' : 'Fechar'}</button>}
+            : !podeEnviar && <button type="button" className="cli-q-pilula principal" onClick={fechar}>{!quantos ? 'Fechar' : paraEnviar ? 'Continuar depois' : 'Concluir'}</button>}
         </footer>
       </div>
     </div>,
     document.body,
   );
 }
+
+/** 'a, b e c' */
+const lista = (n: string[]) => n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n.at(-1) : n[0];
 
 /** "5.000,00" ou "5000.00" → 5000 */
 const numero = (t: string) => Number(/,/.test(t) ? t.replace(/\./g, '').replace(',', '.') : /\.\d{1,2}$/.test(t) ? t : t.replace(/\./g, '')) || 0;

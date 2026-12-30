@@ -13,8 +13,17 @@
 .gd-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .gd .gd-campo{width:200px;padding:4px 10px;}
 .gd-novo{display:flex;align-items:center;gap:6px;}
-.gd-proprio{display:inline-flex;align-items:center;gap:6px;}
-.gd-proprio svg{width:14px;height:14px;}
+.gd-proprio{display:inline-flex;align-items:center;}
+.gd-tirar{display:inline-flex;padding:6px;border:0;background:none;color:var(--ink-muted);cursor:pointer;}
+.gd-tirar:hover{color:var(--accent);}
+.gd-tirar svg{width:14px;height:14px;}
+/* o obrigatório é o botão todo preenchido (30/12/2026: "muda ate a box para totalmente preenchida de vermelho") */
+/* vermelho fixo: o modo desenvolvedor troca o --accent por azul */
+.gd .chip-f.on.gd-obrigatorio{background:#B0262D;border-color:#B0262D;color:#fff;}
+.gd .chip-f.on.gd-obrigatorio:hover{background:#8E1F25;}
+.gd-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:10px 0 4px;color:var(--ink-muted);font-size:var(--fs-12);}
+.gd-legenda .chip-f{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;font-size:var(--fs-12);pointer-events:none;}
+.gd-legenda .chip-f:first-of-type{margin-left:6px;}
 /* a aba Em bloco: as empresas de um lado, o que muda do outro e o Aplicar sempre à vista */
 .gd-bloco-tela{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:12px;}
 .gd-lado{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius,8px);overflow:hidden;}
@@ -26,8 +35,13 @@
 .gd-escolha{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:38px;padding:0 14px;border-bottom:1px solid var(--border-muted);cursor:pointer;}
 .gd-escolha:hover{background:var(--hover-bg);}
 .gd-escolha.on{background:var(--accent-soft);}
-.gd-linha{display:flex;align-items:center;gap:6px;min-height:42px;padding:4px 14px;border-bottom:1px solid var(--border-muted);}
-.gd-linha-nome{flex:1;min-width:0;}
+.gd-linha{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:42px;padding:4px 14px;border-bottom:1px solid var(--border-muted);}
+.gd-linha-nome{flex:1;min-width:130px;}
+.gd-linha .chip-f small{margin-left:5px;font-weight:400;font-variant-numeric:tabular-nums;}
+/* "Não pede" aceso é neutro: não está ativado */
+.gd-linha .chip-f.on.nao{background:var(--surface);border-color:var(--ink-muted);color:var(--ink);}
+/* o que ele acabou de escolher, antes do Aplicar */
+.gd-linha .chip-f.novo{box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--accent);}
 .gd-linha-nome small{display:block;font-size:var(--fs-12);}
 /* a bola cinza do Natal parecia caixa desligada: aqui a caixa é a de sempre */
 :root.natal .gd-lado input[type="checkbox"]:not(:checked){border:1.5px solid var(--ink-muted);border-radius:4px;background:var(--surface);}
@@ -44,4 +58,7 @@
   .gd-bloco{grid-template-columns:minmax(0,1fr);}
   .gd-resumo{display:none;}
   .gd-opcoes .chip-f{min-height:36px;}
+  .gd-linha{padding:8px 14px;}
+  .gd-linha-nome{flex-basis:100%;}
+  .gd-linha .chip-f{flex:1;padding:3px 6px;}
 }

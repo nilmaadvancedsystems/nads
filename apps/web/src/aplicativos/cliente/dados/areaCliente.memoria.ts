@@ -156,7 +156,7 @@ export function areaDeExemplo(hoje: Date): EstadoDaArea {
       { id: 'p2', tipo: 'DCTFWeb', nome: 'INSS da folha (DCTFWeb)', competencia: ac.competenciaDoMesDeVencimento(mesDe(emDias(hoje, -28))), valor: 1980.3, pagoEm: br(emDias(hoje, -28)), temComprovante: true },
     ],
     documentos: documentosDeExemplo(hoje),
-    relacao: { segmentos: ['comercio', 'servico'], bancos: [{ id: 'bb', marca: 'banco-do-brasil', nome: 'Banco do Brasil' }, { id: demo.BANCO_DEMO.id, marca: 'sicoob', nome: 'Sicoob' }], desmarcados: [], conferidos: [] },
+    relacao: { segmentos: ['comercio', 'servico'], bancos: [{ id: 'bb', marca: 'banco-do-brasil', nome: 'Banco do Brasil' }, { id: demo.BANCO_DEMO.id, marca: 'sicoob', nome: 'Sicoob' }], desmarcados: [], obrigatorios: ['saidas', 'extrato-bb', 'extrato-' + demo.BANCO_DEMO.id], conferidos: [] },
     certificado: { tipo: 'A1', titular: 'PERSONALY COMPANY LTDA', validoAte: iso(emDias(hoje, 25)) },
     pessoal: pessoalDeExemplo(hoje), documentosDp: documentosDpDeExemplo(hoje), faturamento: faturamentoDeExemplo(hoje), logo: LOGO_DE_EXEMPLO,
     danfes: [

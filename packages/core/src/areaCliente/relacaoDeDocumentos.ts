@@ -20,10 +20,18 @@ export interface ItemDaRelacao {
   grupo?: { id: string; nome: string; marca?: string };
   /** o nome dentro do bloco: 'Entrada', 'Extrato' */
   curto?: string;
+  /** o cliente só manda para a contabilidade depois de enviar este (30/12/2026) */
+  obrigatorio?: boolean;
 }
 
+/** O que o escritório pede de cada documento (30/12/2026: "Sem click (branco) / 1x Click (opcional) / 2x Click (obrigatorio...)"). */
+export type PedidoNaRelacao = 'nao' | 'opcional' | 'obrigatorio';
+export const pedidoDoItem = (i: { marcado: boolean; obrigatorio?: boolean }): PedidoNaRelacao => (!i.marcado ? 'nao' : i.obrigatorio ? 'obrigatorio' : 'opcional');
+/** O próximo clique: branco, opcional, obrigatório e branco de novo. */
+export const proximoPedido = (p: PedidoNaRelacao): PedidoNaRelacao => (p === 'nao' ? 'opcional' : p === 'opcional' ? 'obrigatorio' : 'nao');
+
 export interface BancoDaRelacao { id: string; nome: string; marca?: string; conta?: string; tipo?: string; desde?: string; ate?: string }
-export interface EmpresaDaRelacao { segmentos: readonly SegmentoFiscal[]; prestaServico?: boolean; bancos: readonly BancoDaRelacao[]; /** os documentos a mais que esta empresa manda (EXTRAS_DA_RELACAO e os próprios dela) */ extras?: readonly string[]; /** os nomes trocados pelo escritório */ nomes?: readonly NomeNaRelacao[] }
+export interface EmpresaDaRelacao { segmentos: readonly SegmentoFiscal[]; prestaServico?: boolean; bancos: readonly BancoDaRelacao[]; /** os documentos a mais que esta empresa manda (EXTRAS_DA_RELACAO e os próprios dela) */ extras?: readonly string[]; /** os ids obrigatórios */ obrigatorios?: readonly string[]; /** os nomes trocados pelo escritório */ nomes?: readonly NomeNaRelacao[] }
 /** O nome que o escritório deu a um documento da lista desta empresa (30/12/2026: "deixa ela configuravel"). */
 export interface NomeNaRelacao { id: string; nome: string }
 
@@ -97,7 +105,8 @@ export function opcoesDaRelacao(e: EmpresaDaRelacao, desmarcados: readonly strin
   const notas = (i: ItemDaRelacao) => i.grupo?.id === 'notas';
   return [...padrao.filter(notas), ...extras.filter(notas), ...padrao.filter(i => !notas(i)), ...extras.filter(i => !notas(i)), ...proprios].map(i => {
     const nome = podeRenomearNaRelacao(i) && e.nomes?.find(n => n.id === i.id)?.nome;
-    return nome ? { ...i, rotulo: nome, ...(i.curto ? { curto: nome } : {}) } : i;
+    const o = i.marcado && e.obrigatorios?.includes(i.id) ? { ...i, obrigatorio: true } : i;
+    return nome ? { ...o, rotulo: nome, ...(i.curto ? { curto: nome } : {}) } : o;
   });
 }
 
@@ -118,21 +127,33 @@ const opcoesEmOrdem = (padrao: ItemDaRelacao[], proprios: ItemDaRelacao[]) => {
 const ehODocumento = (id: string, documento: string) => id === documento || ((documento === 'extrato' || documento === 'comprovantes') && id.startsWith(documento + '-'));
 
 /** O que a empresa já pede, na língua do bloco: para começar a configuração igual à de uma empresa. */
-export function escolhasDaEmpresa(opcoes: readonly { id: string; marcado: boolean }[], documentos: readonly { id: string }[]): Record<string, boolean> {
-  return Object.fromEntries(documentos.map(d => [d.id, opcoes.some(o => o.marcado && ehODocumento(o.id, d.id))]));
+export function escolhasDaEmpresa(opcoes: readonly { id: string; marcado: boolean; obrigatorio?: boolean }[], documentos: readonly { id: string }[]): Record<string, PedidoNaRelacao> {
+  return Object.fromEntries(documentos.map(d => {
+    const pedidos = opcoes.filter(o => o.marcado && ehODocumento(o.id, d.id));
+    return [d.id, !pedidos.length ? 'nao' : pedidos.every(o => o.obrigatorio) ? 'obrigatorio' : 'opcional'];
+  }));
 }
 
-/** Os desmarcados e os a mais da empresa depois das escolhas (true = pedir, false = não pedir; o que não está, fica como está). */
-export function aplicarEscolhas(opcoes: readonly { id: string }[], antes: { desmarcados: readonly string[]; extras: readonly string[] }, escolhas: Readonly<Record<string, boolean>>): { desmarcados: string[]; extras: string[] } {
-  let desmarcados = [...antes.desmarcados], extras = [...antes.extras];
-  for (const [documento, pedir] of Object.entries(escolhas)) {
+/** Como a empresa está hoje num documento do bloco; 'varia' = cada banco de um jeito; null = não existe nela (NFS-e no comércio). */
+export function pedidoDaEmpresa(opcoes: readonly { id: string; marcado: boolean; obrigatorio?: boolean }[], documento: string): PedidoNaRelacao | 'varia' | null {
+  const pedidos = [...new Set(opcoes.filter(o => ehODocumento(o.id, documento)).map(pedidoDoItem))];
+  return pedidos.length > 1 ? 'varia' : pedidos[0] ?? (ehExtraDaRelacao(documento) ? 'nao' : null);
+}
+
+/** Os desmarcados, os a mais e os obrigatórios da empresa depois das escolhas (o que não está nelas, fica como está). */
+export function aplicarEscolhas(opcoes: readonly { id: string }[], antes: { desmarcados: readonly string[]; extras: readonly string[]; obrigatorios?: readonly string[] }, escolhas: Readonly<Record<string, PedidoNaRelacao>>): { desmarcados: string[]; extras: string[]; obrigatorios: string[] } {
+  let desmarcados = [...antes.desmarcados], extras = [...antes.extras], obrigatorios = [...(antes.obrigatorios ?? [])];
+  for (const [documento, pedido] of Object.entries(escolhas)) {
+    const pedir = pedido !== 'nao';
+    const ids = ehExtraDaRelacao(documento) ? [documento] : opcoes.filter(o => ehODocumento(o.id, documento)).map(o => o.id);
+    obrigatorios = [...obrigatorios.filter(x => !ids.includes(x)), ...(pedido === 'obrigatorio' ? ids : [])];
     if (ehExtraDaRelacao(documento)) {
       if (extras.includes(documento) !== pedir) extras = pedir ? [...extras, documento] : extras.filter(x => x !== documento);
       continue;
     }
     for (const o of opcoes) if (ehODocumento(o.id, documento) && desmarcados.includes(o.id) === pedir) desmarcados = pedir ? desmarcados.filter(x => x !== o.id) : [...desmarcados, o.id];
   }
-  return { desmarcados, extras };
+  return { desmarcados, extras, obrigatorios };
 }
 
 /** O que a empresa precisa mandar: a relação sem o que foi desmarcado no cadastro, com os documentos a mais dela. */
