@@ -28,6 +28,9 @@
 .gd-escolha.on{background:var(--accent-soft);}
 .gd-linha{display:flex;align-items:center;gap:6px;min-height:42px;padding:4px 14px;border-bottom:1px solid var(--border-muted);}
 .gd-linha-nome{flex:1;min-width:0;}
+.gd-linha-nome small{display:block;font-size:var(--fs-12);}
+/* a bola cinza do Natal parecia caixa desligada: aqui a caixa é a de sempre */
+:root.natal .gd-lado input[type="checkbox"]:not(:checked){border:1.5px solid var(--ink-muted);border-radius:4px;background:var(--surface);}
 .gd-grupo{display:block;padding:14px 14px 4px;color:var(--ink-muted);font-size:var(--fs-12);font-weight:600;}
 .gd-pe{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:44px;}
 .gd-pe-texto{flex:1;min-width:0;}
