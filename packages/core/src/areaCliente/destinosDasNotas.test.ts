@@ -107,7 +107,7 @@ describe('o saldo e o fechamento', () => {
     expect(saldoDaNota(comQtd, []).fechada).toBe(false);
   });
   it('o resto fecha a nota num clique, em outro destino ou somado no mesmo', () => {
-    expect(destinosDoResto(comQtd, [seis])).toEqual(['revenda', 'consumo', 'servico', 'industrializacao']);
+    expect(destinosDoResto(comQtd, [seis])).toEqual(['revenda', 'consumo', 'servico', 'industrializacao', 'naoRecebida']);
     const outro = fecharComOResto(comQtd, [seis], 'consumo');
     expect(outro).toEqual([seis, { ...parte('consumo', 74, [0, 1]), quantidades: { 0: 4 } }]);
     expect(saldoDaNota(comQtd, outro)).toMatchObject({ falta: 0, itens: [], fechada: true });
@@ -145,10 +145,24 @@ describe('o saldo e o fechamento', () => {
     const duas = [parte('revenda', 60, [0]), parte('revenda', 30, [1]), parte('consumo', 20, [2])];
     expect(porDestino(nota, duas)).toEqual([parte('revenda', 90, [0, 1]), parte('consumo', 20, [2])]);
   });
+  it('o que não chegou desconta do saldo, fecha a nota e soma à parte; a equipe lê "Não recebida"', () => {
+    const faltou = fecharComOResto(comQtd, [seis], 'naoRecebida');
+    expect(faltou[1]).toEqual({ ...parte('naoRecebida', 74, [0, 1]), quantidades: { 0: 4 } });
+    expect(saldoDaNota(comQtd, faltou).fechada).toBe(true);
+    expect(porDestino(comQtd, [...faltou].reverse()).map(p => p.destino)).toEqual(['revenda', 'naoRecebida']);
+    const mudou = { [chave(1)]: faltou }, [p] = pedidosDeDestino(9999, '2026-11', mudou);
+    expect(p.texto).toContain('R:3600:0:0x6000;N:7400:0-1:0x4000');
+    const destinos = juntarDestinos([comQtd], {}, destinosDoPedido(p)!.mudou);
+    expect(destinos).toEqual(mudou);
+    expect(lerEntradasDoEspelho(JSON.parse(JSON.stringify({ notas: [comQtd], destinos })))!.destinos).toEqual(mudou);
+    expect(linhasDeDestino({ notas: [comQtd], destinos }).map(l => [l.destino, l.valor, l.itens])).toEqual([['Revenda', 36, 'ARROZ (6 de 10 un)'], ['Não recebida', 74, 'ARROZ (4 de 10 un), QUEIJO (2,5 kg)']]);
+    expect(resumoDoMes({ notas: [comQtd], destinos })).toEqual({ destinos: [{ destino: 'revenda', notas: 1, valor: 36 }], naoRecebidas: { notas: 1, valor: 74 }, total: 110, semDestino: 0, abertas: [] });
+    expect(erroDaDestinacao(nota, [], { destino: 'naoRecebida', valor: 110, itens: [] })).toBe('');   // a nota inteira
+  });
   it('o mês: o total por destino, o que está sem destino e as notas que não fecharam', () => {
     const outra = { ...nota, chave: chave(2), valor: 100 }, vazia = { ...nota, chave: chave(3), valor: 50 };
     expect(resumoDoMes({ notas: [comQtd, outra, vazia], destinos: { [chave(1)]: [seis], [chave(2)]: [parte('consumo', 60, [0]), parte('revenda', 40, [1, 2])] } })).toEqual({
-      destinos: [{ destino: 'revenda', notas: 2, valor: 76 }, { destino: 'consumo', notas: 1, valor: 60 }], total: 260, semDestino: 124, abertas: [chave(1), chave(3)],
+      destinos: [{ destino: 'revenda', notas: 2, valor: 76 }, { destino: 'consumo', notas: 1, valor: 60 }], naoRecebidas: { notas: 0, valor: 0 }, total: 260, semDestino: 124, abertas: [chave(1), chave(3)],
     });
   });
 });

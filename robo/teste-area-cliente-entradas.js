@@ -36,7 +36,7 @@ const esperado = 'resumo/entradas-900-' + COMP;
   assert.deepEqual(esp().notas.find(n => n.chave === chave(1)).itens.map(i => i.nome), ['PARAFUSO', 'CANETA']);
 
   const pede = async (mudou, token = TOKEN, codigo = 900) => {
-    const letra = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I' };
+    const letra = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I', naoRecebida: 'N' };
     const linhas = Object.entries(mudou).map(([c, ps]) => c + ' ' + ps.map(x => letra[x.destino] + ':' + Math.round(x.valor * 100) + (x.itens.length ? ':' + x.itens.join('-') : '')).join(';'));
     const p = core.destinosDoPedido({ tipo: 'documento', titulo: 'DESTINO DAS NOTAS', texto: 'destinos:' + codigo + ':' + COMP + '\n' + linhas.join('\n') });
     assert.ok(p, 'o pedido foi lido');
@@ -58,6 +58,11 @@ const esperado = 'resumo/entradas-900-' + COMP;
   assert.equal(rec().notasDestinadas, 2);
   await pede({ [chave(1)]: [{ destino: 'revenda', valor: 60, itens: [] }, { destino: 'consumo', valor: 40, itens: [] }] });
   assert.deepEqual(rec().destinosPorNota[chave(1)].map(d => d.itens), [[0], [1]]);
+
+  // o que não chegou conta para fechar a nota e a equipe lê "Não recebida"
+  await pede({ [chave(1)]: [{ destino: 'revenda', valor: 60, itens: [0] }, { destino: 'naoRecebida', valor: 40, itens: [1] }] });
+  assert.equal(rec().notasDestinadas, 2);
+  assert.deepEqual(rec().destinos.filter(l => l.numero === '1').map(l => l.destino + ' ' + l.valor + ' ' + l.itens), ['Revenda 60 PARAFUSO', 'Não recebida 40 CANETA']);
 
   // empresa que não é do link, e link que não vale: nada entra
   const antes = JSON.stringify([...db.docs]);

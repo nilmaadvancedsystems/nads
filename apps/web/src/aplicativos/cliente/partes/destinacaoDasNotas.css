@@ -34,6 +34,9 @@
 .cli-app .cli-dest-resto > span{flex-basis:100%;color:var(--ink-muted);font-size:13px;}
 .cli-app .cli-dest-resto button{min-height:34px;padding:0 13px;border:1px solid var(--border);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;cursor:pointer;}
 .cli-app .cli-dest-resto button:hover{border-color:var(--ink-muted);}
+/* o "Não recebi" não é destino: neutro, e o botão tracejado */
+.cli-app .cli-dest-parte.cli-dest-nao b,.cli-app .cli-dest-parte.cli-dest-nao .cli-dest-valor,.cli-app .cli-dest-parte.cli-dest-nao .cli-dest-un,.cli-app .cli-dest-mes p.cli-dest-nao{color:var(--ink-muted);}
+.cli-app .cli-dest-resto button.cli-dest-nao,.cli-app .cli-dest-destinos label.cli-dest-nao:not(.ligado){border-style:dashed;border-color:var(--ink-muted);}
 /* o total do mês, no fim da lista: sem caixa, só o fio */
 .cli-app .cli-dest-mes{margin-top:20px;padding:0 17px;font-size:14px;}
 .cli-app .cli-dest-mes > b{display:block;padding-bottom:4px;font-size:15px;font-weight:600;}

@@ -2,7 +2,7 @@
 // valor e os itens daquela nota, tenta fazer isso em uma interface clean"): o destino, os itens e o valor. Todos os itens vêm marcados, com
 // o valor todo; tirou item, o valor acompanha. Com mais de um destino, os itens são obrigatórios (a regra é do core).
 // A quantidade se escolhe no menos e no mais, descontando do saldo na hora, e cada nota tem o fechamento dela: o total por destino e o que
-// falta, com o resto num clique; no fim da lista, o total do mês (30/12/2026: "meio que descontando no saldo que tem da nota... e
+// falta, com o resto num clique (o que não chegou é "Não recebi", à parte dos destinos); no fim da lista, o total do mês (30/12/2026: "meio que descontando no saldo que tem da nota... e
 // entregando um total no final e fechando no final, para nao faltar info"). Avisa o que falta, nunca trava o envio.
 import { areaCliente as ac } from '@nads/core';
 import { CampoReais, Icone } from '@nads/ui';
@@ -46,8 +46,8 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
                 <span className="cli-dest-valor">R$ {reais(n.valor)}</span>
               </div>
               {partes.map(p => (
-                <div key={p.destino} className="cli-dest-parte">
-                  <span><b>{ac.rotuloDoDestino(p.destino)}</b>{p.itens.length > 0 && (p.itens.length < n.itens.length || p.quantidades) && <small>{p.itens.map(k => ac.itemDaParte(n, partes, p, k, semCaixaAlta(n.itens[k]?.nome ?? ''))).join(', ')}</small>}</span>
+                <div key={p.destino} className={'cli-dest-parte' + (p.destino === ac.NAO_RECEBIDA ? ' cli-dest-nao' : '')}>
+                  <span><b>{nadaChegou(partes) && ac.saldoDaNota(n, partes).fechada ? 'Nota não recebida' : ac.rotuloDoDestino(p.destino)}</b>{p.itens.length > 0 && (p.itens.length < n.itens.length || p.quantidades) && <small>{p.itens.map(k => ac.itemDaParte(n, partes, p, k, semCaixaAlta(n.itens[k]?.nome ?? ''))).join(', ')}</small>}</span>
                   <span className="cli-dest-un">{junto(ac.quantidadeDoDestino(n, partes, p))}</span>
                   <span className="cli-dest-valor">R$ {reais(p.valor)}</span>
                   <button type="button" title="Remover" aria-label={'Remover ' + ac.rotuloDoDestino(p.destino) + ' da nota ' + n.numero} onClick={() => vm.tirar(n, p.destino)}><Icone nome="x" width={15} height={15} /></button>
@@ -65,6 +65,7 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
       <div className="cli-dest-mes" role="group" aria-label="Total do mês">
         <b>Total do mês</b>
         {resumo.destinos.map(d => <p key={d.destino}><span>{ac.rotuloDoDestino(d.destino)}<small>{contar(d.notas, 'nota', 'notas')}</small></span><span className="cli-dest-valor">R$ {reais(d.valor)}</span></p>)}
+        {resumo.naoRecebidas.notas > 0 && <p className="cli-dest-nao"><span>Não recebi<small>{contar(resumo.naoRecebidas.notas, 'nota', 'notas')}</small></span><span className="cli-dest-valor">R$ {reais(resumo.naoRecebidas.valor)}</span></p>}
         {resumo.semDestino > 0 && <p><span>Sem destino</span><span className="cli-dest-valor">R$ {reais(resumo.semDestino)}</span></p>}
         <p className="cli-dest-soma"><span>Todas as notas<small>{contar(vm.notas.length, 'nota', 'notas')}</small></span><span className="cli-dest-valor">R$ {reais(resumo.total)}</span></p>
         {resumo.abertas.length > 0 ? (
@@ -80,6 +81,8 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
 
 /** a quantidade só quebra a linha entre uma unidade e outra */
 const junto = (t: string) => t.replace(/(\d) /g, '$1\u00a0');
+/** a nota inteira não chegou: uma linha só, "Nota não recebida", sem o certinho verde */
+const nadaChegou = (partes: readonly ac.Destinacao[]) => partes.every(p => p.destino === ac.NAO_RECEBIDA);
 const contar = (n: number, um: string, varios: string) => n.toLocaleString('pt-BR') + ' ' + (n === 1 ? um : varios);
 /** '14 un de Camiseta, 6 un de Detergente e mais 3' */
 function osQueFaltam(nota: ac.NotaDeEntrada, itens: ac.SaldoDaNota['itens']): string {
@@ -92,12 +95,12 @@ function Fechamento({ nota, partes, abrir, fechar }: { nota: ac.NotaDeEntrada; p
   const adicionar = <button type="button" className="cli-dest-botao" onClick={abrir}><Icone nome="plus" width={14} height={14} />Adicionar destinação</button>;
   if (!partes.length) return <div className="cli-dest-mais">{adicionar}</div>;
   const s = ac.saldoDaNota(nota, partes);
-  if (s.fechada) return <div className="cli-dest-parte cli-dest-soma cli-dest-fechou"><span><b><Icone nome="check" width={15} height={15} />Nota fechada</b></span><span className="cli-dest-un">{junto(ac.quantidadeDaNota(nota))}</span><span className="cli-dest-valor">R$ {reais(nota.valor)}</span></div>;
+  if (s.fechada) return nadaChegou(partes) ? null : <div className="cli-dest-parte cli-dest-soma cli-dest-fechou"><span><b><Icone nome="check" width={15} height={15} />Nota fechada</b></span><span className="cli-dest-un">{junto(ac.quantidadeDaNota(nota))}</span><span className="cli-dest-valor">R$ {reais(nota.valor)}</span></div>;
   return <>
     <Saldo nota={nota} partes={partes} />
     <div className="cli-dest-resto" role="group" aria-label={'Mandar o resto da nota ' + nota.numero}>
       <span>Mandar o resto para</span>
-      {ac.destinosDoResto(nota, partes).map(d => <button key={d} type="button" onClick={() => fechar(d)}>{ac.rotuloDoDestino(d)}</button>)}
+      {ac.destinosDoResto(nota, partes).map(d => <button key={d} type="button" className={d === ac.NAO_RECEBIDA ? 'cli-dest-nao' : ''} onClick={() => fechar(d)}>{d === ac.NAO_RECEBIDA ? 'Não recebi o resto' : ac.rotuloDoDestino(d)}</button>)}
     </div>
     {s.falta > 0 && <div className="cli-dest-mais">{adicionar}</div>}
   </>;
@@ -152,7 +155,8 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
   /** escreveu mais do que resta: a linha avisa e não há saldo para mostrar */
   const passou = itens.some(i => quantidades[i] > (ac.quantidadeLivre(nota, partes, i) ?? Infinity));
   const todos = paraMarcar.every(i => itens.includes(i) && (quantidades[i] === undefined || quantidades[i] === ac.quantidadeLivre(nota, partes, i)));
-  const jaFoi = (i: number) => partes.filter(p => p.itens.includes(i)).map(p => ac.rotuloDoDestino(p.destino)).join(', ');
+  const naoRecebi = destino === ac.NAO_RECEBIDA;
+  const jaFoi = (i: number) => partes.filter(p => p.itens.includes(i)).map(p => (p.destino === ac.NAO_RECEBIDA ? 'não recebido' : 'já em ' + ac.rotuloDoDestino(p.destino))).join(', ');
   const aoVivo: ac.Destinacao[] = itens.length || numero(valor) ? [...partes, { destino: destino as ac.DestinoDaNota, valor: Math.min(numero(valor), ac.faltaDestinar(nota, partes)), itens, quantidades }] : [...partes];
 
   function confirmar() {
@@ -165,15 +169,15 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
   return (
     <div className="cli-dest-nova" role="group" aria-label={'Nova destinação da nota ' + nota.numero}>
       <div className="cli-dest-destinos" role="radiogroup" aria-label="Destino">
-        {ac.DESTINOS_DA_NOTA.map((d, k) => (
-          <label key={d.id} className={destino === d.id ? 'ligado' : ''}>
+        {ac.OPCOES_DA_NOTA.map((d, k) => (
+          <label key={d.id} className={(d.id === ac.NAO_RECEBIDA ? 'cli-dest-nao' : '') + (destino === d.id ? ' ligado' : '')}>
             <input type="radio" className="sr-only" name={id} autoFocus={k === 0} checked={destino === d.id} onChange={() => { setDestino(d.id); setErro(''); }} />{d.rotulo}
           </label>
         ))}
       </div>
       {nota.itens.length > 0 && (
         <fieldset className="cli-dest-itens">
-          <legend>O que vai para este destino</legend>
+          <legend>{naoRecebi ? 'O que você não recebeu' : 'O que vai para este destino'}</legend>
           <div className="cli-dest-rolagem">
             {/* as colunas com nome (30/12/2026: "ta so um pouco ruim de ver, as quantidas e algo do tipo") */}
             <div className="cli-dest-item cli-dest-cab">
@@ -190,7 +194,7 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
                     <span>{nome}
                       {livre ? (vai > livre ? <small className="passou">Só {livre === 1 ? 'resta' : 'restam'} {ac.quantidadeDoItem(item, livre)}</small>
                         : <small className={livre > vai ? 'sobra' : ''}>{livre - vai <= 1 && livre > vai ? 'resta ' : 'restam '}{escrever(Math.round((livre - vai) * 1000) / 1000)} de {ac.quantidadeDoItem(item)}</small>)
-                        : jaFoi(i) ? <small>já em {jaFoi(i)}</small> : null}
+                        : jaFoi(i) ? <small>{jaFoi(i)}</small> : null}
                     </span>
                   </label>
                   {livre ? (
@@ -211,7 +215,7 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
       )}
       {!passou && <Saldo nota={nota} partes={aoVivo} aoVivo />}
       <div className="cli-dest-pe">
-        <label className="cli-dest-campo"><span aria-hidden="true">Total deste destino</span><CampoReais rotulo="Total deste destino" valor={valor} onMudar={v => { setValor(v); setErro(''); }} /></label>
+        <label className="cli-dest-campo"><span aria-hidden="true">{naoRecebi ? 'Total não recebido' : 'Total deste destino'}</span><CampoReais rotulo={naoRecebi ? 'Total não recebido' : 'Total deste destino'} valor={valor} onMudar={v => { setValor(v); setErro(''); }} /></label>
         <span className="cli-dest-acoes">
           <button type="button" className="cli-q-pilula cli-dest-branco" onClick={cancelar}>Cancelar</button>
           <button type="button" className="cli-q-pilula cli-dest-branco" onClick={confirmar}>Adicionar</button>

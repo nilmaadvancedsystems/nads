@@ -10,14 +10,21 @@ import { danfeDoXml } from '../tarefas/sieg/danfe';
 import type { NotasSieg } from '../tarefas/sieg';
 import { prefixoDaRelacao } from './relacaoDeDocumentos';
 
-export type DestinoDaNota = 'revenda' | 'consumo' | 'servico' | 'industrializacao';
+/** 'naoRecebida' não é destino da mercadoria: é o que não chegou (30/12/2026: "coloca algo de nao recebi tambem"). Desconta do saldo e fecha a
+ *  nota como os outros, mas soma à parte, e a equipe lê "Não recebida", para o Fiscal não lançar como entrada. */
+export type DestinoDaNota = 'revenda' | 'consumo' | 'servico' | 'industrializacao' | 'naoRecebida';
 export const DESTINOS_DA_NOTA: readonly { id: DestinoDaNota; rotulo: string }[] = [
   { id: 'revenda', rotulo: 'Revenda' },
   { id: 'consumo', rotulo: 'Consumo' },
   { id: 'servico', rotulo: 'Serviço' },
   { id: 'industrializacao', rotulo: 'Industrialização' },
 ];
-export const rotuloDoDestino = (d: string): string => DESTINOS_DA_NOTA.find(x => x.id === d)?.rotulo ?? '';
+export const NAO_RECEBIDA = 'naoRecebida';
+/** como a equipe lê (areaClienteRecebidos.destinos) */
+export const ROTULO_NAO_RECEBIDA = 'Não recebida';
+/** O que o cliente escolhe em cada parte da nota: os destinos e o "Não recebi". */
+export const OPCOES_DA_NOTA: readonly { id: DestinoDaNota; rotulo: string }[] = [...DESTINOS_DA_NOTA, { id: NAO_RECEBIDA, rotulo: 'Não recebi' }];
+export const rotuloDoDestino = (d: string): string => OPCOES_DA_NOTA.find(x => x.id === d)?.rotulo ?? '';
 
 /** `quantidade` 0 = a nota não diz; ausente = o produto foi lido antes de a quantidade existir (o robô lê de novo). */
 export interface ItemDaEntrada { nome: string; valor: number; quantidade?: number; unidade?: string }
@@ -144,9 +151,9 @@ export function quantidadeDaParte(nota: Pick<NotaDeEntrada, 'itens'>, partes: re
   return p.quantidades?.[i] ?? (partes.some(o => o !== p && o.itens.includes(i)) ? null : total);
 }
 
-/** Uma parte por destino, na ordem em que apareceram: a mesma destinação em duas vezes vira uma só, com o valor e as quantidades somados. */
+/** Uma parte por destino, na ordem em que apareceram e o não recebido por último: a mesma destinação em duas vezes vira uma só, com o valor e as quantidades somados. */
 export function porDestino(nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly Destinacao[]): Destinacao[] {
-  const destinos = [...new Set(partes.map(p => p.destino))];
+  const destinos = [...new Set(partes.map(p => p.destino))].sort((a, b) => Number(a === NAO_RECEBIDA) - Number(b === NAO_RECEBIDA));
   return destinos.map(destino => {
     const dele = partes.filter(p => p.destino === destino);
     if (dele.length === 1) return dele[0];
@@ -194,7 +201,7 @@ export function saldoDaNota(nota: NotaDeEntrada, partes: readonly Destinacao[] =
 
 /** Para onde o resto pode ir num clique. Só o valor (ou só a quantidade) sobrando, soma num destino que a nota já tem. */
 export const destinosDoResto = (nota: NotaDeEntrada, partes: readonly Destinacao[]): DestinoDaNota[] =>
-  DESTINOS_DA_NOTA.map(d => d.id).filter(d => (faltaDestinar(nota, partes) > 0 && itensQueFaltam(nota, partes).length > 0) || partes.some(p => p.destino === d));
+  OPCOES_DA_NOTA.map(d => d.id).filter(d => (faltaDestinar(nota, partes) > 0 && itensQueFaltam(nota, partes).length > 0) || partes.some(p => p.destino === d));
 /** A nota com tudo o que falta (os itens, a quantidade e o valor) neste destino. */
 export function fecharComOResto(nota: NotaDeEntrada, partes: readonly Destinacao[], destino: DestinoDaNota): Destinacao[] {
   const itens = itensQueFaltam(nota, partes).map(x => x.i);
@@ -202,16 +209,17 @@ export function fecharComOResto(nota: NotaDeEntrada, partes: readonly Destinacao
   return porDestino(nota, [...partes, { destino, valor: faltaDestinar(nota, partes), itens, ...(quantidades ? { quantidades } : {}) }]);
 }
 
-export interface ResumoDoMes { destinos: { destino: DestinoDaNota; notas: number; valor: number }[]; total: number; semDestino: number; /** as chaves das notas que ainda não fecharam */ abertas: string[] }
+export interface ResumoDoMes { destinos: { destino: DestinoDaNota; notas: number; valor: number }[]; /** o que não chegou, à parte dos destinos */ naoRecebidas: { notas: number; valor: number }; total: number; semDestino: number; /** as chaves das notas que ainda não fecharam */ abertas: string[] }
 /** O fim da lista: o mês por destino e o que ainda não fechou. */
 export function resumoDoMes({ notas, destinos }: EntradasDoMes): ResumoDoMes {
   const partesDe = (n: NotaDeEntrada) => destinos[n.chave] ?? [];
   const soma = (xs: number[]) => xs.reduce((s, v) => s + centavos(v), 0) / 100;
+  const em = (id: DestinoDaNota) => {
+    const com = notas.map(n => partesDe(n).filter(p => p.destino === id)).filter(ps => ps.length);
+    return { notas: com.length, valor: soma(com.flat().map(p => p.valor)) };
+  };
   return {
-    destinos: DESTINOS_DA_NOTA.flatMap(({ id }) => {
-      const com = notas.map(n => partesDe(n).filter(p => p.destino === id)).filter(ps => ps.length);
-      return com.length ? [{ destino: id, notas: com.length, valor: soma(com.flat().map(p => p.valor)) }] : [];
-    }),
+    destinos: DESTINOS_DA_NOTA.map(({ id }) => ({ destino: id, ...em(id) })).filter(d => d.notas), naoRecebidas: em(NAO_RECEBIDA),
     total: soma(notas.map(n => n.valor)), semDestino: soma(notas.map(n => faltaDestinar(n, partesDe(n)))),
     abertas: notas.filter(n => !saldoDaNota(n, partesDe(n)).fechada).map(n => n.chave),
   };
@@ -222,7 +230,7 @@ export function resumoDoMes({ notas, destinos }: EntradasDoMes): ResumoDoMes {
 export const TITULO_DO_PEDIDO_DE_DESTINO = 'DESTINO DAS NOTAS';
 /** o texto de um chamado tem até 4.000 letras na regra do banco */
 const MAIOR_TEXTO = 3900;
-const SIGLA: Record<DestinoDaNota, string> = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I' };
+const SIGLA: Record<DestinoDaNota, string> = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I', naoRecebida: 'N' };
 const DA_SIGLA = Object.fromEntries(Object.entries(SIGLA).map(([d, s]) => [s, d])) as Record<string, DestinoDaNota>;
 
 /** [0,1,2,5] → '0-2.5' */
@@ -345,7 +353,7 @@ export function itemDaParte(nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly
 /** As linhas da equipe, na ordem das notas. Os itens vão pelo nome e pela quantidade; quando são todos os da nota, inteiros, "Todos os itens". */
 export function linhasDeDestino(e: EntradasDoMes): LinhaDeDestino[] {
   return e.notas.flatMap(n => (e.destinos[n.chave] ?? []).map((p, _, partes) => ({
-    fornecedor: n.fornecedor, numero: n.numero, data: n.data, destino: rotuloDoDestino(p.destino), valor: p.valor,
+    fornecedor: n.fornecedor, numero: n.numero, data: n.data, destino: p.destino === NAO_RECEBIDA ? ROTULO_NAO_RECEBIDA : rotuloDoDestino(p.destino), valor: p.valor,
     itens: !p.itens.length ? '' : p.itens.length === n.itens.length && !p.quantidades ? 'Todos os itens' : p.itens.slice(0, 12).map(i => itemDaParte(n, partes, p, i)).join(', ') + (p.itens.length > 12 ? ' e mais ' + (p.itens.length - 12) : ''),
   })));
 }
