@@ -1,0 +1,92 @@
+// Testes do compactado grande (arquivador-compactado-grande.js). Rode:  node teste-arquivador-compactado-grande.js
+// Com o tar do Windows de verdade, em pasta temporária; o "grande" aqui é de poucos bytes.
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const G = require('./arquivador-compactado-grande');
+const C = require('./arquivador-continuo');
+const R = require('./arquivador-regras');
+
+let falhas = 0, total = 0;
+function igual(nome, obtido, esperado) {
+  total++;
+  if (JSON.stringify(obtido) !== JSON.stringify(esperado)) { falhas++; console.log('FALHOU  ' + nome + '\n        obtido:   ' + JSON.stringify(obtido) + '\n        esperado: ' + JSON.stringify(esperado)); }
+}
+const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
+
+(async () => {
+  const sb = fs.mkdtempSync(path.join(os.tmpdir(), 'teste-grande-'));
+  let n = 0;
+  const montar = (extra = {}) => {
+    const origem = path.join(sb, 'o' + ++n), controle = path.join(sb, 'c' + n), fonte = path.join(sb, 'f' + n);
+    fs.mkdirSync(origem); fs.mkdirSync(controle); fs.mkdirSync(path.join(fonte, 'EMPRESA UM', 'NOTAS'), { recursive: true });
+    fs.writeFileSync(path.join(fonte, 'EMPRESA UM', 'NOTAS', 'a.txt'), 'conteúdo a'); fs.writeFileSync(path.join(fonte, 'b.txt'), 'b');
+    execFileSync(TAR, ['-acf', path.join(origem, 'PESSOA.zip'), '-C', fonte, '.']);
+    const avisos = [], prontos = [];
+    const opc = { origem, controle, grande: 10, esperaMs: 1, livre: async () => TB, log: () => {}, atividade: (t, d, e) => avisos.push((e ? 'ERRO ' : '') + t + ' | ' + d), fazendo: () => {}, aposExtrair: r => prontos.push(r), ...extra };
+    return { origem, controle, avisos, prontos, opc, m: G.criar(opc) };
+  };
+  const ls = d => fs.readdirSync(d).sort();
+  try {
+    {
+      const x = montar();
+      igual('grande é só compactado e a partir do tamanho', [x.m.ehGrande('a.rar', 10), x.m.ehGrande('a.rar', 9), x.m.ehGrande('a.pdf', 99)], [true, false, false]);
+      igual('o corte de verdade é 500 MB', G.GRANDE, 500 * 1024 * 1024);
+      x.m.pedir('PESSOA.zip'); await x.m.pedir('PESSOA.zip');
+      igual('extrai para a pasta com o nome e guarda o original', [ls(x.origem), ls(path.join(x.origem, G.JA_EXTRAIDOS))], [['PESSOA', G.JA_EXTRAIDOS].sort(), ['PESSOA.zip']]);
+      igual('os arquivos inteiros, com as subpastas', fs.readFileSync(path.join(x.origem, 'PESSOA', 'EMPRESA UM', 'NOTAS', 'a.txt'), 'utf8'), 'conteúdo a');
+      igual('avisa a pasta nova uma vez', x.prontos, ['PESSOA']);
+      igual('a contagem no aviso', /^Extraindo PESSOA\.zip \| 2 arquivos/.test(x.avisos[0]), true);
+      igual('nada fica no estado', x.m._estado(), {});
+    }
+    {
+      const x = montar();
+      fs.mkdirSync(path.join(x.origem, 'PESSOA')); fs.writeFileSync(path.join(x.origem, 'PESSOA', 'meu.txt'), 'à mão');
+      await x.m.pedir('PESSOA.zip'); await x.m.pedir('PESSOA.zip');
+      igual('extraído à mão: não mexe e avisa uma vez', [ls(path.join(x.origem, 'PESSOA')), ls(x.origem), x.avisos.length], [['meu.txt'], ['PESSOA', 'PESSOA.zip'], 1]);
+    }
+    {
+      const x = montar({ livre: async () => 1024 });
+      await x.m.pedir('PESSOA.zip');
+      igual('sem espaço: não começa', [ls(x.origem), /falta espaço/.test(x.avisos[0])], [['PESSOA.zip'], true]);
+    }
+    {
+      const x = montar();
+      fs.writeFileSync(path.join(x.origem, 'PESSOA.zip'), 'isto não é um zip de verdade');
+      for (let i = 0; i < 8; i++) await x.m.pedir('PESSOA.zip');
+      igual('corrompido: tenta 5 vezes, desiste, e o arquivo fica', [ls(x.origem), x.avisos.length, /falhou 5 vezes/.test(x.avisos[5])], [['PESSOA.zip'], 6, true]);
+    }
+    {
+      // religou no meio: a pasta pela metade é completada; religou entre extrair e guardar: só guarda
+      const x = montar();
+      fs.mkdirSync(path.join(x.origem, '_extraindo PESSOA')); fs.writeFileSync(path.join(x.origem, '_extraindo PESSOA', 'b.txt'), 'pela metade');
+      await x.m.pedir('PESSOA.zip');
+      igual('recomeça por cima da extração interrompida', [fs.readFileSync(path.join(x.origem, 'PESSOA', 'b.txt'), 'utf8'), ls(x.origem).includes('_extraindo PESSOA')], ['b', false]);
+      const y = montar(), st = fs.statSync(path.join(y.origem, 'PESSOA.zip'));
+      fs.mkdirSync(path.join(y.origem, 'PESSOA'));
+      fs.writeFileSync(path.join(y.controle, 'compactados-grandes.json'), JSON.stringify({ ['PESSOA.zip|' + st.size + '|' + Math.round(st.mtimeMs)]: { tentativas: 1, feito: true } }));
+      await G.criar(y.opc).pedir('PESSOA.zip');
+      igual('já extraído antes de religar: só guarda o original', [ls(y.origem), y.prontos], [['PESSOA', G.JA_EXTRAIDOS].sort(), []]);
+    }
+    {
+      const x = montar();
+      await x.m.olharRaiz(); await x.m.pedir('nada.zip');
+      igual('chegou agora (ainda subindo): espera', ls(x.origem), ['PESSOA.zip']);
+      await x.m.olharRaiz(0); await x.m.pedir('nada.zip');
+      igual('parado: a raiz é olhada sem a passada', ls(x.origem).includes('PESSOA'), true);
+    }
+    for (const modo of ['producao', 'simulacao']) {
+      const x = montar();
+      fs.writeFileSync(path.join(x.controle, 'config.json'), JSON.stringify({ modo, tiposProducao: ['todos'], estavelMs: 0 }));
+      const velho = new Date(Date.now() - 3600e3); fs.utimesSync(path.join(x.origem, 'PESSOA.zip'), velho, velho);
+      const v = C.iniciar({ origem: x.origem, controle: x.controle, controleAntigo: path.join(sb, 'sem'), clientes: path.join(sb, 'clientes'), cadastro: R.montarCadastro([], []), umaVez: true, compactadoGrande: 10, log: () => {}, painel: { atividade() {}, erro() {}, estado() {}, fazendo() {}, modulo() {} } });
+      await v.ciclo(); await v.ciclo(); await v._compactados.pedir('nada.zip');
+      igual('no arquivador (' + modo + ')', [fs.existsSync(path.join(x.origem, 'PESSOA')), fs.existsSync(path.join(x.origem, 'PESSOA.zip'))], modo === 'producao' ? [true, false] : [false, true]);
+      v.parar();
+    }
+  } finally { fs.rmSync(sb, { recursive: true, force: true }); }
+  console.log((falhas ? falhas + ' FALHA(S) em ' : 'ok: ') + total + ' testes');
+  process.exit(falhas ? 1 : 0);
+})().catch(e => { console.log('FALHOU com erro:', e.stack); process.exit(1); });
