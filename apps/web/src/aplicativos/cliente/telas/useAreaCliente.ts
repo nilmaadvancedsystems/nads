@@ -424,7 +424,9 @@ export function useAreaCliente() {
       abrirTutorial,
     },
     certificadoVencido: certVencido && {
-      certificado: certVencido, cancelar: adiarCert,
+      certificado: certVencido, hoje, iniciais: iniciaisDaEmpresa(certVencido.titular), cancelar: adiarCert,
+      // num link de várias empresas, a logo pode não ser a da empresa do certificado
+      logo: (area.resumo?.empresas?.length ?? 0) > 1 ? null : area.logo,
       renovar: () => { adiarCert(); window.open(LINK_DA_RENOVACAO, '_blank', 'noopener'); },
     },
     busca: {
