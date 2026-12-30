@@ -1631,6 +1631,25 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       guardados = duas('PADARIA BOA 11.222.333/0001-81');
       await Z.receber(texto('5538977770000', 'oi')); await pedido('5538977770000'); await pronto();
       igual('o número sem empresa: vai para a do CNPJ escrito no arquivo', guardados, [['123', 'recibo_socio.pdf']]);
+      // o código no começo do nome do arquivo (o "568-Balancete" mandado pela conversa da outra empresa)
+      const comNome = (nome, mais) => Z.atenderPedido(Object.assign({ origem: 'conversa', conversa: W.idDaConversa(CLIENTE_FONE), para: CLIENTE_FONE, texto: 'segue', anexo: true, criadoPorUid: 'u9', criadoPor: 'Dora' }, mais), null, { ler: async () => ({ nome, mime: 'application/pdf', buffer: Buffer.from('%PDF-balancete') }), apagar: async () => {} });
+      guardados = duas('balancete sem CNPJ');
+      await comNome('456-Balancete11.2026.pdf', { codigo: '123' }); await pronto();
+      igual('sem CNPJ no arquivo, o código no começo do nome escolhe a empresa', guardados, [['456', '456-Balancete11.2026.pdf']]);
+      guardados = duas('PADARIA BOA 11.222.333/0001-81');
+      await comNome('456-Balancete11.2026.pdf', { codigo: '123' }); await pronto();
+      igual('o CNPJ escrito no arquivo vale mais que o código do nome', guardados, [['123', '456-Balancete11.2026.pdf']]);
+      guardados = duas('balancete sem CNPJ');
+      await comNome('999-Balancete.pdf', { codigo: '123' }); await pronto();
+      igual('código do nome que não é de cliente nenhum não escolhe nada', guardados, []);
+      guardados = duas('folha sem CNPJ');
+      await comNome('12-2026.pdf', { codigo: '123' }); await pronto();
+      igual('"12-2026.pdf" não é código de empresa', guardados, []);
+      // o caso da 568: o número só tem uma empresa, e o arquivo é de outra
+      guardados = duas('balancete sem CNPJ');
+      await Z.receber(texto('5538977770000', 'oi'));
+      await Z.atenderPedido({ origem: 'conversa', conversa: W.idDaConversa('5538977770000'), para: '5538977770000', texto: 'segue', anexo: true, criadoPorUid: 'u9', criadoPor: 'Dora', codigo: '123' }, null, { ler: async () => ({ nome: '456-DRE11.2026.pdf', mime: 'application/pdf', buffer: Buffer.from('%PDF-dre') }), apagar: async () => {} }); await pronto();
+      igual('a conversa de uma empresa só: o código do nome leva para a outra', guardados, [['456', '456-DRE11.2026.pdf']]);
     }
   }
 
