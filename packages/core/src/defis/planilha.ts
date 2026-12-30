@@ -87,8 +87,9 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
 
   // 3. preencher
   apuracao.meses.forEach((m, i) => {
-    if (apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) return;
-    for (const c of COLUNAS_DA_DRE) if (c.doRazao || m[c.id]) por(dre, c.letra + (3 + i), m[c.id]);
+    // no mês sem balancete, só o que se sabe (a guia já apurada que vence nele sumia, 30/12/2026); o resto fica em branco
+    const semDados = apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'));
+    for (const c of COLUNAS_DA_DRE) if ((c.doRazao && !semDados) || m[c.id]) por(dre, c.letra + (3 + i), m[c.id]);
   });
   // o que não é certo fica em laranja (o estilo é copiado: as células do modelo dividem o mesmo objeto)
   const emLaranja = (endereco: string, aba: Worksheet | undefined = dre) => { if (!aba) return; const c = aba.getCell(endereco); c.style = { ...c.style, font: { ...c.style.font, color: { argb: 'FFE26B0A' } } }; };
