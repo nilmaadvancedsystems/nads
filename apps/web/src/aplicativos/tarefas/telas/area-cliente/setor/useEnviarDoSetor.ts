@@ -47,13 +47,13 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
   const [escolhida, setEscolhida] = useState<EmpresaParaEnviar | null>(null);
   const [palpite, setPalpite] = useState<EmpresaParaEnviar | null>(null);
   const [adivinhado, setAdivinhado] = useState('');
-  const areaDoSetor: ac.AreaDoEscritorio = setor === 'dp' ? 'dp' : 'fiscal';
+  const areaDoSetor: ac.AreaDoEscritorio = setor;
   const [area, setArea] = useState<ac.AreaDoEscritorio>(areaDoSetor);
   const [vez, setVez] = useState<{ atual: number; total: number } | null>(null);
   const [enviadosAgora, setEnviadosAgora] = useState<string[]>([]);
   const empresa = escolhida ?? palpite;
-  // o que se manda: impostos (o começo do Fiscal) ou outro documento (o do DP)
-  const [oQue, setOQue] = useState<'impostos' | 'documento'>(setor === 'dp' ? 'documento' : 'impostos');
+  // o que se manda: impostos (o começo do Fiscal) ou outro documento (o do DP e o do Contábil)
+  const [oQue, setOQue] = useState<'impostos' | 'documento'>(setor === 'fiscal' ? 'impostos' : 'documento');
   const [impostos, setImpostos] = useState<ImpostoNaLista[]>([]);
   const [subindo, setSubindo] = useState<File | null>(null);
   const empresas = fonte.empresas;
@@ -126,7 +126,7 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
   return {
     aberta,
     abrir(para?: EmpresaParaEnviar, naArea?: ac.AreaDoEscritorio) {
-      setAberta(true); setEscolhida(para ?? null); esquecerPalpite(); setArquivos([]); setImpostos([]); setOQue(naArea || setor === 'dp' ? 'documento' : 'impostos'); setArea(naArea ?? areaDoSetor); setVez(null); setEnviadosAgora([]); fonte.limparEnvio();
+      setAberta(true); setEscolhida(para ?? null); esquecerPalpite(); setArquivos([]); setImpostos([]); setOQue(naArea || setor !== 'fiscal' ? 'documento' : 'impostos'); setArea(naArea ?? areaDoSetor); setVez(null); setEnviadosAgora([]); fonte.limparEnvio();
     },
     fechar() { if (!ocupado) { setAberta(false); fonte.limparEnvio(); } },
     oQue,

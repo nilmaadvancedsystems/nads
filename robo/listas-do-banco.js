@@ -94,7 +94,7 @@ function criarLista(db, lista, log, o) {
   const agora = o.agora || Date.now;
   const arquivo = path.join(o.pasta || PASTA, nomeDoProcesso() + '-' + lista + '.bin');
   const sinalDesligado = arquivo + '.desligado';
-  const consulta = () => db.collection(lista);
+  const consulta = o.consulta || (() => db.collection(lista));
   const ouvintes = new Set();
   const perdas = new Set();
   let ultimo = null;            // o último snapshot confirmado pelo banco
@@ -124,7 +124,7 @@ function criarLista(db, lista, log, o) {
       return true;
     } catch (err) { apagar(arquivo + '.tmp'); log('lista ' + lista + ': não gravei o arquivo (fica o anterior) - ' + texto(err)); return false; }
   }
-  const agendarGravar = () => { if (!relogioGravar) { relogioGravar = setTimeout(gravar, GRAVAR_DEPOIS_MS); if (relogioGravar.unref) relogioGravar.unref(); } };
+  const agendarGravar = () => { if (!relogioGravar) { relogioGravar = setTimeout(gravar, o.gravarDepoisMs || GRAVAR_DEPOIS_MS); if (relogioGravar.unref) relogioGravar.unref(); } };
 
   function soltar() {
     volta++;
@@ -180,6 +180,14 @@ function criarLista(db, lista, log, o) {
       suspeitos = olhar().filter(n => antes.has(n));
       if (suspeitos.length > MAX_DIFERENCAS) return { n: suspeitos.length, certeza: false };
     }
+    if (o.consulta) {
+      // lista com filtro: o documento pode existir e ter saído do filtro; quem diz é a própria consulta, mais uma vez
+      if (!suspeitos.length) return nenhuma;
+      const antes = new Set(suspeitos);
+      s = await consulta().get();
+      if (minha !== volta) return nenhuma;
+      return { n: olhar().filter(n => antes.has(n)).length, certeza: true };
+    }
     const certos = [];
     for (const nome of suspeitos) {
       const d = await db.doc(nome).get();
@@ -218,7 +226,7 @@ function criarLista(db, lista, log, o) {
     espera = 30000;
     quedas = 0;
     const primeira = !ultimo || ultimo.volta !== minha;
-    consumo.contarLeituras(TAREFA, lidos);
+    consumo.contarLeituras(TAREFA, lidos, lista.replace(/-.*$/, ''));
     ultimo = { snap, volta: minha };
     if (primeira) {
       if (!continuou) completaEm = agora();
@@ -327,6 +335,7 @@ function criarLista(db, lista, log, o) {
   return {
     arquivo,
     gravar,
+    ouvintes: () => ouvintes.size,
     ouvir(aoChegar, aoPerder) {
       // cada um roda no contexto (a tarefa do consumo.js) de quem pediu
       const f = AsyncResource.bind(aoChegar);
@@ -356,8 +365,27 @@ function ouvirLista(db, lista, aoChegar, log, aoPerder, opcoes) {
   return doBanco.get(lista).ouvir(aoChegar, aoPerder);
 }
 
+/**
+ * Uma consulta com filtro (30/12/2026: as saídas do SIEG, as rotinas, as notas e as guias do FGTS vinham inteiras do banco a cada religada).
+ * nome: a lista e o filtro ('rotinas-2026-11-2026-12'): outro filtro é outro arquivo, e os do filtro antigo (o mesmo prefixo) são apagados.
+ * ATENÇÃO: continuando do arquivo, o primeiro docChanges() traz só o que mudou; a lista inteira está sempre em docs. Devolve o parar.
+ */
+function ouvirConsulta(db, prefixo, filtro, consulta, aoChegar, log, aoPerder, opcoes) {
+  const nome = (prefixo + '-' + filtro).replace(/[^\w-]/g, '_');
+  if (!abertas.has(db)) abertas.set(db, new Map());
+  const doBanco = abertas.get(db);
+  if (!doBanco.has(nome)) {
+    const o = Object.assign({ pecas: pecasDaBiblioteca(db), gravarDepoisMs: 60 * 1000 }, opcoes, { consulta });
+    const pasta = o.pasta || PASTA, comeco = nomeDoProcesso() + '-' + prefixo + '-', meu = nomeDoProcesso() + '-' + nome + '.bin';
+    try { for (const f of fs.readdirSync(pasta)) if (f.startsWith(comeco) && f.endsWith('.bin') && f !== meu) apagar(path.join(pasta, f)); } catch (e) { /* ainda não há pasta */ }
+    doBanco.set(nome, consumo.tarefa(TAREFA, () => criarLista(db, nome, log || (() => {}), o)));
+  }
+  const l = doBanco.get(nome), parar = l.ouvir(aoChegar, aoPerder);
+  return () => { parar(); if (doBanco.get(nome) === l && !l.ouvintes()) { l.encerrar(); doBanco.delete(nome); } };
+}
+
 /** Fecha tudo (testes). */
 function encerrar(db) { const m = abertas.get(db); if (m) { for (const l of m.values()) l.encerrar(); abertas.delete(db); } }
 const aberta = (db, lista) => (abertas.get(db) || new Map()).get(lista) || null;
 
-module.exports = { ouvirLista, criarLista, encerrar, aberta, pecasDaBiblioteca, lerArquivo, gravarArquivo, PASTA, VALE_MS, CONFERIR_A_CADA_MS };
+module.exports = { ouvirLista, ouvirConsulta, criarLista, encerrar, aberta, pecasDaBiblioteca, lerArquivo, gravarArquivo, PASTA, VALE_MS, CONFERIR_A_CADA_MS };

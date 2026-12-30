@@ -21,7 +21,7 @@ export function usePedidoAberto(fonte: FonteDoSetor, setor: Setor, doDp: boolean
   const aberto: ChamadoNaEquipe | null = id ? fonte.chamados.find(c => c.id === id) ?? null : null;
   const tipo = aberto ? tipoDoPedido(aberto) : 'outro';
   // o anexo do pedido do RH vai para o DP; a guia recalculada, para o setor de quem recalcula; o resto, pelo tipo do pedido
-  const area: ac.AreaDoEscritorio = areaEscolhida ?? (!aberto ? 'fiscal' : tipo === 'admissao' || tipo === 'ferias' || tipo === 'demissao' ? 'dp' : tipo === 'recalculo' ? setor : tipo === 'envio' ? 'fiscal' : areaDoAnexo(aberto.tipo));
+  const area: ac.AreaDoEscritorio = areaEscolhida ?? (!aberto ? 'fiscal' : tipo === 'admissao' || tipo === 'ferias' || tipo === 'demissao' ? 'dp' : tipo === 'recalculo' ? setor : tipo === 'envio' ? (setor === 'contabil' ? 'contabil' : 'fiscal') : areaDoAnexo(aberto.tipo));
   const cancelado = !!aberto && aberto.situacao !== 'concluido' && canceladoPeloCliente(aberto);
 
   // (29/12/2026: "se foi atendida ou vista pelo dp") alguém do DP abriu o pedido: marca o primeiro passo, e o cliente passa a

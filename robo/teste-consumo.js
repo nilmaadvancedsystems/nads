@@ -78,6 +78,9 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
   igual('consulta vazia conta 1', C.leiturasDe({ size: 0 }), 1);
   igual('contagem: 1 a cada mil', C.leiturasDe({ result: { data: () => ({ count: 2600000 }) } }), 2600);
 
+  // de que coleção veio: consulta, contagem e documento
+  igual('a coleção de cada leitura', [{ _queryOptions: { collectionId: 'rotinas' } }, { _query: { _queryOptions: { collectionId: 'cofre' } } }, { parent: { id: 'config' } }, null].map(C.colecaoDe), ['rotinas', 'cofre', 'config', '?']);
+
   // ---------- o SDK imitado ----------
   class Query {
     constructor(n) { this.n = n; }

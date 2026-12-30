@@ -1079,8 +1079,9 @@ function iniciarSieg({ db, log }) {
     conferiuAoLigar = true;
     driveVistoFechado = false;
     const desde = new Date(Date.now() - 3 * 864e5).toISOString();
-    const s = await db.collection('pedidosSieg').where('status', '==', 'erro').limit(300).get();
-    const voltam = s.docs.filter(d => String(d.data().erro || '').startsWith(ERRO_SEM_DRIVE) && String(d.data().erroEm || '') >= desde);
+    // só os erros dos últimos 3 dias (30/12/2026: lia até 300 pedidos com erro, de qualquer data, a cada religada)
+    const s = await db.collection('pedidosSieg').where('erroEm', '>=', desde).limit(300).get();
+    const voltam = s.docs.filter(d => d.data().status === 'erro' && String(d.data().erro || '').startsWith(ERRO_SEM_DRIVE) && String(d.data().erroEm || '') >= desde);
     for (const d of voltam) await d.ref.update({ status: 'pendente', erro: null, andamento: '' });
     if (voltam.length) {
       log('SIEG: o Drive deste PC abriu -', voltam.length, 'pedidos de XMLs que deram erro sem ele voltaram para a fila');

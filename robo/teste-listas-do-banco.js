@@ -270,6 +270,36 @@ async function rodarEFechar(s, extra) { const a = abrir(s, extra); await ate(() 
     igual('arquivador: o cache com os clientes e o cadastro', [dados.entregas.length, fs.existsSync(cache), s.ligacoes.length], [3, true, 2]);
     L.encerrar(db);
   }
+  { // uma consulta com filtro (ouvirConsulta): continua do arquivo, troca de filtro e parar
+    const pasta = path.join(tmp, 'consulta');
+    const s = comDocs(6);
+    const ligar = (db, prefixo, filtro, recebe, linhas) => L.ouvirConsulta(db, prefixo, filtro, () => db.collection('clientes'), recebe, m => linhas.push(m), null, { pasta, gravarDepoisMs: 10, reconferirMs: 20 });
+    const arquivos = () => { try { return fs.readdirSync(pasta).filter(n => n.endsWith('.bin')).map(n => n.replace(/^teste-listas-do-banco-/, '')).sort(); } catch (e) { return []; } };
+    let db = s.db(), n = 0; const linhas = [];
+    const p1 = ligar(db, 'rotinas', '2026-11', () => { n++; }, linhas);
+    const p2 = ligar(db, 'rotinas', '2026-11', () => { n++; }, linhas);
+    await ate(() => n >= 2); igual('consulta: dois ouvintes, uma ligação', s.ligacoes.length, 1);
+    verdade('consulta: gravou', await ate(() => arquivos().length === 1));
+    p1(); await pausa(20); igual('consulta: um parou, o outro segue', s.abertas.size, 1);
+    p2(); verdade('consulta: o último parou, fecha a ligação', await ate(() => !s.abertas.size));
+    L.encerrar(db); s.enviados = 0; s.completas = 0; s.por('c2', campo('Dois')); s.tirar('c5');
+    db = s.db(); let veio = null, mudou = null;
+    ligar(db, 'rotinas', '2026-11', x => { veio = x.docs.map(d => d.id); mudou = x.docChanges().length; }, linhas);
+    await ate(() => veio);
+    igual('consulta: continua do arquivo; docs inteiros, docChanges só o que mudou', [veio, mudou, s.enviados, s.completas], [['c1', 'c2', 'c3', 'c4', 'c6'], 2, 2, 0]);
+    let outra = false; ligar(db, 'fila-fgts', 'esperando', () => { outra = true; }, linhas); await ate(() => outra && arquivos().length === 2);
+    let terceira = false; ligar(db, 'fila-sieg', 'esperando', () => { terceira = true; }, linhas); await ate(() => terceira && arquivos().length === 3);
+    igual('consulta: uma fila não apaga o arquivo da outra', arquivos(), ['fila-fgts-esperando.bin', 'fila-sieg-esperando.bin', 'rotinas-2026-11.bin']);
+    L.encerrar(db); db = s.db(); let nova = false; ligar(db, 'rotinas', '2026-12', () => { nova = true; }, linhas); await ate(() => nova && arquivos().some(f => /2026-12/.test(f)));
+    igual('consulta: outro mês, o arquivo do mês velho sai', arquivos(), ['fila-fgts-esperando.bin', 'fila-sieg-esperando.bin', 'rotinas-2026-12.bin']);
+    L.encerrar(db);
+  }
+  { // ordem e limite (as 30 gravações, as filas): continua na mesma ordem
+    const pasta = path.join(tmp, 'ordem'); const s = comDocs(4); const Q = db => db.collection('clientes').orderBy('nome', 'desc').limit(30);
+    const rodar = async db => { let v = null; L.ouvirConsulta(db, 'ens', 'u', () => { const q = Q(db); q.count = () => ({ get: async () => ({ data: () => ({ count: s.docs.size }) }) }); return q; }, x => { v = x.docs.map(d => d.id); }, () => {}, null, { pasta, gravarDepoisMs: 10 }); await ate(() => v); await ate(() => fs.existsSync(pasta) && fs.readdirSync(pasta).some(n => n.endsWith('.bin'))); L.encerrar(db); return v; };
+    const a = await rodar(s.db()); s.completas = 0; const b = await rodar(s.db());
+    igual('consulta com ordem e limite: a mesma ordem, do arquivo', [a, b, s.completas], [['c4', 'c3', 'c2', 'c1'], ['c4', 'c3', 'c2', 'c1'], 0]);
+  }
   try { L.ouvirLista({}, 'financeiro', () => {}); verdade('lista não prevista é recusada', false); } catch (e) { verdade('lista não prevista é recusada', /desconhecida/.test(e.message)); }
 
   fs.rmSync(tmp, { recursive: true, force: true });

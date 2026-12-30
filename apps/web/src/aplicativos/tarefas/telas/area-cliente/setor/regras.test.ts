@@ -7,8 +7,7 @@ import type { ChamadoNaEquipe, RecebidoDoCliente } from '../../../dados/areaClie
 import { TEXTO_DO_CANCELAMENTO } from '../../../../cliente/dados/pedidosFeitos';
 import { dadosDeTeste } from './dadosDeTeste';
 import {
-  aFazer, canceladoPeloCliente, diasDesde, dpDaEmpresa, envioAvisado, filaDoSetor, guiasDoSetor, linhaDoPedido, mesAnterior, mesDaEmpresa, noFiltroDoMes,
-  setorDaPessoa, setorDoImposto, setorDoRecebido, setoresDoPedido, tipoDoPedido, tomDaEspera, vezDoPedido, type RelacaoDaEmpresa,
+  aFazer, canceladoPeloCliente, diasDesde, dpDaEmpresa, envioAvisado, filaDoSetor, guiasDoSetor, linhaDoPedido, mesAnterior, mesDaEmpresa, noFiltroDoMes, setorDaPessoa, setorDoImposto, setorDoRecebido, setoresDoPedido, tipoDoPedido, tomDaEspera, vezDoPedido, type RelacaoDaEmpresa, planilhao, casaDoPlanilhao, linhaNoFiltro, setorDoDocumento, setoresDaVisao,
 } from './regras';
 
 const AGORA = new Date('2026-12-30T12:00:00-03:00');
@@ -30,6 +29,9 @@ describe('o setor', () => {
     expect(setorDaPessoa('fiscal')).toBe('fiscal');
     expect(setorDaPessoa('contabil')).toBe('fiscal');
     expect(setorDaPessoa(null)).toBe('fiscal');
+    expect(setorDaPessoa('contabil', true)).toBe('contabil');
+    expect(setoresDaVisao('fiscal', false)).toEqual(['fiscal', 'contabil']);
+    expect(setoresDaVisao('fiscal', true)).toEqual(['fiscal']);
   });
 
   it('FGTS, INSS e as guias da folha são do DP; o resto é do Fiscal', () => {
@@ -46,26 +48,28 @@ describe('o setor', () => {
     expect(guiasDoSetor(chamado('documento', RECALCULO), 'fiscal').map(g => g.imposto)).toEqual(['DAS']);
   });
 
-  it('o pedido solto vai pelo assunto; sem dizer, fica com o Fiscal e Contábil', () => {
+  it('o pedido solto vai pelo assunto; sem dizer, fica com o Fiscal', () => {
     expect(setoresDoPedido(chamado('duvida', 'O holerite do João veio com desconto errado'))).toEqual(['dp']);
-    expect(setoresDoPedido(chamado('duvida', 'Preciso do balancete para o banco'))).toEqual(['fiscal']);
+    expect(setoresDoPedido(chamado('duvida', 'Preciso do balancete para o banco'))).toEqual(['contabil']);
     expect(setoresDoPedido(chamado('outro', 'Bom dia'))).toEqual(['fiscal']);
   });
 
-  it('o aviso "Enviar para a contabilidade" é lido e é do Fiscal e Contábil', () => {
+  it('o aviso "Enviar para a contabilidade" é lido e é de quem confere os documentos dele', () => {
     const c = chamado('documento', 'Documentos de 11/2026 enviados\n\nNotas de entrada: 3 arquivos\nExtrato Sicoob: 1 arquivo');
     expect(tipoDoPedido(c)).toBe('envio');
     expect(envioAvisado(c)).toEqual({ competencia: '2026-11', documentos: [{ nome: 'Notas de entrada', arquivos: 3 }, { nome: 'Extrato Sicoob', arquivos: 1 }] });
-    expect(setoresDoPedido(c)).toEqual(['fiscal']);
+    expect(setoresDoPedido(c)).toEqual(['contabil', 'fiscal']);
     expect(envioAvisado(chamado('documento', 'Preciso de um documento'))).toBeNull();
   });
 
-  it('o arquivo do Enviar documentos é do Fiscal e Contábil; o comprovante vai pelo imposto', () => {
-    expect(setorDoRecebido(recebido('Relação 11-2026 extrato-sicoob - extrato.pdf'))).toBe('fiscal');
+  it('o arquivo do Enviar documentos segue as pastas do Drive (o banco, Contábil; as notas, Fiscal); o comprovante vai pelo imposto', () => {
+    expect(setorDoRecebido(recebido('Relação 11-2026 extrato-sicoob - extrato.pdf'))).toBe('contabil');
+    expect(setorDoRecebido(recebido('Relação 11-2026 comprovantes-sicoob - c.pdf'))).toBe('contabil');
+    expect(setorDoRecebido(recebido('Relação 11-2026 entradas - a.xml'))).toBe('fiscal');
     expect(setorDoRecebido(recebido('comprovante.pdf', { guia: 'Comprovante do FGTS 11/2026' }))).toBe('dp');
     expect(setorDoRecebido(recebido('comprovante.pdf', { guia: 'Comprovante do DAS 11/2026' }))).toBe('fiscal');
     expect(setorDoRecebido(recebido('atestado_medico_joao.pdf'))).toBe('dp');
-    expect(setorDoRecebido(recebido('contrato de locacao.pdf'))).toBe('fiscal');
+    expect(setorDoRecebido(recebido('contrato de locacao.pdf'))).toBe('contabil');
   });
 });
 
@@ -272,5 +276,45 @@ describe('os dados de teste da tela', () => {
     const d = dadosDeTeste('movimentado', AGORA);
     expect(d.empresas.every(e => e.codigo >= 9100 && e.codigo < 9200)).toBe(true);
     expect([...d.chamados.flatMap(c => c.codigos), ...d.recebidos.map(r => r.codigo)].every(c => c >= 9100 && c < 9200)).toBe(true);
+  });
+});
+
+describe('os três setores e o planilhão', () => {
+  const d = dadosDeTeste('movimentado', AGORA);
+  const mes = mesAnterior(AGORA);
+  const p = planilhao(d.empresas.map(e => mesDaEmpresa(e, e.relacao, d.recebidos, mes)));
+  const casa = (codigo: number, coluna: string) => p.linhas.find(l => l.codigo === codigo)!.casas.find(c => c.coluna === coluna)!;
+
+  it('cada documento na coluna do setor dele', () => {
+    expect(p.colunas.map(c => c.setor + ' ' + c.rotulo)).toEqual(['fiscal Entradas', 'fiscal Saídas', 'fiscal NFS-e', 'contabil Extratos', 'contabil Comprovantes', 'contabil Lucros', 'contabil Outros']);
+    expect(['entradas', 'cte', 'faturamento'].map(setorDoDocumento)).toEqual(['fiscal', 'fiscal', 'fiscal']);
+    expect(['extrato-itau', 'comprovantes', 'distribuicao', 'energia', 'veiculos', 'proprio-Contrato de frete'].map(setorDoDocumento)).toEqual(Array(6).fill('contabil'));
+  });
+  it('a casa diz o que pede ação; o check só com tudo conferido', () => {
+    expect(casa(9101, 'entradas').situacao).toBe('conferir');
+    expect(casa(9101, 'extrato')).toMatchObject({ situacao: 'conferir', dica: 'Extrato Sicoob: para conferir · Extrato Itaú: falta' });
+    expect(casa(9102, 'extrato').situacao).toBe('conferido');
+    expect(casa(9103, 'extrato').situacao).toBe('recusado');
+    expect(casa(9101, 'nfse').situacao).toBe('nada');
+    // o checklist desligado não cobra o que falta
+    expect(casa(9105, 'entradas').situacao).toBe('nada');
+  });
+  it('dois bancos com um conferido mostram 1/2, sem o check', () => {
+    const doisBancos = ['falta', 'conferido'].map(situacao => ({ item: { id: 'extrato-x', rotulo: 'Extrato' }, situacao: situacao as 'falta', arquivos: [], peloArquivo: false }));
+    expect(casaDoPlanilhao('extrato', doisBancos, true)).toMatchObject({ situacao: 'falta', parte: '1/2' });
+  });
+  it('o filtro olha só as colunas do setor de quem vê', () => {
+    const so = (setor: 'fiscal' | 'contabil', f: 'conferir' | 'faltando' | 'completas') => p.linhas.filter(l => linhaNoFiltro(l, p.colunas, setor, f)).map(l => l.codigo);
+    expect(so('fiscal', 'conferir')).toEqual([9101, 9103]);
+    expect(so('contabil', 'completas')).toEqual([9102]);
+    expect(so('fiscal', 'faltando')).toEqual([9104]);
+  });
+  it('a fila de cada setor só com o que é dele, e nada se perde', () => {
+    const f = (setor: 'fiscal' | 'contabil', tres = true) => filaDoSetor({ setor, tres, chamados: d.chamados, recebidos: d.recebidos, agora: AGORA });
+    const conta = (setor: 'fiscal' | 'contabil', tres?: boolean) => f(setor, tres).meses.reduce((n, m) => n + m.paraConferir, 0);
+    expect(conta('fiscal') + conta('contabil')).toBe(conta('fiscal', false));
+    expect(f('fiscal').arquivos.length + f('contabil').arquivos.length).toBe(f('fiscal', false).arquivos.length);
+    expect(f('fiscal').meses.flatMap(m => m.documentos).filter(n => /Extrato|Comprovante|lucro/i.test(n))).toEqual([]);
+    expect(f('contabil').meses.flatMap(m => m.documentos).filter(n => /^Notas/i.test(n))).toEqual([]);
   });
 });

@@ -8,11 +8,17 @@ import { areaCliente as ac } from '@nads/core';
 import type { ChamadoNaEquipe, RecebidoDoCliente } from '../../../dados/areaCliente';
 import { TEXTO_DO_CANCELAMENTO } from '../../../../cliente/dados/pedidosFeitos';
 
-export type Setor = 'dp' | 'fiscal';
+export type Setor = 'dp' | 'fiscal' | 'contabil';
+/** Os três setores (30/12/2026: "extrato e comprovante e com o contabil, igual os esquemas de pastas do drive, separe em 3 setores"). */
+export const TRES_SETORES: readonly { valor: Setor; rotulo: string }[] = [{ valor: 'dp', rotulo: 'DP' }, { valor: 'fiscal', rotulo: 'Fiscal' }, { valor: 'contabil', rotulo: 'Contábil' }];
+/** Como era antes da novidade `area-cliente-tres-setores`: o Fiscal e o Contábil numa visão só. */
 export const SETORES: readonly { valor: Setor; rotulo: string }[] = [{ valor: 'dp', rotulo: 'DP' }, { valor: 'fiscal', rotulo: 'Fiscal e Contábil' }];
 
-/** A visão em que a pessoa abre: o DP na do DP; o Fiscal e o Contábil na outra. */
-export const setorDaPessoa = (departamento: string | null | undefined): Setor => (departamento === 'dp' ? 'dp' : 'fiscal');
+/** A visão em que a pessoa abre: a do setor dela; sem os três setores, o Contábil abre na do Fiscal. */
+export const setorDaPessoa = (departamento: string | null | undefined, tres = false): Setor =>
+  (departamento === 'dp' ? 'dp' : tres && departamento === 'contabil' ? 'contabil' : 'fiscal');
+/** De que setores é a visão: sem os três setores, a do Fiscal mostra também o que é do Contábil. */
+export const setoresDaVisao = (setor: Setor, tres: boolean): readonly Setor[] => (setor === 'fiscal' && !tres ? ['fiscal', 'contabil'] : [setor]);
 
 const semAcento = (s: string) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -21,6 +27,20 @@ const semAcento = (s: string) => String(s || '').normalize('NFD').replace(/[̀-�
 /** As guias do DP (a Sona segue a mesma divisão: FGTS e INSS com o DP, o resto com o Fiscal). */
 const GUIA_DO_DP = /\b(fgts|inss|gps|grrf|grf|dctf ?web|e-?social|previdenci\w*|folha|pro-?labore)\b/;
 export const setorDoImposto = (nome: string): Setor => (GUIA_DO_DP.test(semAcento(nome)) ? 'dp' : 'fiscal');
+
+/** Os documentos do mês que são do Fiscal: as notas e o faturamento, que no Drive ficam em FISCAL › DOCUMENTOS FISCAIS. */
+const DOCUMENTO_DO_FISCAL = new Set(['entradas', 'saidas', 'nfse', 'cupons', 'faturamento', 'cte', 'tomados']);
+/**
+ * De que setor é o documento do mês, como nas pastas do Drive: as notas, do Fiscal; o extrato e os comprovantes de cada banco
+ * (CONTÁBIL › EXTRATOS), os lucros, as contas e despesas, as situações especiais e os outros, do Contábil.
+ */
+export const setorDoDocumento = (item: string): Setor => (DOCUMENTO_DO_FISCAL.has(item) ? 'fiscal' : 'contabil');
+/** O mesmo pelo nome escrito no aviso do cliente ('Notas de entrada', 'Extrato Sicoob'). */
+const setorDoNomeDoDocumento = (nome: string): Setor => (/\b(notas?|nfs?-?e|cupo(m|ns)|ct-?e|faturamento|servicos? tomados?)\b/.test(semAcento(nome)) ? 'fiscal' : 'contabil');
+
+/** As palavras do Contábil e as do Fiscal nos pedidos soltos. */
+const ASSUNTO_DO_CONTABIL = /\b(balancete|balanco|dre|extrato|razao|contabil\w*|lucros?|dividendos?|emprestimo|financiamento|consorcio|contrato|locacao|aluguel|seguro|veiculo|banco|bancari\w*|imposto de renda|irpf)\b/;
+const ASSUNTO_DO_FISCAL = /\b(notas?|nfs?-?e|xml|guias?|impostos?|das|icms|iss|pis|cofins|darf|dae|sped|simples nacional|cupo(m|ns)|faturamento|parcelamento)\b/;
 
 /** As palavras que dizem que um pedido solto (dúvida, documento, outro) é do DP. */
 const ASSUNTO_DO_DP = /\b(holerite|contracheque|folha|fgts|inss|ferias|rescis\w*|admiss\w*|demiss\w*|funcionari\w*|empregad\w*|13o|decimo|e-?social|pro-?labore|atestado|ponto|vale[- ]transporte|salario)\b/;
@@ -52,29 +72,37 @@ export function tipoDoPedido(c: Pick<ChamadoNaEquipe, 'tipo' | 'titulo' | 'mensa
 
 /**
  * Os setores que têm de ver o pedido. O pedido do RH é do DP; o recálculo vai pelo imposto de cada guia (com FGTS e DAS no
- * mesmo pedido, aparece nos dois, cada um com as suas guias); o aviso de envio é do Fiscal e Contábil; o resto vai pelo
- * assunto e, sem ele dizer, fica com o Fiscal e Contábil.
+ * mesmo pedido, aparece nos dois, cada um com as suas guias); o aviso de envio é de quem confere os documentos dele (as notas,
+ * o Fiscal; o banco, o Contábil); o resto vai pelo assunto e, sem ele dizer, fica com o Fiscal.
  */
 export function setoresDoPedido(c: Pick<ChamadoNaEquipe, 'tipo' | 'titulo' | 'mensagens'>): Setor[] {
   const tipo = tipoDoPedido(c);
   if (tipo === 'admissao' || tipo === 'ferias' || tipo === 'demissao') return ['dp'];
-  if (tipo === 'envio') return ['fiscal'];
+  if (tipo === 'envio') {
+    const setores = [...new Set(envioAvisado(c)!.documentos.map(d => setorDoNomeDoDocumento(d.nome)))];
+    return setores.length ? setores.sort() : ['contabil', 'fiscal'];
+  }
   if (tipo === 'recalculo') {
     const setores = [...new Set(ac.guiasDoRecalculo(textoDoPedido(c)).map(g => setorDoImposto(g.imposto)))];
     return setores.length ? setores.sort() : ['fiscal'];
   }
-  return [ASSUNTO_DO_DP.test(semAcento(c.titulo + ' ' + textoDoPedido(c))) ? 'dp' : 'fiscal'];
+  const assunto = semAcento(c.titulo + ' ' + textoDoPedido(c));
+  return [ASSUNTO_DO_DP.test(assunto) ? 'dp' : ASSUNTO_DO_CONTABIL.test(assunto) ? 'contabil' : 'fiscal'];
 }
 
 /** As guias do recálculo que são do setor (no pedido misto, cada setor vê as suas). */
 export const guiasDoSetor = (c: Pick<ChamadoNaEquipe, 'mensagens'>, setor: Setor): ac.GuiaDoRecalculo[] =>
   ac.guiasDoRecalculo(textoDoPedido(c)).filter(g => setorDoImposto(g.imposto) === setor);
 
-/** O arquivo solto: o do Enviar documentos é do Fiscal e Contábil; o comprovante de guia vai pelo imposto; o resto, pelo nome. */
-export function setorDoRecebido(r: Pick<RecebidoDoCliente, 'nome' | 'guia'>): Setor {
-  if (ac.arquivoDaRelacao(r.nome)) return 'fiscal';
+/** O arquivo: o do Enviar documentos vai pelo documento; o comprovante de guia, pelo imposto; o resto, pelo nome e pelo tipo (sem dizer, Contábil › OUTROS DOCUMENTOS). */
+export function setorDoRecebido(r: Pick<RecebidoDoCliente, 'nome' | 'guia'> & { tipo?: RecebidoDoCliente['tipo'] }): Setor {
+  const a = ac.arquivoDaRelacao(r.nome);
+  if (a) return setorDoDocumento(a.item);
   if (r.guia) return setorDoImposto(r.guia);
-  return ASSUNTO_DO_DP.test(semAcento(r.nome.replace(/[_.]+/g, ' '))) ? 'dp' : 'fiscal';
+  const nome = semAcento(r.nome.replace(/[_.]+/g, ' '));
+  if (ASSUNTO_DO_DP.test(nome)) return 'dp';
+  if (ASSUNTO_DO_CONTABIL.test(nome)) return 'contabil';
+  return r.tipo === 'nota' || ASSUNTO_DO_FISCAL.test(nome) ? 'fiscal' : 'contabil';
 }
 
 // ---------- de quem é a vez e há quanto tempo ----------
@@ -271,9 +299,12 @@ const maisAntigoPrimeiro = <T extends { desde: string }>(a: T, b: T) => a.desde.
 export function filaDoSetor(d: {
   setor: Setor; chamados: readonly ChamadoNaEquipe[]; recebidos: readonly RecebidoDoCliente[]; agora: Date;
   conferido?: (codigo: number, competencia: string, item: string) => boolean; banco?: (codigo: number, id: string) => string;
+  /** os três setores separados (a novidade); sem isso, a visão do Fiscal traz também o que é do Contábil */
+  tres?: boolean;
 }): FilaDoSetor {
   const { setor, agora } = d;
-  const doSetor = d.chamados.filter(c => setoresDoPedido(c).includes(setor));
+  const visao = setoresDaVisao(setor, !!d.tres);
+  const doSetor = d.chamados.filter(c => setoresDoPedido(c).some(s => visao.includes(s)));
   const linhas = doSetor.map(c => linhaDoPedido(c, setor, agora));
   const fila: FilaDoSetor = {
     pedidos: linhas.filter(l => l.vez === 'equipe' && l.tipo !== 'envio').sort(maisAntigoPrimeiro),
@@ -282,12 +313,12 @@ export function filaDoSetor(d: {
     concluidos: linhas.filter(l => !l.vez).sort((a, b) => b.desde.localeCompare(a.desde)),
   };
 
-  const pendentes = d.recebidos.filter(r => esperaConferir(r) && setorDoRecebido(r) === setor);
+  const pendentes = d.recebidos.filter(r => esperaConferir(r) && visao.includes(setorDoRecebido(r)));
   const { lotes, soltos } = ac.lotesDaRelacao(
     pendentes.filter(r => { const a = ac.arquivoDaRelacao(r.nome); return !a || !d.conferido?.(r.codigo, a.competencia, a.item); }), d.banco,
   );
   // o aviso "Enviar para a contabilidade" entra na linha do mês da empresa; sem arquivo esperando, a linha existe só por ele
-  const avisos = setor === 'fiscal' ? doSetor.filter(c => vezDoPedido(c) && tipoDoPedido(c) === 'envio') : [];
+  const avisos = setor !== 'dp' ? doSetor.filter(c => vezDoPedido(c) && tipoDoPedido(c) === 'envio') : [];
   // o mais novo primeiro: é o que traz a lista completa do mês
   avisos.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   const meses = new Map<string, LinhaDoMes>();
@@ -298,12 +329,13 @@ export function filaDoSetor(d: {
   }
   for (const c of avisos) {
     const e = envioAvisado(c)!;
+    const documentos = e.documentos.map(x => x.nome).filter(n => visao.includes(setorDoNomeDoDocumento(n)));
     for (const codigo of c.codigos.length ? [c.codigos[0]] : []) {
       const chave = codigo + ':' + e.competencia;
       const ja = meses.get(chave);
       if (ja) { ja.avisoId ||= c.id; ja.avisoIds.push(c.id); continue; }
       const dias = diasDesde(c.criadoEm, agora);
-      meses.set(chave, { chave: 'mes:' + chave, codigo, empresa: c.empresa, competencia: e.competencia, paraConferir: 0, documentos: e.documentos.map(x => x.nome),
+      meses.set(chave, { chave: 'mes:' + chave, codigo, empresa: c.empresa, competencia: e.competencia, paraConferir: 0, documentos,
         avisoId: c.id, avisoIds: [c.id], desde: c.criadoEm, dias, tom: tomDaEspera('equipe', dias) });
     }
   }
@@ -422,3 +454,74 @@ export function mesAnterior(agora: Date): string {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 }
 export const mesDeHoje = (agora: Date): string => agora.getFullYear() + '-' + String(agora.getMonth() + 1).padStart(2, '0');
+
+// ---------- o planilhão (30/12/2026) ----------
+// "Depois coloque um planilhao com o check de cada um que foi conferido e aceito, para que todos os setores tenham acesso a suas
+// empresas": uma linha por empresa, uma coluna por documento, os três setores lado a lado.
+
+/** O que a casa do planilhão mostra. 'nada' = a empresa não manda esse documento. */
+export type SituacaoNaCasa = 'nada' | 'falta' | 'conferir' | 'recusado' | 'conferido';
+
+export interface CasaDoPlanilhao {
+  coluna: string;
+  situacao: SituacaoNaCasa;
+  /** os documentos da casa: com dois bancos, os dois extratos ficam na mesma */
+  itens: ItemDoMes[];
+  /** '1/2': com mais de um documento, quantos já foram conferidos ('' = um só, ou nenhum conferido, ou todos) */
+  parte: string;
+  /** o que a casa diz ao passar o mouse: 'Extrato Sicoob: conferido · Extrato Itaú: falta' */
+  dica: string;
+}
+export interface ColunaDoPlanilhao { id: string; rotulo: string; setor: Setor }
+export interface LinhaDoPlanilhao { codigo: number; nome: string; casas: CasaDoPlanilhao[] }
+
+const COLUNAS: readonly (ColunaDoPlanilhao & { tem: (item: string) => boolean })[] = [
+  { id: 'entradas', rotulo: 'Entradas', setor: 'fiscal', tem: i => i === 'entradas' },
+  { id: 'saidas', rotulo: 'Saídas', setor: 'fiscal', tem: i => i === 'saidas' },
+  { id: 'nfse', rotulo: 'NFS-e', setor: 'fiscal', tem: i => i === 'nfse' },
+  { id: 'outras-notas', rotulo: 'Outras notas', setor: 'fiscal', tem: i => setorDoDocumento(i) === 'fiscal' && !['entradas', 'saidas', 'nfse'].includes(i) },
+  { id: 'extrato', rotulo: 'Extratos', setor: 'contabil', tem: i => /^extrato(-|$)/.test(i) },
+  { id: 'comprovantes', rotulo: 'Comprovantes', setor: 'contabil', tem: i => /^comprovantes(-|$)/.test(i) },
+  { id: 'distribuicao', rotulo: 'Lucros', setor: 'contabil', tem: i => i === 'distribuicao' },
+  { id: 'outros', rotulo: 'Outros', setor: 'contabil', tem: i => setorDoDocumento(i) === 'contabil' && !/^(extrato|comprovantes)(-|$)|^distribuicao$/.test(i) },
+];
+const SITUACAO_ESCRITA: Record<ac.SituacaoNaRelacao, string> = { falta: 'falta', recusado: 'recusado', enviado: 'para conferir', conferido: 'conferido' };
+
+/** A casa pelo que pede ação primeiro: conferir, depois o recusado, depois o que falta; só fica conferida com tudo conferido. */
+export function casaDoPlanilhao(coluna: string, itens: ItemDoMes[], ligada: boolean): CasaDoPlanilhao {
+  const tem = (s: ac.SituacaoNaRelacao) => itens.some(i => i.situacao === s);
+  const conferidos = itens.filter(i => i.situacao === 'conferido').length;
+  const situacao: SituacaoNaCasa = tem('enviado') ? 'conferir' : tem('recusado') ? 'recusado' : tem('falta') ? (ligada ? 'falta' : conferidos ? 'conferido' : 'nada') : itens.length ? 'conferido' : 'nada';
+  return { coluna, itens, situacao, parte: ligada && conferidos > 0 && conferidos < itens.length ? conferidos + '/' + itens.length : '',
+    dica: itens.map(i => i.item.rotulo + ': ' + SITUACAO_ESCRITA[i.situacao]).join(' · ') };
+}
+
+/** O planilhão do mês: só as colunas que alguma empresa usa, na ordem Fiscal, Contábil. */
+export function planilhao(meses: readonly MesDaEmpresa[]): { colunas: ColunaDoPlanilhao[]; linhas: LinhaDoPlanilhao[] } {
+  const usadas = COLUNAS.filter(c => meses.some(m => m.itens.some(i => c.tem(i.item.id))));
+  return {
+    colunas: usadas.map(({ id, rotulo, setor }) => ({ id, rotulo, setor })),
+    linhas: meses.map(m => ({ codigo: m.codigo, nome: m.nome, casas: usadas.map(c => casaDoPlanilhao(c.id, m.itens.filter(i => c.tem(i.item.id)), m.ligada)) })),
+  };
+}
+
+/** O filtro do planilhão olha só as colunas do setor de quem está vendo. */
+export function linhaNoFiltro(l: LinhaDoPlanilhao, colunas: readonly ColunaDoPlanilhao[], setor: Setor, f: FiltroDoMes): boolean {
+  const minhas = l.casas.filter((c, i) => colunas[i].setor === setor && c.situacao !== 'nada');
+  if (f === 'todas') return true;
+  if (f === 'conferir') return minhas.some(c => c.itens.some(i => i.situacao === 'enviado'));
+  if (f === 'faltando') return minhas.some(c => c.itens.some(i => i.situacao === 'falta' || i.situacao === 'recusado'));
+  return minhas.length > 0 && minhas.every(c => c.situacao === 'conferido');
+}
+/** Quem tem documento do setor para conferir primeiro; o resto pelo código. */
+export const ordemDoPlanilhao = (colunas: readonly ColunaDoPlanilhao[], setor: Setor) => (a: LinhaDoPlanilhao, b: LinhaDoPlanilhao) =>
+  Number(linhaNoFiltro(b, colunas, setor, 'conferir')) - Number(linhaNoFiltro(a, colunas, setor, 'conferir')) || a.codigo - b.codigo;
+
+/** As colunas do DP no planilhão: o que já está na pasta do mês e o cliente vê no RH da Área dele. */
+export const COLUNAS_DO_DP: readonly { id: string; rotulo: string; tem: (c: ac.CategoriaDoDp) => boolean }[] = [
+  { id: 'folha', rotulo: 'Folha', tem: c => c === 'folha' || c === 'recibo' },
+  { id: 'pro-labore', rotulo: 'Pró-labore', tem: c => c === 'pro-labore' },
+  { id: 'fgts', rotulo: 'FGTS', tem: c => c === 'fgts' },
+  { id: 'inss', rotulo: 'INSS', tem: c => c === 'inss' },
+  { id: 'outros-dp', rotulo: 'Outros', tem: c => !['folha', 'recibo', 'pro-labore', 'fgts', 'inss'].includes(c) },
+];

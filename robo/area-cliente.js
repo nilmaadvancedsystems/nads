@@ -353,10 +353,19 @@ function iniciarAreaDoCliente(db, log) {
   let certificados = { em: 0, lista: [] };
   async function certificadosDoCofre() {
     if (Date.now() - certificados.em < CLIENTES_VALEM_MS) return certificados.lista;
+    // o que sobrou da partida anterior (só código, empresa e validade; nunca a senha), pelo mesmo prazo de 6 h: a religada não relê o cofre
+    const guardado = path.join(__dirname, 'listas', 'area-cliente-validades.json');
+    if (!certificados.em) {
+      try {
+        const g = JSON.parse(fs.readFileSync(guardado, 'utf8'));
+        if (Array.isArray(g.lista) && g.em <= Date.now() && Date.now() - g.em < CLIENTES_VALEM_MS) { certificados = { em: g.em, lista: g.lista }; return certificados.lista; }
+      } catch (e) { /* ainda não há */ }
+    }
     try {
       const s = await db.collection('cofre').where('temCertificado', '==', true).get();
       const lista = s.docs.map(d => ({ codigo: d.get('codigo') == null ? null : Number(d.get('codigo')), empresa: String(d.get('empresa') || ''), validade: String(d.get('validade') || ''), temCertificado: true, tipo: String(d.get('tipo') || '') }));
       certificados = { em: Date.now(), lista };
+      if (lista.length) { try { fs.mkdirSync(path.dirname(guardado), { recursive: true }); fs.writeFileSync(guardado, JSON.stringify(certificados)); } catch (e) { /* só o atalho */ } }
     } catch (e) { log('Área do Cliente: os certificados do cofre não vieram -', e.message); }
     return certificados.lista;
   }
@@ -1182,6 +1191,7 @@ function iniciarAreaDoCliente(db, log) {
   const pronto = nome => { if (!prontos[nome]) { prontos[nome] = true; if (tudoPronto()) { log('Área do Cliente: dados carregados; espelhando ' + links.size + ' link(s)'); trabalhar(); } } };
 
   // ---------- os ouvintes ----------
+  const listas = require('./listas-do-banco');   // as grandes, guardadas em arquivo (30/12/2026): a religada só lê o que mudou
   ouvir('Área do Cliente: links', () => db.collection('areasCliente'), snap => {
     const novos = new Map();
     for (const d of snap.docs) {
@@ -1223,7 +1233,7 @@ function iniciarAreaDoCliente(db, log) {
   }, log);
 
   let primeiraFgts = true;
-  ouvir('Área do Cliente: guias do FGTS', () => db.collection('pedidosFgts').where('status', '==', 'pronto'), snap => {
+  listas.ouvirConsulta(db, 'pedidosFgts', 'pronto', () => db.collection('pedidosFgts').where('status', '==', 'pronto'), snap => {
     pedidosFgts.clear();
     for (const d of snap.docs) pedidosFgts.set(d.id, Object.assign({ id: d.id }, d.data()));
     if (!primeiraFgts) for (const ch of snap.docChanges()) tokensDaEmpresa(ch.doc.get('codigo')).forEach(t => fila.add(t));
@@ -1266,7 +1276,7 @@ function iniciarAreaDoCliente(db, log) {
   // campo só, sem índice novo); o filtro da produção, da situação e da empresa é aqui, na memória
   let primeirasNotasHon = true;
   const desdeDasNotas = (() => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth() - 6, 1).toISOString(); })();
-  ouvir('Área do Cliente: notas dos honorários', () => db.collection('nfseEmissoes').where('autorizadaEm', '>=', desdeDasNotas), snap => {
+  listas.ouvirConsulta(db, 'nfseEmissoes', desdeDasNotas.slice(0, 10), () => db.collection('nfseEmissoes').where('autorizadaEm', '>=', desdeDasNotas), snap => {
     notasHon.clear();
     for (const d of snap.docs) {
       const x = d.data();
@@ -1324,11 +1334,13 @@ function iniciarAreaDoCliente(db, log) {
     codigosDasNotas = chave;
     notasDoMesSieg.clear();
     primeirasNotas = true;
+    let inteiras = true;   // ligando ou depois de perder o ouvinte: monta da lista inteira (continuando do arquivo, docChanges() traz só o que mudou)
     if (!codigos.length) return;
     const desde = (new Date().getFullYear() - 1) + '-01';
-    pararNotas = ouvir('Área do Cliente: notas do SIEG', () => db.collection('siegNotas').where('codigo', 'in', codigos.slice(0, 30).map(String)), snap => {
+    pararNotas = listas.ouvirConsulta(db, 'siegNotas', codigos.slice(0, 30).join('-'), () => db.collection('siegNotas').where('codigo', 'in', codigos.slice(0, 30).map(String)), snap => {
       const P = doCore();
-      for (const ch of snap.docChanges()) {
+      if (inteiras) { notasDoMesSieg.clear(); listaDeNotasSieg.clear(); }
+      for (const ch of inteiras ? snap.docs.map(doc => ({ type: 'added', doc })) : snap.docChanges()) {
         const d = ch.doc.data();
         const k = Number(d.codigo) + '_' + d.competencia;
         if (ch.type === 'removed' || !(String(d.competencia || '') >= desde)) { notasDoMesSieg.delete(k); listaDeNotasSieg.delete(k); continue; }
@@ -1339,8 +1351,9 @@ function iniciarAreaDoCliente(db, log) {
         if (!primeirasNotas) tokensDaEmpresa(d.codigo).forEach(t => fila.add(t));
       }
       primeirasNotas = false;
+      inteiras = false;
       agendar();
-    }, log);
+    }, log, () => { inteiras = true; });
   }
 
   // as logos das empresas (12/11/2026): o gestor põe no nads (logosDasEmpresas/{código}); só a que passa no erroDaLogo
@@ -1367,8 +1380,11 @@ function iniciarAreaDoCliente(db, log) {
   }, log);
 
   // as saídas do SIEG dos últimos 12 meses (o Faturamento): lidas uma vez ao ligar; depois, só o mês que muda
-  let primeirasSaidas = true;
-  ouvir('Área do Cliente: saídas do SIEG', () => db.collection('siegSaidas').where('competencia', '>=', (new Date().getFullYear() - 1) + '-01'), snap => {
+  // (30/12/2026) ligando ou depois de perder o ouvinte, a lista inteira; docChanges() continuando do arquivo traz só o que mudou
+  let primeirasSaidas = true, saidasInteiras = true;
+  const saidasDesde = (new Date().getFullYear() - 1) + '-01';
+  listas.ouvirConsulta(db, 'siegSaidas', saidasDesde, () => db.collection('siegSaidas').where('competencia', '>=', saidasDesde), snap => {
+    if (saidasInteiras) { saidasSieg.clear(); for (const d of snap.docs) saidasSieg.set(d.id, d.data()); saidasInteiras = false; }
     for (const ch of snap.docChanges()) {
       const s = ch.doc.data();
       if (ch.type === 'removed') saidasSieg.delete(ch.doc.id); else saidasSieg.set(ch.doc.id, s);
@@ -1376,7 +1392,7 @@ function iniciarAreaDoCliente(db, log) {
     }
     primeirasSaidas = false;
     agendar();
-  }, log);
+  }, log, () => { saidasInteiras = true; });
 
   // o PGDAS-D de cada empresa (25/11/2026, robo/ecac-pgdas.js): um documento por empresa, que muda uma vez por noite
   let primeiroPgdas = true;
@@ -1415,7 +1431,7 @@ function iniciarAreaDoCliente(db, log) {
     compsRotinas = comps.join();
     primeiraRotina = true;
     prontos.rotinas = false;
-    pararRotinas = ouvir('Área do Cliente: rotinas', () => db.collection('rotinas').where('competencia', 'in', comps), snap => {
+    pararRotinas = listas.ouvirConsulta(db, 'rotinas', comps.join('-'), () => db.collection('rotinas').where('competencia', 'in', comps), snap => {
       execucoes.clear();
       for (const d of snap.docs) {
         const x = d.data();
@@ -1433,7 +1449,7 @@ function iniciarAreaDoCliente(db, log) {
   // a Tela de Insights (plano do Acessórias, 18/11/2026, ficha tela-de-insights; frase do dono: "Todos os seis"): vem desligada (Robôs › Ajustes);
   // reaproveita o que este robô já ouve (rotinas, cadastro, chamados, tickets) e as guias pagas que ele marcou
   require('./insights').iniciarInsights({
-    db, log, ouvir, core: doCore,
+    db, log, ouvir, ouvirConsulta: listas.ouvirConsulta, core: doCore,
     fontes: {
       execucoes, cadastroPorCodigo, cadastroPorSlug, chamados, ticketsAbertos,
       guiasPagas: comp => new Set([...pagasNoEspelho.keys()].map(k => k.split('/').pop()).filter(id => id.includes('-' + comp + '-'))).size,
