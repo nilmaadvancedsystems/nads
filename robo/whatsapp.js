@@ -893,21 +893,35 @@ let guardarEnviado = async (codigo, arquivo) => {
 /** O texto do PDF anexado (o teste troca por um de mentira). */
 let lerTextoDoEnviado = (nome, buffer) => ENVIADO.textoDoArquivo(nome, buffer);
 
+/** O código da empresa no começo do nome ("568-Balancete11.2026.pdf"): número, traço e letra. "12-2026.pdf" não é código. */
+const codigoNoNome = nome => { const m = /^\s*(\d{1,5})\s*[-–_]\s*[A-Za-zÀ-ÿ]/.exec(String(nome || '')); return m ? String(Number(m[1])) : ''; };
+
 /**
- * De qual empresa é o anexo. Com uma só possível (a da conversa e as do número), é ela. Com mais de uma, o CNPJ escrito no
- * PDF decide (30/12/2026: os recibos da GL Materiais saíram pela conversa marcada na outra empresa da mesma pessoa, e iam
- * para a pasta errada). Número sem empresa: o CNPJ do PDF, se for de um cliente só. '' = não dá para saber.
+ * De qual empresa é o anexo, nesta ordem:
+ * 1. o CNPJ escrito no PDF, entre as empresas possíveis (a da conversa e as do número), quando há mais de uma (30/12/2026: os
+ *    recibos da GL Materiais saíram pela conversa marcada na outra empresa da mesma pessoa, e iam para a pasta errada);
+ * 2. o código no começo do nome do arquivo, se for de um cliente ativo e o PDF não trouxer o CNPJ de outro cliente
+ *    (30/12/2026: o "568-Balancete" saiu pela conversa que só tem a 581, e o balancete não traz CNPJ);
+ * 3. a única possível; no número sem empresa, o CNPJ do PDF, se for de um cliente só.
+ * '' = não dá para saber.
  */
 async function empresaDoAnexo(numero, codigo, arquivo) {
   const possiveis = (await empresasDoNumero(numero, false)).map(e => ({ codigo: e.codigo }));
   if (codigo && !possiveis.some(e => e.codigo === String(codigo))) possiveis.push({ codigo: String(codigo) });
-  if (possiveis.length === 1) return possiveis[0].codigo;
+  const doNome = codigoNoNome(arquivo.nome);
+  if (possiveis.length === 1 && !doNome) return possiveis[0].codigo;
   const todas = [];
   (await require('./clientes-cache').clientesAtivos(st.db)).forEach(d => { const c = d.data() || {}; const cod = String(c.codigoOrigem || '').trim(); if (cod) todas.push({ codigo: cod, cnpj: String(c.documento || c.cnpj || '') }); });
+  const texto = await lerTextoDoEnviado(arquivo.nome, arquivo.buffer);
   const candidatas = possiveis.length ? todas.filter(t => possiveis.some(e => e.codigo === t.codigo)) : todas;
-  if (candidatas.length < 2) return '';   // com uma só, o empresaCerta devolveria ela sem olhar o CNPJ
-  const certa = ENVIADO.empresaCerta(candidatas, await lerTextoDoEnviado(arquivo.nome, arquivo.buffer));
-  return certa ? String(certa.codigo) : '';
+  // com uma só, o empresaCerta devolveria ela sem olhar o CNPJ
+  const peloCnpj = candidatas.length < 2 ? null : ENVIADO.empresaCerta(candidatas, texto);
+  if (peloCnpj) return String(peloCnpj.codigo);
+  if (doNome && todas.some(t => t.codigo === doNome)) {
+    const outra = todas.length < 2 ? null : ENVIADO.empresaCerta(todas, texto);
+    if (!outra || String(outra.codigo) === doNome) return doNome;
+  }
+  return possiveis.length === 1 ? possiveis[0].codigo : '';
 }
 
 /**
