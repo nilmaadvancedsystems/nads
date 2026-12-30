@@ -14,7 +14,7 @@ import { atualizarVersao, definirLateralOculta, definirTabelasCompactas, lerLate
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { VERSAO_SISTEMA } from '../../../../versao';
-import { CHAVE_COMPETENCIA, CHAVE_INICIO, caminhoDoExecutor, competenciaEscolhida, INICIOS, inicioEscolhido, semMinhasEmpresas } from '../../casca/navegacao';
+import { CHAVE_COMPETENCIA, CHAVE_INICIO, caminhoDoExecutor, competenciaEscolhida, INICIOS, iniciosDe, inicioEscolhido } from '../../casca/navegacao';
 import { iconesDePerfilPara } from './iconesDePerfil';
 import { useOperador, type Operador } from '../../casca/operador';
 import { useAcesso, useDriveDoEntregas, useExecucoesDoPeriodo, useGmailDoEntregas, useRepoPessoal } from '../../dados/repo';
@@ -279,7 +279,7 @@ export function usePaginaPessoal() {
         { teclas: ['Esc'], onde: 'Janelas e menus', faz: 'Fecha' },
       ],
       inicio,
-      inicios: INICIOS.filter(i => i.valor !== 'empresas' || !semMinhasEmpresas(op)).map(i => ({ valor: i.valor, rotulo: i.rotulo })),
+      inicios: iniciosDe(op).map(i => ({ valor: i.valor, rotulo: i.rotulo })),
       mudarInicio: (v: string) => {
         try { localStorage.setItem(CHAVE_INICIO, v); } catch { /* vale só agora */ }
         setInicio(v);

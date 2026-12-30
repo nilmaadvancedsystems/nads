@@ -8,7 +8,7 @@ import { TopoProvider } from '../../../comum/topo';
 import { EscolherEmpresaCadastro } from '../telas/cadastro/escolher/EscolherEmpresaCadastro';
 import { JanelaDaEmpresa } from '../telas/cadastro/janela/JanelaDaEmpresa';
 import { CascaTarefas } from './CascaTarefas';
-import { ABAS_DO_CADASTRO, abasDoCadastroDe, caminhoDaPagina, caminhoDoCadastro, podeMexerNoCadastro } from './navegacao';
+import { ABAS_DO_CADASTRO, abasDoCadastroDe, caminhoDeVolta, caminhoDoCadastro, podeMexerNoCadastro } from './navegacao';
 import { useOperador } from './operador';
 
 export function CadastroAberto() {
@@ -18,7 +18,7 @@ export function CadastroAberto() {
   // a aba do Contábil, para quem não é do Contábil, volta para a da empresa (06/11/2026), como a aba que não existe
   const abaExiste = !empresa || abasDoCadastroDe(op).some(a => a.id === aba);
   // quem não mexe no cadastro (o júnior; o pleno desde 21/12/2026 mexe) não abre a lista nem pelo endereço (19/10/2026)
-  if (!podeMexerNoCadastro(op)) return <Navigate to={caminhoDaPagina('minhas-empresas', 'empresas')} replace />;
+  if (!podeMexerNoCadastro(op)) return <Navigate to={caminhoDeVolta(op)} replace />;
   if (!existe) return <Navigate to={caminhoDoCadastro(null)} replace />;
   // o endereço antigo dos Parâmetros (do Contábil ou do Fiscal) abre as Particularidades, onde eles estão desde 26/11/2026
   if (!abaExiste && (aba === 'contabil' || aba === 'fiscal') && abasDoCadastroDe(op).some(a => a.id === 'particularidades')) return <Navigate to={caminhoDoCadastro(empresa, 'particularidades')} replace />;

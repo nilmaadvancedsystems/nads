@@ -55,7 +55,7 @@ export function useConsultaNaReceita(e: EntradaDaConsulta) {
   ), [retrato, e.cadastro, e.nomeDaLista, e.doEntregas, e.regimeQueVale]);
 
   const bloqueioDe = (l: empresas.cadastro.DiferencaDaReceita): string | undefined =>
-    !podeGravar ? 'Só o sênior, o diretor e o admin salvam no cadastro.'
+    !podeGravar ? 'Só o pleno, o sênior, o diretor e o admin salvam no cadastro.'
       : l.campo === 'razaoSocial' && !podeRazao ? 'Só o diretor troca a razão social.' : undefined;
 
   const linhas: LinhaDaConsulta[] = diferencas.map(l => {

@@ -8,9 +8,8 @@ import type { useCascaTarefas } from './useCascaTarefas';
 
 type VmDaCasca = ReturnType<typeof useCascaTarefas>;
 
-/** null quando a pessoa não tem nenhum dos ícones */
-export function peDaGaveta(vm: VmDaCasca, abrirFeedbacks: () => void): ((fechar: () => void) => React.ReactNode) | undefined {
-  if (!vm.admin && !vm.configuracoes) return undefined;
+/** as Ferramentas são de todos (30/12/2026: o júnior não tinha nem este botão) */
+export function peDaGaveta(vm: VmDaCasca, abrirFeedbacks: () => void): (fechar: () => void) => React.ReactNode {
   return fechar => (
     <>
     {/* o Pausar e o Play do robô do PC, só para o dono do PC (Vitor, 10/12/2026: "ta atrapalhando… deixa na minha barra lateral") */}
