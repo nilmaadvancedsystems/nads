@@ -73,9 +73,29 @@ interface Carga {
   nulos: string[];
 }
 
+/** Passado isto, a lista do banco vale mesmo que não tenha trazido a gravação daqui. */
+const LISTA_ALCANCA_MS = 5 * 60 * 1000;
+
 export function criarRepoCadastro(porta: PortaCadastro, exemplos: boolean): RepoCadastro {
   const cargas = new Map<string, Carga>();
   let lista: { carregada: boolean; falhou: boolean; porId: ReadonlyMap<string, CadastroDaEmpresa> } | null = null;
+  /**
+   * O que foi gravado aqui e a lista ainda não trouxe (30/12/2026: "porque eu nao consigo clicar para selecionar e deselecionar"):
+   * a lista vem do espelho, que o robô só refaz uns 10 s depois. Sem isto a tela mostrava a marca antiga, e o clique seguinte partia dela.
+   */
+  const meus = new Map<string, { cadastro: CadastroDaEmpresa; ate: number }>();
+  let doBanco: ReadonlyMap<string, CadastroDaEmpresa> = new Map();
+  const comOsMeus = (): ReadonlyMap<string, CadastroDaEmpresa> => {
+    if (!meus.size) return doBanco;
+    const m = new Map(doBanco);
+    for (const [id, meu] of meus) {
+      // a lista já alcançou (ou passou), ou demorou demais: vale o que está nela
+      if ((doBanco.get(id)?.atualizadoEm || '') >= (meu.cadastro.atualizadoEm || '') || Date.now() > meu.ate) meus.delete(id);
+      else m.set(id, meu.cadastro);
+    }
+    return m;
+  };
+  const refazerALista = () => { if (lista?.carregada && !lista.falhou) lista = { ...lista, porId: comOsMeus() }; };
   /** as tentativas seguidas que falharam (a próxima espera mais: 2 s, 5 s, 15 s, depois 30 s) */
   let falhasDaLista = 0;
   let ver = 0;
@@ -98,7 +118,8 @@ export function criarRepoCadastro(porta: PortaCadastro, exemplos: boolean): Repo
         m.set(id, cadastroDoDocumento(nome, typeof doc.codigo === 'number' ? doc.codigo : null, doc));
       }
       falhasDaLista = 0;
-      lista = { carregada: true, falhou: false, porId: m };
+      doBanco = m;
+      lista = { carregada: true, falhou: false, porId: comOsMeus() };
       mudou();
     }, err => {
       if (parou) return;
@@ -139,6 +160,9 @@ export function criarRepoCadastro(porta: PortaCadastro, exemplos: boolean): Repo
       c.existe = !!doc;
       c.nulos = camposNulosQueORegraRecusa(doc);
       c.cadastroChegou = true;
+      // o documento ao vivo é mais novo que a lista: se outra pessoa mexeu (ou o banco recusou), vale o dele
+      const meu = meus.get(id);
+      if (meu) { meu.cadastro = c.cadastro; refazerALista(); }
       mudou();
     }, falhou);
     const pararPlano = porta.ouvirPlano(id, doc => {
@@ -159,13 +183,16 @@ export function criarRepoCadastro(porta: PortaCadastro, exemplos: boolean): Repo
     const antes = carga.cadastro;
     carga.cadastro = { ...c, codigo: c.codigo ?? carga.codigo };
     if (p) carga.plano = p;
+    const id = slug(nome);
+    meus.set(id, { cadastro: carga.cadastro, ate: Date.now() + LISTA_ALCANCA_MS });
+    refazerALista();
     mudou(); // a tela já vê a mudança; o banco confirma pelo ouvinte
     // só o que mudou (30/10/2026): o resto do documento fica como está no banco
     // e o que está null no banco e a regra recusa (19/11/2026: a 610 com bancos: null não gravava mais nada)
     const { campos, apagar } = gravacaoDoCadastro(antes, carga.cadastro, carga.existe, carga.nulos);
-    return porta.gravarCampos(slug(nome), campos, apagar, p ? { ...p } : undefined).then(
+    return porta.gravarCampos(id, campos, apagar, p ? { ...p } : undefined).then(
       () => true,
-      (err: Error) => { avisar('Não deu para salvar o cadastro de "' + nome + '" na nuvem: ' + err.message); return false; },
+      (err: Error) => { meus.delete(id); refazerALista(); mudou(); avisar('Não deu para salvar o cadastro de "' + nome + '" na nuvem: ' + err.message); return false; },
     );
   }
 
