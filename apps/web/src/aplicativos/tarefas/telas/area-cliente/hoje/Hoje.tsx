@@ -67,7 +67,9 @@ export function Hoje() {
                       <span className="area-linha-icone"><Icone nome={ICONE_DA_FILA[i.fila]} width={16} height={16} /></span>
                       <div className="hoje-linha-txt">
                         <b title={i.titulo}>{i.titulo}</b>
-                        <span className="fraco">{i.codigo != null ? i.codigo + ' · ' : ''}{i.empresa}</span>
+                        <span className="fraco">{i.codigo != null ? i.codigo + ' · ' : ''}{i.empresa}{i.oQue ? ' · ' + i.oQue : ''}</span>
+                        {/* o que fazer agora (29/12/2026: "apenas faca de como as informacoes chegam para o usuario da contabilidade") */}
+                        {i.fazer && <span className="hint">{i.fazer}</span>}
                       </div>
                       <span className="hoje-linha-resp fraco" title="Responsável">{i.responsavel || 'Sem responsável'}</span>
                       <span className={'hoje-espera hoje-espera-' + i.tom} title={'Desde ' + i.desdeCompleto}>{i.espera}</span>

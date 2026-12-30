@@ -1,14 +1,15 @@
 // ViewModel de Cadastro › Empresa: as regras da empresa que os aplicativos seguem. Hoje, "presta serviços?"
 // (Vitor, 30/09/2026: a regra fica no Cadastro): decide a aba Prestados na Importação e os serviços prestados
 // na Conferência. Grava na hora, com o registro no histórico.
-import { empresas, robos, sci, tarefas, formatos } from '@nads/core';
+import { areaCliente, demo, empresas, robos, sci, tarefas, formatos } from '@nads/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ehDiretor, podeMexerNoCadastro, podeTrocarRazaoSocial } from '../../../casca/navegacao';
 import { useRetorno } from '@nads/ui';
 import { abrirWhatsapp } from '../../../../../comum/abrirWhatsapp';
 import { useNovidade } from '../../../../../comum/novidades';
+import { ponteDaAreaDeExemplo } from '../../../../../comum/ponteDaAreaDeExemplo';
 import { useOperador } from '../../../casca/operador';
-import { ativarEmpresaNoEntregas, bytesDoCcmei, ccmeiDaEmpresa, empresasNovas, regimeNoEntregas, type CcmeiNoBanco } from '../../../dados/fonte';
+import { ativarEmpresaNoEntregas, bytesDoCcmei, ccmeiDaEmpresa, empresasNovas, noBanco, regimeNoEntregas, type CcmeiNoBanco } from '../../../dados/fonte';
 import { abrirBytes } from '../../carteira/comum';
 import { useChaveDoWhatsapp } from '../../suporte/useClientesNoWhatsapp';
 import { useAcesso, useDadosDaEmpresaNoEntregas, useRegimesDoEntregas } from '../../../dados/repo';
@@ -21,6 +22,13 @@ export function useDadosDaEmpresa(rota: string) {
   const operador = useOperador().operador;
   const zap = useChaveDoWhatsapp();
   const comSci = useNovidade('sci-no-cadastro');
+  const comRelacao = useNovidade('relacao-de-documentos');
+  // nos exemplos (só com o modo dev), o papel do robô da Área do Cliente: a relação do cadastro da empresa de teste vai para o
+  // cliente de exemplo, pela mesma função que o robô usa (null = o checklist está desligado nela)
+  const paraOExemplo = !noBanco && !c.carregando && c.cadastro.codigo === demo.EMPRESA_DEMO.codigo ? JSON.stringify(areaCliente.relacaoDoCadastro(c.cadastro, new Date())) : '';
+  useEffect(() => {
+    if (paraOExemplo) ponteDaAreaDeExemplo.levarRelacao(JSON.parse(paraOExemplo) as areaCliente.RelacaoNoEspelho | null);
+  }, [paraOExemplo]);
   // o regime com "a partir de" (plano do Acessórias, ficha E10; novidade em teste, junto com as Obrigações)
   const regimeComData = useNovidade('obrigacoes-por-empresa');
   const hoje = competenciaDeHoje();
@@ -250,6 +258,22 @@ export function useDadosDaEmpresa(rota: string) {
     segmentosFiscais: empresas.cadastro.SEGMENTOS_FISCAIS,
     maxTextoDoFiscal: empresas.cadastro.MAX_TEXTO_DO_FISCAL,
     definirFiscal,
+    /** o que o cliente manda por mês (só no modo dev): os itens pelo segmento e pelos bancos, marcados menos os tirados */
+    relacao: comRelacao
+      ? areaCliente.opcoesDaRelacao({ segmentos: fiscal.valores.segmentos || [], prestaServico: c.cadastro.prestaServico === true, bancos: c.bancos || [], extras: c.cadastro.relacaoExtras }, c.cadastro.relacaoDesmarcados || [], competenciaDeHoje())
+      : null,
+    /** o checklist do mês ligado na Área do Cliente desta empresa: só então o robô leva a relação ao cliente */
+    relacaoNaArea: c.cadastro.relacaoNaArea === true,
+    ligarRelacaoNaArea(ligada: boolean) {
+      if (c.carregando) return;
+      const novo = empresas.cadastro.ligarRelacaoNaArea(c.cadastro, ligada, c.bancos || [], c.por, new Date());
+      if (novo !== c.cadastro) c.salvar(novo);
+    },
+    marcarNaRelacao(id: string, rotulo: string, marcado: boolean) {
+      if (c.carregando) return;
+      const novo = (areaCliente.ehExtraDaRelacao(id) ? empresas.cadastro.marcarExtraNaRelacao : empresas.cadastro.marcarNaRelacao)(c.cadastro, { id, rotulo }, marcado, c.por, new Date());
+      if (novo !== c.cadastro) c.salvar(novo);
+    },
     alternarSegmento(s: empresas.cadastro.SegmentoFiscal) {
       const atual = fiscal.valores.segmentos || [];
       definirFiscal('segmentos', atual.includes(s) ? atual.filter(x => x !== s) : [...atual, s]);

@@ -11,6 +11,7 @@ import { useRef } from 'react';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
 import { AvisosDaArea, EmpresaDaLinha, JanelaGrande, Selo, type TomDoSelo } from '../base/Base';
 import { ConversaDaSolicitacao } from '../partes/ConversaDaSolicitacao';
+import { pedidoLegivel } from '../partes/PedidoLegivel';
 import { dataEHora, haQuanto, plural } from '../base/comum';
 import { useSolicitacoes } from './useSolicitacoes';
 
@@ -56,7 +57,7 @@ export function Solicitacoes() {
               {vm.linhas.map(c => (
                 <tr key={c.id} className="linha-abre" tabIndex={0} onClick={() => vm.abrir(c.id)} onKeyDown={e => { if (e.key === 'Enter') vm.abrir(c.id); }}>
                   <td className="wrap"><EmpresaDaLinha codigo={c.codigos[0]} nome={c.empresa} /></td>
-                  <td className="wrap"><b>{c.titulo}</b><span className="hint" style={{ display: 'block' }}>{vm.rotuloDoTipo(c.tipo)}</span></td>
+                  <td className="wrap"><b>{vm.chegada(c)?.titulo || c.titulo}</b><span className="hint" style={{ display: 'block' }}>{vm.chegada(c)?.oQue || vm.rotuloDoTipo(c.tipo)}</span></td>
                   <td>
                     <Selo tom={SELO[c.situacao]}>{vm.rotuloDaSituacao(c.situacao)}</Selo>
                     {c.avaliacao && <span className="hint" style={{ display: 'block' }} title={'Nota do cliente: ' + c.avaliacao.nota + ' de 5'}>{vm.estrelas(c.avaliacao.nota)}</span>}
@@ -80,15 +81,18 @@ function JanelaDaSolicitacao({ vm }: { vm: ReturnType<typeof useSolicitacoes> })
   const passos = vm.passosDe(c);
   const folha = vm.folhaDe(c);
   const and = vm.andamento;
+  const noCliente = vm.noCliente(c);
   return (
     <JanelaGrande codigo={c.codigos[0]} titulo={c.empresa} rotulo={'Solicitação ' + c.titulo} onFechar={vm.fechar}
       selo={<Selo tom={SELO[c.situacao]}>{vm.rotuloDaSituacao(c.situacao)}</Selo>}>
       <div className="card-head" style={{ margin: '0 0 16px', padding: 0, background: 'none', border: 0, minHeight: 0 }}>
-        <h2 className="cfg-titulo" style={{ margin: 0, flex: 1 }}>{c.titulo}</h2>
+        <h2 className="cfg-titulo" style={{ margin: 0, flex: 1 }}>{vm.chegada(c)?.titulo || c.titulo}</h2>
         <MenuSuspenso rotulo={'Situação: ' + vm.rotuloDaSituacao(c.situacao)} className="btn btn-outline" direita dica="Mudar a situação da solicitação"
           itens={vm.situacoes.map(s => ({ rotulo: vm.rotuloDaSituacao(s), marcado: c.situacao === s, onClick: () => void vm.mudarSituacao(c.id, s) }))} />
       </div>
-      <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>{vm.rotuloDoTipo(c.tipo)} · aberto em {dataEHora(c.criadoEm)}</p>
+      <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>{vm.rotuloDoTipo(c.tipo)} · aberto em {dataEHora(c.criadoEm)}
+        {/* o ponto em que o cliente vê o pedido do RH (29/12/2026: "se foi atendida ou vista pelo dp") */}
+        {noCliente && <> · o cliente vê <b>{noCliente}</b></>}</p>
 
       <div className="area-pilha">
         {/* os passos do pedido do DP (23/11/2026, ficha processos-visiveis): o cliente vê só o último marcado */}
@@ -114,7 +118,7 @@ function JanelaDaSolicitacao({ vm }: { vm: ReturnType<typeof useSolicitacoes> })
           </div>
         )}
 
-        <ConversaDaSolicitacao mensagens={c.mensagens} empresa={c.empresa} />
+        <ConversaDaSolicitacao mensagens={c.mensagens} empresa={c.empresa} pedido={vm.legivel ? pedidoLegivel(c) : undefined} />
 
         {c.avaliacao && (
           <p className="hint">Avaliação do cliente: <b>{vm.estrelas(c.avaliacao.nota)}</b> {c.avaliacao.nota} de 5 ({vm.rotuloDaNota(c.avaliacao.nota)}) em {dataEHora(c.avaliacao.em)}{c.avaliacao.comentario && <> · “{c.avaliacao.comentario}”</>}</p>

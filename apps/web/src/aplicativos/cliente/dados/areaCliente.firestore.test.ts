@@ -122,7 +122,7 @@ describe('abrir o link', () => {
 
   it('link bom: ouve o espelho e só mostra quando tudo chegou; nada do documento do link além do nome', () => {
     const { telas } = abrirComEspelho(criarRepoAreaClienteFirestore());
-    expect(falso.ouvintes.map(o => o.caminho).sort()).toEqual([RAIZ, RAIZ + '/agenda', RAIZ + '/chamados', RAIZ + '/envios', RAIZ + '/guias', RAIZ + '/resumo/atual', RAIZ + '/resumo/pessoal', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/resumo/faturamento', RAIZ + '/resumo/marca', RAIZ + '/resumo/certificado', RAIZ + '/resumo/pendencias', RAIZ + '/resumo/comunicados', RAIZ + '/resumo/tickets', RAIZ + '/resumo/atendimentos', RAIZ + '/resumo/ficha', RAIZ + '/resumo/entregas', RAIZ + '/resumo/parcelamentos'].sort()); // o certificado (17/11/2026, ficha certificado-digital)
+    expect(falso.ouvintes.map(o => o.caminho).sort()).toEqual([RAIZ, RAIZ + '/agenda', RAIZ + '/chamados', RAIZ + '/envios', RAIZ + '/guias', RAIZ + '/resumo/atual', RAIZ + '/resumo/pessoal', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/documentos', RAIZ + '/resumo/faturamento', RAIZ + '/resumo/marca', RAIZ + '/resumo/certificado', RAIZ + '/resumo/relacao', RAIZ + '/resumo/pendencias', RAIZ + '/resumo/comunicados', RAIZ + '/resumo/tickets', RAIZ + '/resumo/atendimentos', RAIZ + '/resumo/ficha', RAIZ + '/resumo/entregas', RAIZ + '/resumo/parcelamentos'].sort()); // o certificado (17/11/2026, ficha certificado-digital)
     // antes dos dados, só o aviso de que está abrindo (o esqueleto), sem nada da empresa
     expect(telas).toHaveLength(2);
     expect(telas[0]).toMatchObject({ carregado: false, abrindo: true, valido: false, resumo: null, guias: [] });
@@ -177,6 +177,43 @@ describe('o que o cliente manda', () => {
     expect(falso.gravados[0]).toEqual({ caminho: 'areaClienteChamados', dados: { token: TOKEN, chamadoId: 'c1', tipo: 'ferias', texto: 'Obrigado', criadoEm: 'HORA-DO-SERVIDOR' } });
     expect(telas.at(-1)!.chamados[0].mensagens.at(-1)).toMatchObject({ de: 'cliente', texto: 'Obrigado' });
     await expect(repo.responderChamado(TOKEN, 'nao-existe', 'oi')).rejects.toThrow(/ainda não chegou/);
+  });
+
+  // (29/12/2026, a integração com o nads) a relação de documentos do mês chega pelo espelho, como o robô grava a partir do
+  // cadastro; sem o documento (o checklist desligado na empresa), não há relação e o Enviar documento é a janela de sempre
+  it('a relação de documentos chega por resumo/relacao, com o visto da equipe; sem ela, a janela de sempre', async () => {
+    const { areaCliente: ac, empresas: em } = await import('@nads/core');
+    const { telas } = abrirComEspelho(criarRepoAreaClienteFirestore());
+    expect(telas.at(-1)!.relacao).toBeNull();
+    const banco = { id: 'sicoob-0001-123456', marca: 'sicoob', nome: 'Sicoob', agencia: '0001', conta: '123456', contaContabil: '10201' };
+    let cadastro = em.cadastro.ligarRelacaoNaArea({ ...em.cadastro.cadastroVazio('Padaria Boa Ltda', 999999), fiscal: { segmentos: ['comercio'] } }, true, [banco], 'Fulano', new Date('2026-12-29T15:00:00Z'));
+    const doRobo = () => ({ ...ac.relacaoDoDocumentoDoCadastro(999999, em.cadastro.documentoDoCadastro(cadastro), new Date(2026, 11, 29)), atualizadoEm: 'x' });
+    ouvinte(RAIZ + '/resumo/relacao').proximo(docSnap(doRobo()));
+    const itens = () => { const r = telas.at(-1)!.relacao!; return ac.relacaoDaEmpresa(r, r.desmarcados, '2026-11'); };
+    expect(itens().map(i => i.id)).toEqual(['entradas', 'saidas', 'extrato-sicoob-0001-123456', 'comprovantes-sicoob-0001-123456', 'distribuicao']);
+    expect(JSON.stringify(telas.at(-1)!.relacao)).not.toContain('10201');
+    // a equipe confere as notas de entrada na Relação do mês: o robô regrava e o cliente vê o visto
+    cadastro = em.cadastro.conferirNaRelacao(cadastro, '2026-11', { id: 'entradas', rotulo: 'Notas de entrada' }, true, 'Fulano', new Date('2026-12-29T16:00:00Z'));
+    ouvinte(RAIZ + '/resumo/relacao').proximo(docSnap(doRobo()));
+    const r = telas.at(-1)!.relacao!;
+    expect(ac.situacaoDoItem(telas.at(-1)!.envios, 'entradas', '2026-11', r.conferidos.includes('2026-11:entradas'))).toBe('conferido');
+    expect(ac.andamentoDaRelacao(itens(), telas.at(-1)!.envios, '2026-11', r.conferidos).feitos).toBe(1);
+    // o escritório desligou o checklist: o robô apaga o documento e o cliente volta para a janela de sempre
+    ouvinte(RAIZ + '/resumo/relacao').proximo(docSnap(null));
+    expect(telas.at(-1)!.relacao).toBeNull();
+  });
+
+  it('o arquivo do checklist vai para a mesma caixa, com o item e o mês no nome (cabe na regra do banco)', async () => {
+    const { areaCliente: ac } = await import('@nads/core');
+    const repo = criarRepoAreaClienteFirestore();
+    const nome = ac.prefixoDaRelacao('comprovantes-sicoob-0001-123456', '2026-11') + ac.nomeDoPacote(1200, 3, 12);
+    await repo.enviar(TOKEN, 'comprovante', [new File([new Uint8Array([0x50, 0x4b, 3, 4])], nome, { type: 'application/zip' })]);
+    await repo.enviar(TOKEN, 'outro', [new File([new TextEncoder().encode('%PDF-1.4')], ac.prefixoDaRelacao('conta-nova', '2026-11') + 'contrato.pdf')]);
+    expect(falso.gravados.map(g => [g.caminho, g.dados.nome, g.dados.tipo, g.dados.mime])).toEqual([
+      ['areaClienteEnvios', 'Relação 11-2026 comprovantes-sicoob-0001-123456 - 1200 arquivos (03 de 12).zip', 'comprovante', 'application/zip'],
+      ['areaClienteEnvios', 'Relação 11-2026 conta-nova - contrato.pdf', 'outro', 'application/pdf'],
+    ]);
+    expect(falso.gravados.every(g => String(g.dados.nome).length <= 200)).toBe(true);
   });
 
   it('enviar: areaClienteEnvios com o mime pela extensão e o arquivo em base64', async () => {

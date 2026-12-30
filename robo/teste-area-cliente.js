@@ -462,6 +462,42 @@ if (modulo) {
   }
 }
 
+// ---------- a relação de documentos do mês no espelho (29/12/2026) ----------
+{
+  const G = require('./gerado/danfse');
+  const HOJE_R = new Date(2026, 11, 29);
+  // o documento cru do cadastro (cadastro/{slug}), com o que não pode sair: a agência, a conta contábil e o histórico
+  const cadastro = {
+    nome: 'EMPRESA DE TESTE', codigo: 9999, relacaoNaArea: true, prestaServico: true,
+    fiscal: { segmentos: ['comercio'] },
+    bancos: [
+      { id: 'sicoob-1', marca: 'sicoob', nome: 'Sicoob', agencia: '0001', conta: '123456', contaContabil: '10201' },
+      { id: 'poup', marca: 'sicoob', nome: 'Sicoob', conta: '99', tipo: 'poupanca' },
+    ],
+    relacaoDesmarcados: ['saidas'], relacaoConferidos: ['2026-11:entradas', '2025-01:entradas', 'torto'],
+    historico: [{ ts: 'x', por: 'Fulano', acao: 'a', detalhe: 'b' }], contasPadrao: { contas: { caixa: '10101' } },
+  };
+  const relacao = G.relacaoDoDocumentoDoCadastro(9999, cadastro, HOJE_R);
+  igual('a relação sai do cadastro só com o que o checklist usa', relacao, {
+    segmentos: ['comercio'], prestaServico: true,
+    bancos: [{ id: 'sicoob-1', nome: 'Sicoob', marca: 'sicoob', conta: '123456' }, { id: 'poup', nome: 'Sicoob', marca: 'sicoob', tipo: 'poupanca', conta: '99' }],
+    desmarcados: ['saidas'], conferidos: ['2026-11:entradas'],
+  });
+  igual('a relação passa na lista branca', joga(() => R.conferirListaBranca('relacao', Object.assign({}, relacao, { atualizadoEm: 'x' }))), '');
+  igual('a lista branca recusa a conta contábil do banco', joga(() => R.conferirListaBranca('relacao', Object.assign({}, relacao, { bancos: [{ id: 'a', nome: 'A', contaContabil: '10201' }] }))), 'espelho: campo contaContabil não pode sair em bancoDaRelacao');
+  igual('a lista branca recusa o histórico do cadastro', joga(() => R.conferirListaBranca('relacao', Object.assign({}, relacao, { historico: [] }))), 'espelho: campo historico não pode sair em relacao');
+  igual('empresa sem o checklist ligado: não sai nada', G.relacaoDoDocumentoDoCadastro(9999, Object.assign({}, cadastro, { relacaoNaArea: false }), HOJE_R), null);
+  igual('ligada, mas sem os bancos gravados no cadastro: não sai nada', G.relacaoDoDocumentoDoCadastro(9999, Object.assign({}, cadastro, { bancos: undefined }), HOJE_R), null);
+  igual('empresa sem cadastro: não sai nada', G.relacaoDoDocumentoDoCadastro(9999, null, HOJE_R), null);
+  // o teto do dia: a empresa com o checklist manda o mês inteiro em pacotes
+  const cheio = { dia: '2026-12-29', porToken: { [TOKEN]: 50 } };
+  const pedidoBom = { envio: { token: TOKEN } };
+  igual('sem o checklist, o 51º arquivo do dia é descartado', R.decidirEnvio(pedidoBom, { linkExiste: true, contagem: cheio, dia: '2026-12-29' }), { acao: 'descartar', motivo: 'passou de 50 arquivos hoje' });
+  igual('com o checklist ligado, o 51º entra', R.decidirEnvio(pedidoBom, { linkExiste: true, contagem: cheio, dia: '2026-12-29', comRelacao: true }), { acao: 'guardar' });
+  igual('com o checklist, o teto é ' + R.LIMITE_ENVIOS_COM_RELACAO, R.decidirEnvio(pedidoBom, { linkExiste: true, contagem: { dia: '2026-12-29', porToken: { [TOKEN]: R.LIMITE_ENVIOS_COM_RELACAO } }, dia: '2026-12-29', comRelacao: true }).acao, 'descartar');
+  igual('mudar só o visto muda o hash (o espelho regrava)', R.hashDoEspelho(relacao) === R.hashDoEspelho(Object.assign({}, relacao, { conferidos: [] })), false);
+}
+
 Promise.all(esperar).then(() => {
 console.log(falhas ? '\n' + falhas + ' de ' + total + ' testes FALHARAM' : total + ' testes, todos passaram');
 process.exit(falhas ? 1 : 0);

@@ -10,6 +10,8 @@ import { useSearchParams } from 'react-router';
 import { extrator, tarefas as t } from '@nads/core';
 import workerDoPdf from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { useAreaCliente, useDriveDoEntregas, useGmailDoEntregas } from '../../../dados/repo';
+import { useNovidade } from '../../../../../comum/novidades';
+import { useCadastroDaRelacao } from '../base/useCadastroDaRelacao';
 import { useEmpresasDaPessoa } from '../base/useEmpresasDaPessoa';
 import type { RecebidoDoCliente } from '../../../dados/areaCliente';
 import { agruparPorEmpresa, areaPeloNome, ehNovo, cnpjsDoTexto, empresaDoArquivo, enviadosAoCliente, filtroInicial, filtrosDosRecebidos, recebidosDoFiltro, rotuloDaArea, type FiltroDosRecebidos } from '../../../dados/documentosDaArea';
@@ -21,7 +23,7 @@ import { baixarArquivo } from '../../../../cliente/dados/baixar';
 // o pdf.js lê o CNPJ do PDF para achar a empresa (como o Subir a guia do Executor)
 extrator.definirWorkerDoPdf(workerDoPdf);
 
-export type AbaDosDocumentos = 'recebidos' | 'enviados';
+export type AbaDosDocumentos = 'recebidos' | 'enviados' | 'relacao';
 
 export function useDocumentos() {
   const repo = useAreaCliente();
@@ -29,6 +31,12 @@ export function useDocumentos() {
   const { toast } = useRetorno();
   const agora = useMemo(() => new Date(), []);
   const [aba, setAba] = useState<AbaDosDocumentos>('recebidos');
+  // (29/12/2026: "apenas faca de como as informacoes chegam para o usuario da contabilidade") o arquivo do Enviar documentos
+  // dizendo o documento, o mês e o banco, no lugar do nome cru: só no dev
+  const legivel = useNovidade('chegada-da-area-do-cliente');
+  const daRelacao = useCadastroDaRelacao();
+  /** o mês em que a Relação do mês abre quando o Hoje manda para cá (?relacao=2026-11&empresa=462) */
+  const [mesDaRelacao, setMesDaRelacao] = useState('');
   const [busca, setBusca] = useState('');
   // só as empresas da pessoa (26/11/2026: "a pessoa vai ver apenas as empresas dela")
   const daPessoa = useEmpresasDaPessoa();
@@ -72,6 +80,17 @@ export function useDocumentos() {
     if (r) { setAba('recebidos'); setEscolhido('todos'); abrir(r); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pedido, todos.carregada]);
+  // o Hoje leva o lote do mês para a Relação do mês, já na empresa (a busca) e no mês
+  const pedidoDaRelacao = params.get('relacao');
+  useEffect(() => {
+    if (!pedidoDaRelacao || !todos.carregada) return;
+    const codigo = params.get('empresa') || '';
+    setParams(p => { const n = new URLSearchParams(p); n.delete('relacao'); n.delete('empresa'); return n; }, { replace: true });
+    if (!/^\d{4}-\d{2}$/.test(pedidoDaRelacao)) return;
+    setAba('relacao'); setMesDaRelacao(pedidoDaRelacao);
+    setBusca(todos.lista.find(r => String(r.codigo) === codigo)?.empresa || codigo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoDaRelacao, todos.carregada]);
 
   // ---------- o enviar ao cliente ----------
   const envio = useEnviarAoCliente();
@@ -140,7 +159,15 @@ export function useDocumentos() {
   const nomeDaEmpresa = (codigo: string | number) => empresas.find(x => String(x.codigo) === String(codigo))?.nome ?? '';
   const enviados = enviadosAoCliente(drive.meusEnvios().lista).filter(x => bate(busca, x.nome, x.codigo, nomeDaEmpresa(x.codigo)));
 
+  /** o que é o arquivo, para ler na lista: o do Enviar documentos diz o documento, o banco e o mês; os outros, o nome */
+  const oQueE = (r: RecebidoDoCliente) => {
+    const a = legivel ? ac.arquivoDaRelacao(r.nome) : null;
+    return a
+      ? { titulo: ac.tituloDoArquivoDaRelacao(a, a.banco ? daRelacao.banco({ codigo: r.codigo, nome: r.empresa }, a.banco) || a.banco : ''), detalhe: ac.detalheDoArquivoDaRelacao(a) }
+      : { titulo: r.nome, detalhe: r.guia };
+  };
   const linhaDoRecebido = (r: RecebidoDoCliente) => ({
+    ...oQueE(r),
     r, recusa: recusaDe(r), quando: haQuanto(r.recebidoEm, agora), quandoCompleto: dataEHora(r.recebidoEm),
     tamanho: ac.tamanhoLegivel(r.tamanho), tipo: ac.TIPOS_DE_ENVIO.find(t => t.valor === r.tipo)?.rotulo ?? r.tipo,
   });
@@ -156,6 +183,10 @@ export function useDocumentos() {
     filtro, setFiltro: setEscolhido,
     filtros: filtrosDosRecebidos(todos.lista, agora, idsRecusados),
     total: todos.lista.length,
+    /** todos os recebidos das empresas da pessoa (a Relação do mês confere por eles) */
+    recebidos: todos.lista,
+    mesDaRelacao,
+    oQueE,
     linhas: linhas.map(linhaDoRecebido),
     // por empresa (27/11/2026: "quero que acumule por empresa"): a empresa com o mais novo primeiro, com as contas da linha
     gruposRecebidos: agruparPorEmpresa(linhas.map(linhaDoRecebido), x => ({ codigo: x.r.codigo, nome: x.r.empresa, em: x.r.recebidoEm })).map(g => ({
@@ -181,7 +212,7 @@ export function useDocumentos() {
       if (p?.blob) baixarArquivo(p.nome, p.blob);
     },
     /** "462 · 3M EMPREENDIMENTOS · Extrato do banco · recebido há 1 h" */
-    subDoAberto: (r: RecebidoDoCliente) => r.codigo + ' · ' + r.empresa + ' · ' + (ac.TIPOS_DE_ENVIO.find(t => t.valor === r.tipo)?.rotulo ?? r.tipo) + (r.guia ? ' · ' + r.guia : '') + ' · ' + dataEHora(r.recebidoEm),
+    subDoAberto: (r: RecebidoDoCliente) => r.codigo + ' · ' + r.empresa + ' · ' + (legivel && ac.arquivoDaRelacao(r.nome) ? oQueE(r).detalhe + ' · ' : '') + (ac.TIPOS_DE_ENVIO.find(t => t.valor === r.tipo)?.rotulo ?? r.tipo) + (r.guia ? ' · ' + r.guia : '') + ' · ' + dataEHora(r.recebidoEm),
     fechar() { setAberto(null); setRecusando(false); previa.fechar(); },
     recusaDe,
     /** a aprovação (27/11/2026: "Conferido e cliente vê"): sai dos novos e o cliente vê "Aprovado pelo escritório" */

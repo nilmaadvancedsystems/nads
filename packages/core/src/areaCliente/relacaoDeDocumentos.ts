@@ -23,7 +23,7 @@ export interface ItemDaRelacao {
 }
 
 export interface BancoDaRelacao { id: string; nome: string; marca?: string; conta?: string; tipo?: string; desde?: string; ate?: string }
-export interface EmpresaDaRelacao { segmentos: readonly SegmentoFiscal[]; prestaServico?: boolean; bancos: readonly BancoDaRelacao[] }
+export interface EmpresaDaRelacao { segmentos: readonly SegmentoFiscal[]; prestaServico?: boolean; bancos: readonly BancoDaRelacao[]; /** os documentos a mais que esta empresa manda (EXTRAS_DA_RELACAO) */ extras?: readonly string[] }
 
 /** As contas que valem no mês: sem as de aplicação e poupança (essas têm relatório próprio). */
 export function bancosDaRelacao(bancos: readonly BancoDaRelacao[], competencia: string): { id: string; nome: string; marca: string }[] {
@@ -52,10 +52,46 @@ export function relacaoPadrao(e: EmpresaDaRelacao, competencia: string): ItemDaR
   ];
 }
 
-/** O que a empresa precisa mandar: a relação sem o que foi desmarcado no cadastro. */
-export function relacaoDaEmpresa(e: EmpresaDaRelacao, desmarcados: readonly string[], competencia: string): ItemDaRelacao[] {
-  return relacaoPadrao(e, competencia).filter(i => !desmarcados.includes(i.id));
+/** Os documentos que só algumas empresas mandam (30/12/2026: "as configs das empresas da gestao de documentos"): fora do padrão,
+ *  marcados empresa a empresa. O id não leva hífen, que no nome do arquivo separa o banco. */
+export const EXTRAS_DA_RELACAO: readonly ItemDaRelacao[] = ([
+  ['cupons', 'Cupons fiscais', 'nota', 'notas'],
+  ['faturamento', 'Relatório de faturamento', 'outro', 'notas'],
+  ['cte', 'CT-e', 'nota', 'notas'],
+  ['tomados', 'Serviços tomados', 'nota', 'notas'],
+  ['cartao', 'Fatura do cartão de crédito', 'outro', 'despesas'],
+  ['energia', 'Energia elétrica', 'outro', 'despesas'],
+  ['agua', 'Água', 'outro', 'despesas'],
+  ['telefone', 'Telefone e internet', 'outro', 'despesas'],
+  ['aluguel', 'Aluguel', 'outro', 'despesas'],
+  ['despesas', 'Demais despesas', 'outro', 'despesas'],
+] as const).map(([id, rotulo, envio, grupo]) => ({ id, rotulo, tipo: 'arquivo', envio, curto: rotulo, grupo: { id: grupo, nome: grupo === 'notas' ? 'Notas fiscais' : 'Contas e despesas' } }));
+export const ehExtraDaRelacao = (id: string): boolean => EXTRAS_DA_RELACAO.some(i => i.id === id);
+
+/** Tudo o que dá para pedir à empresa no mês, com o que está marcado: é o que as telas de configurar mostram. */
+export function opcoesDaRelacao(e: EmpresaDaRelacao, desmarcados: readonly string[], competencia: string): (ItemDaRelacao & { marcado: boolean })[] {
+  const extras = EXTRAS_DA_RELACAO.map(i => ({ ...i, marcado: (e.extras || []).includes(i.id) }));
+  const padrao = relacaoPadrao(e, competencia).map(i => ({ ...i, marcado: !desmarcados.includes(i.id) }));
+  const notas = (i: ItemDaRelacao) => i.grupo?.id === 'notas';
+  return [...padrao.filter(notas), ...extras.filter(notas), ...padrao.filter(i => !notas(i)), ...extras.filter(i => !notas(i))];
 }
+
+/** O que a empresa precisa mandar: a relação sem o que foi desmarcado no cadastro, com os documentos a mais dela. */
+export function relacaoDaEmpresa(e: EmpresaDaRelacao, desmarcados: readonly string[], competencia: string): ItemDaRelacao[] {
+  return opcoesDaRelacao(e, desmarcados, competencia).filter(i => i.marcado).map(({ marcado: _, ...i }) => i);
+}
+
+/** As situações especiais, que o cliente manda só quando acontecem (29/12/2026: "situacoes especiais, adiciona isso la na area do
+ *  cliente e deixe como opcional"). Valem para todas as empresas e ficam fora da relação: não contam no andamento nem em "falta". */
+export const ESPECIAIS_DA_RELACAO: readonly ItemDaRelacao[] = ([
+  ['veiculos', 'Compra ou venda de veículo'],
+  ['maquinas', 'Compra ou venda de máquinas'],
+  ['emprestimos', 'Empréstimos e financiamentos'],
+  ['conta-nova', 'Abertura de conta bancária'],
+  ['endereco', 'Alteração de endereço'],
+  ['atividade', 'Alteração de atividade'],
+  ['socios', 'Entrada ou saída de sócio'],
+] as const).map(([id, rotulo]) => ({ id, rotulo, tipo: 'arquivo', envio: 'outro', grupo: { id: 'especiais', nome: 'Situações especiais' } }));
 
 /** '2026-11' → '11-2026' (o mês que o robô já lê do nome do arquivo). */
 const mesNoNome = (competencia: string) => competencia.slice(5, 7) + '-' + competencia.slice(0, 4);
@@ -68,8 +104,12 @@ export const nomeSemPrefixoDaRelacao = (nome: string): string => nome.replace(/^
 /** A data da distribuição como se lê: no nome do arquivo ela vai com traço ('24-11-2026 - R$ 15.000,00'). */
 const comBarras = (nome: string) => nome.replace(/^(\d{2})-(\d{2})-(\d{4})(?= - R\$)/, '$1/$2/$3');
 
-/** O nome na lista do cliente: sem o prefixo; a distribuição de lucro leva o nome do item. */
+/** O nome na lista do cliente: sem o prefixo; a distribuição de lucro e a situação especial levam o nome do item. */
 export function nomeNaListaDaRelacao(nome: string): string {
+  const especial = ESPECIAIS_DA_RELACAO.find(i => i.id === /^Relação \d{2}-\d{4} (.+?) - (?=.)/.exec(nome)?.[1]);
+  return (especial ? especial.rotulo + ', ' : '') + nomeSemOItem(nome);
+}
+function nomeSemOItem(nome: string): string {
   const curto = nomeSemPrefixoDaRelacao(nome);
   // o pacote do envio em massa: '10.000 arquivos' ou, em partes, 'Arquivos em lote 03/12' (as partes se juntam na lista)
   const pacote = PACOTE.exec(curto);
