@@ -106,7 +106,7 @@ export interface SaidaParaOSistema {
   /** as linhas que ainda não foram (as que saem agora) */
   novas: lt.LinhaDoRegistro[];
   jaForam: number;
-  /** "N já foram para o Alterdata em dd/mm; vão só as M novas" ('' = nenhuma foi) */
+  /** "N já foram para o Alterdata em dd/mm; vão só as M novas", e as exportadas que mudaram no extrato ('' = nada a dizer) */
   aviso: string;
   /** "Tudo deste mês já foi…" quando não sobra nenhuma nova ('' = tem o que mandar) */
   motivo: string;
@@ -120,11 +120,17 @@ export interface SaidaParaOSistema {
 /**
  * F2 (17/12/2026): exportar de novo o mês depois de conciliar mais uma linha mandava o mês inteiro e o Alterdata ficava em
  * dobro; agora sai só o que ainda não foi para aquele sistema (o .xls e o robô contam juntos; o SCI e os Lançamentos, juntos).
+ * todas: as linhas do mês inteiro (com as tiradas e as que estão no razão). A exportada que não está mais nelas mudou na releitura do
+ * extrato e pode ter voltado como nova: não dá para casar pela chave, então só avisa (30/12/2026).
  */
-export function saidaParaOSistema(mes: lt.MesDoLancatudo, banco: string, sistema: lt.SistemaDaExportacao, linhas: readonly lt.LinhaDoRegistro[]): SaidaParaOSistema {
-  const { novas, jaExportadas } = lt.separarJaExportadas(linhas, lt.linhasJaExportadas(mes, banco, sistema));
+export function saidaParaOSistema(mes: lt.MesDoLancatudo, banco: string, sistema: lt.SistemaDaExportacao, linhas: readonly lt.LinhaDoRegistro[], todas?: readonly lt.LinhaDoRegistro[]): SaidaParaOSistema {
+  const foram = lt.linhasJaExportadas(mes, banco, sistema);
+  const { novas, jaExportadas } = lt.separarJaExportadas(linhas, foram);
   const n = jaExportadas.length;
-  if (!n) return { novas, jaForam: 0, aviso: '', motivo: '', mexidas: [] };
+  const doMes = new Set((todas || []).map(l => l.chave));
+  const sumidas = todas && novas.length ? [...foram].filter(k => !doMes.has(k)).length : 0;
+  const dasSumidas = !sumidas ? '' : (sumidas === 1 ? '1 já exportada mudou' : sumidas + ' já exportadas mudaram') + ' no extrato: confira se não ' + (sumidas === 1 ? 'está' : 'estão') + ' entre as novas';
+  if (!n) return { novas, jaForam: 0, aviso: dasSumidas, motivo: '', mexidas: [] };
   const daqui = mes.exportacoes.filter(e => e.banco === banco && DESTINOS[sistema].includes(e.destino) && e.chaves?.length);
   // o dia da última exportação com chaves deste banco para o sistema
   const em = daqui.map(e => e.em).sort().pop() || '';
@@ -140,7 +146,7 @@ export function saidaParaOSistema(mes: lt.MesDoLancatudo, banco: string, sistema
   if (!novas.length) return { novas, jaForam: n, aviso: '', motivo: 'Tudo deste mês já foi para ' + nome + quando + '.' + (dasMexidas ? ' ' + dasMexidas.charAt(0).toUpperCase() + dasMexidas.slice(1) + '.' : ''), mexidas };
   const ja = n === 1 ? '1 já foi' : n + ' já foram';
   const vao = novas.length === 1 ? 'vai só a nova' : 'vão só as ' + novas.length + ' novas';
-  return { novas, jaForam: n, aviso: ja + ' para ' + nome + quando + '; ' + vao + (dasMexidas ? '; ' + dasMexidas : ''), motivo: '', mexidas };
+  return { novas, jaForam: n, aviso: ja + ' para ' + nome + quando + '; ' + vao + (dasMexidas ? '; ' + dasMexidas : '') + (dasSumidas ? '; ' + dasSumidas : ''), motivo: '', mexidas };
 }
 
 /**

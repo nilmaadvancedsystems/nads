@@ -43,11 +43,11 @@ export function Cruzamento() {
                     <td>{l.contrapartida || '—'}</td>
                     <td><span className={BADGE[l.situacao]}>{l.rotulo}</span></td>
                   </tr>
-                  {(l.nota || l.precisa) && (
+                  {(l.nota || l.escolhe) && (
                     <tr className="linha-nota">
                       <td colSpan={6}>
                         {l.nota && <span className="hint" style={{ marginRight: 12 }}>{l.nota}</span>}
-                        {l.precisa && (l.decisao?.tipo === 'excluir' ? (
+                        {l.escolhe && (l.decisao?.tipo === 'excluir' ? (
                           <span className="decisao">
                             <b>Fica fora do arquivo.</b>
                             <button className="btn" type="button" onClick={() => vm.desfazer(l.id)}>Desfazer</button>

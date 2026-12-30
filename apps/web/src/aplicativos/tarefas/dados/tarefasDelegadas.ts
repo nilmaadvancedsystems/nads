@@ -34,13 +34,17 @@ export interface RepoTarefasDelegadas {
    * (a regra ainda não está no ar, ou caiu a conexão)
    */
   lista(): { carregadas: boolean; tarefas: TarefaDelegada[]; erro?: string };
-  /** cria a tarefa (o rascunho já validado) e sobe os anexos; devolve o id */
-  criar(r: tarefas.delegadas.Rascunho, anexos: ArquivoParaAnexar[]): Promise<string>;
+  /**
+   * cria a tarefa (o rascunho já validado) e sobe os anexos; devolve o id. idFixo (a próxima da recorrente; 30/12/2026): se a
+   * tarefa com esse id já existe (outra aba criou antes), não cria outra
+   */
+  criar(r: tarefas.delegadas.Rascunho, anexos: ArquivoParaAnexar[], idFixo?: string): Promise<string>;
   /**
    * grava na tarefa só os campos que a pessoa mudou (tarefas.delegadas.mudancasDoRascunho), sobre a tarefa como está
-   * agora; o histórico só desses campos vai junto
+   * agora; o histórico só desses campos vai junto. descricaoDePartida: a descrição de quando a pessoa começou a mexer, para juntar
+   * item a item com a que outra pessoa mudou nesse meio-tempo
    */
-  salvar(id: string, mudancas: Partial<tarefas.delegadas.Rascunho>): Promise<void>;
+  salvar(id: string, mudancas: Partial<tarefas.delegadas.Rascunho>, descricaoDePartida?: string): Promise<void>;
   comentar(id: string, texto: string): Promise<void>;
   /** quem delegou cobra uma atualização (o sino; 13/11/2026); texto vazio = o texto de sempre */
   cobrar(id: string, texto: string): Promise<void>;
@@ -324,14 +328,15 @@ export function criarTarefasDelegadasMemoria(quem: () => Pessoa | null, paraQuem
       }
       return cache.estado;
     },
-    async criar(r, anexos) {
+    async criar(r, anexos, idFixo) {
       const por = eu();
+      if (idFixo && lista.some(t => t.id === idFixo)) return idFixo;
       const problema = d.problemaDaTarefa(r);
       if (problema) throw new Error(problema);
       conferirAnexos(null, anexos);
       const em = new Date().toISOString();
       const numero = lista.reduce((m, t) => Math.max(m, t.numero), 0) + 1;
-      const t = d.comAnexos(d.novaComParticipantes(r, { id: 'td-' + idNovo(), numero, por, em }), subir(anexos, por.nome, em), por.nome, em);
+      const t = d.comAnexos(d.novaComParticipantes(r, { id: idFixo || 'td-' + idNovo(), numero, por, em }), subir(anexos, por.nome, em), por.nome, em);
       lista = [...lista, t];
       mudou();
       return t.id;
@@ -339,8 +344,9 @@ export function criarTarefasDelegadasMemoria(quem: () => Pessoa | null, paraQuem
     async marcarContaFeita(id, conta, feita) {
       trocar(d.comContaFeita(daTarefa(id), conta, feita, eu().nome, new Date().toISOString()));
     },
-    async salvar(id, mudancas) {
+    async salvar(id, mudadas, descricaoDePartida) {
       const t = daTarefa(id);
+      const mudancas = d.comDescricaoJunta(t, mudadas, descricaoDePartida);
       const problema = d.problemaDaTarefa(d.comMudancas(t, mudancas));
       if (problema) throw new Error(problema);
       trocar(d.gravacaoDasMudancas(t, mudancas, eu(), new Date().toISOString(), novidadeLigada('observacao-por-pessoa')).tarefa);

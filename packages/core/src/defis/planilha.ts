@@ -182,6 +182,20 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     if (c) c.style = { ...c.style, font: { ...c.style.font, color: { argb: AZUL } } };
   }
 
+  // a parte digitada arredondada (três sócios de 33,33%) se acerta para fechar 100%, só na conta da planilha e com todos preenchidos
+  if (lucro && PARTES_DOS_SOCIOS.some(c => ABA_DO_LUCRO + '!' + c in (dados.celulas ?? {}))) {
+    const partes = PARTES_DOS_SOCIOS.map(c => Number(lucro.getCell(c).value) || 0);
+    const soma = partes.reduce((s, v) => s + v, 0);
+    const falta = NOMES_DOS_SOCIOS.some((c, k) => !partes[k] && !/^(Sócio \d)?$/.test(String(lucro.getCell(c).value ?? '').trim()));
+    if (!falta && Math.abs(soma - 1) < 0.000501) partes.forEach((v, k) => { if (v) por(lucro, PARTES_DOS_SOCIOS[k], v / soma); });
+  }
+
+  // "0.##%" escreve "50,%" (no Excel também): a parte inteira sai sem a vírgula
+  for (const e of PARTES_DOS_SOCIOS) {
+    const c = lucro?.getCell(e), v = Number(c?.value) || 0;
+    if (c) c.style = { ...c.style, numFmt: Math.abs(v * 100 - Math.round(v * 100)) < 0.005 ? '0%' : '0.00%' };
+  }
+
   // o IRPJ corrigido na distribuição de lucro muda a soma da DRE, se ela não foi digitada também
   for (let i = 0; i < 12; i++) {
     const c = dados.celulas ?? {};

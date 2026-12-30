@@ -1,8 +1,10 @@
 // A janela da linha (17/12/2026): a regra que já pega não se repete, o histórico da linha não vira o da regra e o comprovante
 // entra na sugestão. Só as funções puras do hook (sem montar a tela); nomes e documentos inventados.
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { lancatudo as lt } from '@nads/core';
-import { historicoDaNovaRegra, regraQueJaPega } from './useJanelaDaLinha';
+import { historicoDaNovaRegra, regraQueJaPega, useJanelaDaLinha } from './useJanelaDaLinha';
 
 const regra = (o: Partial<lt.RegraDoLancatudo>): lt.RegraDoLancatudo => ({ id: 'r1', tipo: 'historico', expressao: 'TARIFA', sentido: 'saida', conta: '81010', banco: 'b1', comHistoricoDoExtrato: false, criadaEm: '2026-12-01', por: 'x', ...o });
 
@@ -40,5 +42,25 @@ describe('sugestão com comprovante (R8)', () => {
     const texto = lt.textoParaAprender('PIX EMITIDO OUTRA IF', { documento: '11.222.333/0001-81' });
     expect(lt.regraSugerida({ historico: texto, valor: -9 }).tipo).toBe('favorecido');
     expect(lt.regraSugerida({ historico: 'PIX EMITIDO OUTRA IF', valor: -9 }).tipo).toBe('historico');
+  });
+});
+
+describe('a regra criada pela janela pega a própria linha (30/12/2026)', () => {
+  const RAZAO = 'EMPRESA EXEMPLO ALIMENTOS LTDA';
+  it.each([
+    ['sem o CNPJ no Cadastro', '', 'PIX PAGO FAV.: LOJA FICTICIA Transferência Pix EMPRESA EXEMPLO ALIMENTOS L 11.222.333 0001-81 aluguel'],
+    ['sem "Transferência Pix" antes do nome', '11222333000181', 'PIX PAGO FAV.: LOJA FICTICIA EMPRESA EXEMPLO ALIMENTOS L 11.222.333/0001-81 aluguel'],
+  ])('Pix com a própria empresa como pagadora, %s', (_, cnpjDaEmpresa, historico) => {
+    const registro = (config: lt.ConfigDoLancatudo) => lt.montarRegistro({
+      dados: { extrato: [{ data: '2026-06-10', valor: -5000, historico }], razaoDoMes: [], modelos: [], razaoInvertido: false },
+      banco: 'b1', contaDoBanco: '10503', config, decisoes: {}, plano: null, cnpjDaEmpresa, razaoDaEmpresa: RAZAO,
+    })[0];
+    const vm = { regras: [], linhas: [], linhasDoPlano: [], cnpjDaEmpresa, razaoDaEmpresa: RAZAO, nomeDoBanco: 'Banco', nomeDaConta: () => '', valor: String, dataBR: String };
+    let j!: ReturnType<typeof useJanelaDaLinha>;
+    function Tela() { j = useJanelaDaLinha(vm as never, registro(lt.configVazia())); return null; }
+    renderToStaticMarkup(createElement(Tela));
+    expect(j.expressao).not.toContain('EMPRESA EXEMPLO');
+    const config = lt.criarRegra(lt.configVazia(), { tipo: j.tipoDaRegra, expressao: j.expressao, sentido: 'saida', conta: '80005', comHistoricoDoExtrato: false }, new Date('2026-06-11'), 'x');
+    expect(registro({ ...config, regras: config.regras.map(r => ({ ...r, banco: 'b1' })) })).toMatchObject({ conta: '80005', situacao: 'conciliada' });
   });
 });

@@ -196,7 +196,7 @@ export function useAreaDoSetor() {
     fazer: [
       ...pedidos.map(l => ({ ...l, abrir: () => pedido.abrir(l.id) })),
       ...meses.map(m => ({ ...m, oQue: tres ? 'Documentos' : 'Documentos do mês', titulo: m.mes, noCliente: '', cancelado: false,
-        detalhe: [m.paraConferir ? m.paraConferir + ' para conferir' : 'O cliente avisou que enviou', algumas(m.documentos)].filter(Boolean).join(' · '),
+        detalhe: [m.paraConferir ? m.paraConferir + ' para conferir' : m.avisoIds.length > 1 ? 'O cliente avisou ' + m.avisoIds.length + ' vezes que enviou' : 'O cliente avisou que enviou', algumas(m.documentos)].filter(Boolean).join(' · '),
         proximo: 'Conferir os documentos', abrir: () => irParaOMes(m.competencia, m.empresa) })),
       ...arquivos.map(a => ({ ...a, titulo: a.oQue, oQue: 'Arquivo', detalhe: a.nome, noCliente: '', cancelado: false, proximo: 'Ver e aprovar', abrir: () => arquivo.abrir(a.id, arquivos.map(x => x.id)) })),
     ].sort((x, y) => x.desde.localeCompare(y.desde)),

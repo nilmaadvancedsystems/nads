@@ -63,7 +63,7 @@ export function CertificadoA1({ vm, ocupado, baixar }: { vm: Vm; ocupado: boolea
             <button type="button" className="btn btn-outline" onClick={() => input.current?.click()}><Icone nome="repeat" />Trocar arquivo</button>
             {vm.temCertificado && vm.podeExcluirCert && <button type="button" className="btn btn-danger" disabled={ocupado} onClick={() => void vm.excluirCert()}>Excluir certificado</button>}
             <span className="tarefas-barra-espaco" />
-            {vm.mudouCert && <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => void vm.salvarCert()}><Icone nome="check" />Salvar</button>}
+            {vm.mudouCert && <button type="button" className="btn btn-primary" disabled={ocupado || vm.certTravado} onClick={() => void vm.salvarCert()}><Icone nome="check" />Salvar</button>}
           </div>
           <p className="fraco cert-arquivo"><Icone nome="arquivo" />{vm.cert.nomeArquivo}</p>
         </>

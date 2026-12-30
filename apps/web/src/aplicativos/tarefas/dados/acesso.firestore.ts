@@ -315,11 +315,13 @@ export function criarAcessoFirestore(quem: () => Quem): RepoAcesso {
     // o "Criar acesso" do Entregas: o login (numa instância à parte) e o cadastro gravado pela sessão do admin (a regra
     // só deixa o admin criar usuarios/{uid} de outra pessoa)
     async criarConta(c) {
+      // como a regra do banco (ehDiretorAdmin): conferido antes, para o login não nascer sem o cadastro
+      const q = eu();
+      if (!u.podeExcluirUsuarios({ admin: q.admin, nivel: equipe.docs[q.uid]?.nivel })) throw new Error('Só o Diretor ou o Dono muda a equipe.');
       const erros = u.conferirNovaConta(c, Object.values(equipe.docs).map(d => String(d.email || '')), Object.values(equipe.docs).map(d => String(d.nome || '')));
       if (erros.length) throw new Error(erros.join(' '));
       const novo = u.docDaContaNova(c, new Date());
-      const uid = await criarLoginNoEntregas(String(novo.email), c.senha);
-      await setDoc(doc(db, 'usuarios', uid), novo);
+      await criarLoginNoEntregas(String(novo.email), c.senha, uid => setDoc(doc(db, 'usuarios', uid), novo));
       registrar('usuario-criado', String(novo.nome || '') + (novo.departamento ? ' · ' + novo.departamento : ''));
       return String(novo.email);
     },

@@ -10,7 +10,7 @@
 // O WhatsApp (12/11/2026, ticket 1ORUBY: "Inserir tipo de envio 'Whastapp'"): "Abrir no WhatsApp" abre o wa.me do cliente (o do
 // Cadastro do nads, senão o do Entregas) com o texto do Modelo do e-mail e baixa as guias para anexar; no disparo, o robô faz
 // como no SCI Report (o Drive e o Relatório com Entregue = WhatsApp, com a data).
-import { financeiro, formatos, tarefas as t } from '@nads/core';
+import { entregas, financeiro, formatos, tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useContatosDoEntregas, useControleTributos, useDriveDoEntregas, useGmailDoEntregas, useLoteFiscal, useRepo, useTodosOsCadastros } from '../../../dados/repo';
@@ -85,10 +85,13 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
   }
   /** o id da guia pelo nome, na pasta do cliente no mapa do Drive (a mais nova, se houver duas com o mesmo nome) */
   async function idPeloMapa(codigo: number, nome: string): Promise<string> {
+    // o nome começa pelo mês da guia ("01-2027 - DARF…"): a pasta é a daquele ano
+    const ano = /^\d{2}-(20\d{2})\b/.exec(nome)?.[1];
     const pasta = await esperarDrive(() => {
-      const m = drive.mapa();
+      const m = drive.mapa(ano);
       return m.carregado ? m.clientes.find(c => c.codigo === String(codigo)) || false : null;
     });
+    if (!pasta && ano && !drive.mapa(ano).clientes.length) throw new Error(entregas.anoAindaNaoLido(ano));
     if (!pasta) throw new Error('a pasta do cliente ' + codigo + ' não está no mapa do Drive');
     const itens = await esperarDrive(() => { const x = drive.itens(pasta.id); return x.carregados ? x.itens : null; });
     const achado = itens.filter(x => x.t === 'f' && x.n === nome).sort((a, b) => String(b.m || '').localeCompare(String(a.m || '')))[0];

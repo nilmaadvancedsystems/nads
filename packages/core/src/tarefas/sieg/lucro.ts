@@ -1,6 +1,6 @@
 // O Lucro Presumido e o Lucro Real pelos XMLs (Vitor, 13/10/2026: "agora monte a rotina do lucro presumido e real"). Puro:
 // a tela só desenha. É PRÉVIA para conferir: o que vale é a escrituração no Alterdata, a EFD e a DCTFWeb.
-//   - receitasDoMes: a receita de mercadorias (os itens de venda das notas emitidas), as devoluções, a parte sem PIS/COFINS
+//   - receitasDoMes: a receita de mercadorias (os itens de venda das notas emitidas, já com o desconto), as devoluções, a parte sem PIS/COFINS
 //     (CST 04 a 09 do PIS; sem o CST, pelo NCM monofásico), o ICMS destacado (sai da base do PIS/COFINS, Tema 69 do STF),
 //     os serviços (NFS-e emitidas) e o que os tomadores retiveram.
 //   - creditosDoMes (só no Real): as compras das notas recebidas (pelo CFOP de venda do fornecedor), sem os monofásicos e
@@ -11,7 +11,7 @@
 //   - irpjCsll: a presunção (8% / 12% mercadorias, 32% serviços, ou a da atividade) sobre a receita, o IRPJ de 15% com o
 //     adicional de 10% (acima de R$ 20 mil por mês) e a CSLL de 9%, menos o que foi retido. No Presumido, o trimestre; no
 //     Real, a estimativa do mês.
-import { grupoMonofasico } from './simples';
+import { ehReceita, grupoMonofasico, valoresDosItens } from './simples';
 import type { ItemDoXml, NotaDoSieg, NotasSieg } from './index';
 
 // o meio centavo sobe, como o ARRED da planilha (o número limpo a 15 dígitos antes, como em calculadora.ts): 100,10 × 15% dá
@@ -21,24 +21,41 @@ const vivas = (l: readonly NotaDoSieg[]) => l.filter(n => !n.cancelada);
 // a nota de multa e juros não é venda nem compra (22/12/2026)
 const mercadoria = (n: NotaDoSieg) => (n.tipo === 'NF-e' || n.tipo === 'NFC-e') && !n.multaJuros;
 
-/** CFOP de venda (receita; e, numa nota recebida, a compra): saída 5/6/7, grupos 1xx e 4xx. */
+/**
+ * A compra, numa nota recebida: o CFOP de venda do fornecedor (5/6/7, grupos 1xx e 4xx). O combustível (6xx) fica fora: em
+ * geral é consumo, e não dá crédito sozinho. A receita das emitidas é a ehReceita (simples.ts), que conta o combustível.
+ */
 export const ehVenda = (cfop: string) => /^[567](1(0[1-9]|1\d|2[0-5])|40[1-5])$/.test(String(cfop || ''));
 /** Devolução de venda: a nota de entrada da empresa (1/2/3) ou a nota do cliente que devolve (5/6). */
 const devolucaoNaEmitida = (cfop: string) => /^[123](20[12]|41[01])$/.test(String(cfop || ''));
 const devolucaoNaRecebida = (cfop: string) => /^[56](20[12]|41[01])$/.test(String(cfop || ''));
+/** As devoluções de venda de combustível: só para a receita (o crédito do ICMS continua pelas de cima). */
+const devolucaoDeCombustivel = (cfop: string, entrada: boolean) => (entrada ? /^[12]66[0-2]$/ : /^[56]66[0-2]$/).test(String(cfop || ''));
 /** CST do PIS sem a contribuição: monofásico (04), ST (05), alíquota zero (06), isenção (07), sem incidência (08), suspensão (09). */
 const CST_PIS_SEM = ['04', '05', '06', '07', '08', '09'];
 const semPisCofins = (it: ItemDoXml) => (it.cstPis ? CST_PIS_SEM.includes(it.cstPis) : !!grupoMonofasico(it.ncm));
+/**
+ * O item devolvido saiu sem PIS/COFINS? A nota da devolução costuma vir com um CST genérico (49, 70, 98, 99), que não diz: aí vale
+ * como a empresa vendeu o mesmo NCM no mês (o fio elétrico está na lista das autopeças, e o arroz não está em nenhuma) e, sem a
+ * venda ou com as duas formas, a lista dos NCMs. Dizem o 01 a 03 e o 50 a 56 (com a contribuição) e o 71 a 75 (sem).
+ */
+const devolvidoSemPisCofins = (it: ItemDoXml, vendidos: ReadonlyMap<string, ReadonlySet<boolean>>) => {
+  const c = it.cstPis || '';
+  if (CST_PIS_SEM.includes(c) || /^7[1-5]$/.test(c)) return true;
+  if (/^(0[1-3]|5[0-6])$/.test(c)) return false;
+  const venda = vendidos.get(it.ncm);
+  return venda?.size === 1 ? venda.has(true) : !!grupoMonofasico(it.ncm);
+};
 
 /** O resumo dos XMLs é o novo (com o ICMS de cada item)? Os antigos não têm: baixe de novo. */
 export const temImpostosNoXml = (x: Pick<NotasSieg, 'resumo' | 'itensCortados'> | null | undefined) => !!x && (x.resumo || 1) >= 2 && !x.itensCortados;
 
 export interface ReceitasDoMes {
-  /** os itens de venda das notas emitidas */
+  /** os itens de venda das notas emitidas, com o frete e as despesas e sem o desconto */
   mercadorias: number;
   /** as devoluções de venda (saem da receita) */
   devolucoes: number;
-  /** a parte da receita sem PIS/COFINS (monofásico, ST, alíquota zero, isenta…) */
+  /** a parte da receita sem PIS/COFINS (monofásico, ST, alíquota zero, isenta…), menos as devoluções dela (já estão em devolucoes) */
   semPisCofins: number;
   /** o ICMS destacado nos itens com PIS/COFINS (sai da base) */
   icmsDestacado: number;
@@ -51,6 +68,13 @@ export interface ReceitasDoMes {
 export function receitasDoMes(x: NotasSieg | null): ReceitasDoMes {
   const r: ReceitasDoMes = { mercadorias: 0, devolucoes: 0, semPisCofins: 0, icmsDestacado: 0, servicos: 0, retidos: { irrf: 0, csll: 0, pis: 0, cofins: 0 } };
   if (!x) return r;
+  // como cada NCM foi vendido no mês: sem PIS/COFINS (true), com (false) ou dos dois jeitos
+  const vendidos = new Map<string, Set<boolean>>();
+  for (const n of vivas(x.emitidas)) {
+    if (!mercadoria(n)) continue;
+    for (const it of n.itens || []) if (it.ncm && ehReceita(it.cfop)) vendidos.set(it.ncm, (vendidos.get(it.ncm) || new Set<boolean>()).add(semPisCofins(it)));
+  }
+  const devolver = (it: ItemDoXml, v: number) => { r.devolucoes += v; if (devolvidoSemPisCofins(it, vendidos)) r.semPisCofins -= v; };
   for (const n of vivas(x.emitidas)) {
     if (n.tipo === 'NFS-e') {
       r.servicos += Number(n.valor) || 0;
@@ -61,17 +85,20 @@ export function receitasDoMes(x: NotasSieg | null): ReceitasDoMes {
       continue;
     }
     if (!mercadoria(n)) continue;
-    for (const it of n.itens || []) {
-      if (ehVenda(it.cfop)) {
-        r.mercadorias += it.valor;
-        if (semPisCofins(it)) r.semPisCofins += it.valor;
+    const valores = valoresDosItens(n, x.resumo);
+    for (const [i, it] of (n.itens || []).entries()) {
+      const v = valores[i];
+      if (ehReceita(it.cfop)) {
+        r.mercadorias += v;
+        if (semPisCofins(it)) r.semPisCofins += v;
         else r.icmsDestacado += it.icms || 0;
-      } else if (devolucaoNaEmitida(it.cfop)) r.devolucoes += it.valor;
+      } else if (devolucaoNaEmitida(it.cfop) || devolucaoDeCombustivel(it.cfop, true)) devolver(it, v);
     }
   }
   for (const n of vivas(x.recebidas)) {
     if (!mercadoria(n)) continue;
-    for (const it of n.itens || []) if (devolucaoNaRecebida(it.cfop)) r.devolucoes += it.valor;
+    const valores = valoresDosItens(n, x.resumo);
+    for (const [i, it] of (n.itens || []).entries()) if (devolucaoNaRecebida(it.cfop) || devolucaoDeCombustivel(it.cfop, false)) devolver(it, valores[i]);
   }
   return {
     mercadorias: centavos(r.mercadorias), devolucoes: centavos(r.devolucoes), semPisCofins: centavos(r.semPisCofins),
@@ -96,10 +123,11 @@ export function creditosDoMes(x: NotasSieg | null): CreditosDoMes {
   for (const n of vivas(x?.recebidas || [])) {
     if (n.tipo === 'CT-e') { fretes += Number(n.valor) || 0; continue; }
     if (!mercadoria(n)) continue;
-    for (const it of n.itens || []) {
+    const valores = valoresDosItens(n, x?.resumo);
+    for (const [i, it] of (n.itens || []).entries()) {
       if (!ehVenda(it.cfop)) continue;
-      if (grupoMonofasico(it.ncm)) monofasicos += it.valor;
-      else compras += it.valor - (it.icms || 0);
+      if (grupoMonofasico(it.ncm)) monofasicos += valores[i];
+      else compras += valores[i] - (it.icms || 0);
     }
   }
   return { compras: centavos(compras), monofasicos: centavos(monofasicos), fretes: centavos(fretes), base: centavos(compras + fretes) };

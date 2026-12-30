@@ -5,7 +5,8 @@ import { cnpjsComLetrasNoTexto, limparDocumento } from '../formatos';
 
 export type LeituraDoCertificado =
   | { ok: true; validade: string; titular: string; documento: string }
-  | { ok: false; erro: string };
+  /** senhaErrada: o arquivo é um certificado, mas esta senha não abre */
+  | { ok: false; erro: string; senhaErrada?: boolean };
 
 type Cert = import('node-forge').pki.Certificate;
 
@@ -26,6 +27,7 @@ export async function lerCertificado(arquivoBase64: string, senha: string): Prom
     p12 = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(forge.util.decode64(arquivoBase64)), senha);
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
+    if (/invalid password|failed to decrypt/i.test(m)) return { ok: false, erro: 'A senha não abre o certificado.', senhaErrada: true };
     return { ok: false, erro: /password|mac|decrypt|invalid/i.test(m) ? 'A senha não abre o certificado.' : 'Não consegui ler este arquivo como certificado (.pfx).' };
   }
   const certs = (p12.getBags({ bagType: forge.pki.oids.certBag })[forge.pki.oids.certBag] || []).map((b: { cert?: Cert }) => b.cert).filter((x: Cert | undefined): x is Cert => !!x);

@@ -71,14 +71,14 @@ export function JanelaDosServicos({ fechar }: { fechar: () => void }) {
             </table>
           </div>
           <div>
-            <button type="button" className="btn btn-outline" onClick={() => setFocar(vm.adicionar())}><Icone nome="plus" />Adicionar serviço</button>
+            <button type="button" className="btn btn-outline" disabled={!vm.carregada} onClick={() => setFocar(vm.adicionar())}><Icone nome="plus" />Adicionar serviço</button>
           </div>
           {vm.erros.length > 0 && <ul className="registro-erros">{vm.erros.map(e => <li key={e}><Icone nome="alert" />{e}</li>)}</ul>}
         </div>
         <footer className="registro-pe">
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-          <button type="button" className="btn btn-primary" disabled={vm.salvando || !vm.carregada} onClick={() => void vm.salvar()}><Icone nome="check" />Salvar</button>
+          <button type="button" className="btn btn-primary" disabled={vm.salvando || !vm.carregada || !!vm.erro} onClick={() => void vm.salvar()}><Icone nome="check" />Salvar</button>
         </footer>
       </div>
     </div>

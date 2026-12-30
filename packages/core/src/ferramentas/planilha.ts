@@ -13,7 +13,7 @@ export function formatoDaPlanilha(nome: string): FormatoDeEntrada | null {
 }
 
 /** O texto do csv: UTF-8 se for válido; senão, Windows-1252 (o que o Excel costuma gravar). */
-function textoDoCsv(bytes: Uint8Array): string {
+export function textoDoCsv(bytes: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
@@ -102,6 +102,13 @@ function numeroNaMascara(v: number, formato: string): string | null {
   return (v < 0 && inteiro ? '-' : '') + saida;
 }
 
+/** O formato mostra só a hora (h:mm, [h]:mm, hh:mm:ss), sem dia, mês nem ano. O 'm' sozinho é o mês; com h ou s, o minuto. */
+function soDeHora(formato: string): boolean {
+  // fora o texto fixo, o espaço, a cor e o idioma; ficam o [h], o [m] e o [s] das horas somadas
+  const f = formato.toLowerCase().replace(/"[^"]*"|[\\_*]./g, '').replace(/\[(?!(?:h+|m+|s+)\])[^\]]*\]/g, '').replace(/am\/pm|a\/p/g, '');
+  return /[hs]|\[m+\]/.test(f) && !/[dyebg]|mmm/.test(f);
+}
+
 /**
  * A aba pronta para o csv do Excel em português: a data em dd/mm/aaaa (o formato curto do Excel sai m/d/yy no SheetJS) e
  * o número com a vírgula no decimal e o ponto no milhar (o SheetJS escreve 1,234.56, que o Excel em português lê como texto).
@@ -116,6 +123,8 @@ function abaEmPortugues(aba: XLSX.WorkSheet): XLSX.WorkSheet {
     const mascarado = formato ? numeroNaMascara(c.v, formato) : null;
     let w: string;
     if (mascarado != null) w = mascarado;
+    // a hora sai no formato dela: como data, viraria um dia de 1900 e o total de horas se perderia (30/12/2026)
+    else if (formato && soDeHora(formato)) w = XLSX.SSF.format(formato, c.v) || c.w || String(c.v).replace('.', ',');
     else if (formato && XLSX.SSF.is_date(formato)) w = XLSX.SSF.format(c.v % 1 ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy', c.v);
     else {
       // no formato Geral, o número inteiro (sem o 1,23E+12 que o SheetJS escreve); nos outros, o texto dele com . e , trocados

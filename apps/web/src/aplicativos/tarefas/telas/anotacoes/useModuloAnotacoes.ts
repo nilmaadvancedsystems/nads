@@ -88,7 +88,18 @@ export function useModuloAnotacoes() {
   const [idAberta, setIdAberta] = useState(() => inicial?.id || janelaDasAnotacoes.ultima());
   useEffect(() => {
     if (!carregadas) return;
-    if (idAberta && atual.current?.id === idAberta) return;
+    const aberta = atual.current;
+    if (idAberta && aberta?.id === idAberta) {
+      // o que outro aparelho gravou entra na página aberta, se não há mudança daqui a caminho do banco (só a mais nova: no modo
+      // desenvolvedor nada grava, e a do banco é a velha). O desfazer recomeça, para não gravar a de antes por cima
+      const nova = lista.find(p => p.id === idAberta);
+      const pendente = fila.current.has(idAberta) || [...indo.current].some(p => p.id === idAberta);
+      if (!nova || pendente || !(nova.atualizadoEm > aberta.atualizadoEm)) return;
+      passado.current = []; futuro.current = []; ultimoPasso.current = 0;
+      setBarra(null);
+      mostrar(nova);
+      return;
+    }
     const p = idAberta ? paginaGuardada(idAberta) : null;
     if (p) { void gravar(); mostrar(p); return; }
     const primeira = lista[0]?.id || '';

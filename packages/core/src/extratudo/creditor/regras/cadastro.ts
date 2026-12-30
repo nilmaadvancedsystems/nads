@@ -3,11 +3,13 @@
 // - as contas padrão (banco, juros, descontos, históricos) moram no cadastro. Enquanto a empresa não tem, valem
 //   as que o Creditor já tinha salvado (extrator/{slug}/creditor/contas, que continua lá, sem mudar); a primeira
 //   confirmação no Creditor grava no cadastro;
-// - sem conta do banco escolhida, vale a conta contábil do Sicoob cadastrado (o relatório é do Sicoob).
+// - sem conta do banco escolhida, vale a conta contábil do Sicoob cadastrado; com o relatório do Bradesco, a do Bradesco
+//   (30/12/2026). Essa não é gravada: a empresa pode ter os dois bancos.
 import type { RepoCadastro } from '../../../empresas/cadastro/repo';
 import { comContasPadrao } from '../../../empresas/cadastro/regras';
 import type { CadastroDaEmpresa, PlanoDeContas } from '../../../empresas/cadastro/tipos';
 import type { RepoCreditor } from '../repo';
+import type { RelatorioBanco } from '../tipos';
 import type { BalanceteDaEmpresa, ConfigCreditor } from './balancete';
 
 /** O plano do cadastro como o Creditor o vê (sem plano no cadastro, o balancete de sempre). */
@@ -27,9 +29,19 @@ export function configComCadastro(c: CadastroDaEmpresa, salvaNoCreditor: ConfigC
     : { ...salvaNoCreditor, contas: { ...salvaNoCreditor.contas }, nomes: { ...salvaNoCreditor.nomes } };
   if (!base.contas.banco) {
     const sicoob = c.bancos?.find(b => b.marca === 'sicoob' && b.contaContabil);
-    if (sicoob?.contaContabil) base.contas.banco = sicoob.contaContabil;
+    if (sicoob?.contaContabil) { base.contas.banco = sicoob.contaContabil; base.bancoDoCadastro = true; }
   }
   return base;
+}
+
+/**
+ * Sem conta do banco escolhida, a do Bradesco do Cadastro quando o relatório é o dele (todos os títulos: com os dois formatos
+ * juntos, ou sem formato, fica como estava). A conta salva pela pessoa vale mais.
+ */
+export function configDoRelatorio(cfg: ConfigCreditor, bancos: CadastroDaEmpresa['bancos'] | undefined, formato: RelatorioBanco['formato']): ConfigCreditor {
+  if (formato !== 'carteira-de-cobranca' || (cfg.contas.banco && !cfg.bancoDoCadastro)) return cfg;
+  const conta = bancos?.find(b => b.marca === 'bradesco' && b.contaContabil)?.contaContabil;
+  return conta ? { ...cfg, contas: { ...cfg.contas, banco: conta }, bancoDoCadastro: true } : cfg;
 }
 
 /**

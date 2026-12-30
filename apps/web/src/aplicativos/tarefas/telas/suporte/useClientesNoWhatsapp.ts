@@ -15,7 +15,7 @@ import { useOperador } from '../../casca/operador';
 import { useAcesso, useRepo, useRepoPessoal } from '../../dados/repo';
 import { roboDePcDoUsuario } from '../../dados/notasDoFiscal.firestore';
 import { copiarTexto } from '../dp/copiarTexto';
-import { eComEsta, useOlhandoONads, type EventoDoZap, type PartesDoAviso } from './avisoDoComputador';
+import { eComEsta, redirecionadaAOutro, useOlhandoONads, type EventoDoZap, type PartesDoAviso } from './avisoDoComputador';
 import { buscarEmTodas, termoDaBusca } from './buscaNasConversas';
 import { linksDoTexto, semPrefixoDeArquivo } from './formatoDoZap';
 import { salvarLink, salvarTexto } from './gravador';
@@ -120,6 +120,11 @@ export function useChaveDoWhatsapp() {
 const NA_FILA_SEM_RESPOSTA = ' está na fila: o robô não respondeu.';
 /** O que dizer depois de pedir uma ação ao robô: na fila, sempre; feito, a frase de quem tem uma ('' = nada). */
 export const avisoDaAcao = (r: 'feito' | 'na-fila', oQue: string, deuCerto = ''): string => (r === 'na-fila' ? oQue + NA_FILA_SEM_RESPOSTA : deuCerto);
+/** O que dizer depois de encaminhar: a que ficou na fila ainda pode sair (não é "não foi"; repetir mandaria em dobro). */
+export const avisoDoEncaminhar = (empresa: string, foram: number, naFila: number): string => (!naFila ? 'Encaminhada para ' + empresa + '.'
+  : !foram ? avisoDaAcao('na-fila', 'O encaminhamento para ' + empresa) : 'Para ' + empresa + ': ' + quantasForam(foram, naFila, foram + naFila) + '. O robô não respondeu.');
+/** "2 de 3 foram, 1 está na fila" */
+const quantasForam = (foram: number, naFila: number, total: number): string => foram + ' de ' + total + (foram === 1 ? ' foi' : ' foram') + (naFila ? ', ' + naFila + (naFila === 1 ? ' está' : ' estão') + ' na fila' : '');
 
 /** `noBalao`: obedece ao liga e desliga da Minha página (a janela do canto passa true, 19/12/2026). */
 export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
@@ -235,7 +240,7 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const porVer = esperando.filter(c => !visto(c) && !silenciadas.includes(c.id));
   const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
   // as que avisam: as desta pessoa, e só depois que a IA teve a vez dela (22/12/2026)
-  const avisam = porVer.filter(c => eComEsta(c.atendimento, meuUid));
+  const avisam = porVer.filter(c => eComEsta(c.atendimento, meuUid) && !redirecionadaAOutro(c, meuUid));
   const novo = avisam.find(c => !fechados.includes(marca(c)) && robos.esperaAIaAte(c) <= Date.now());
   const ver = (lista: robos.ConversaNaTela[]) => setVistos(v => [...new Set([...v, ...lista.map(marca)])].slice(-500));
   // com a conversa na tela, a mensagem que chega já foi vista; 22/12/2026: só com a pessoa olhando (com o nads minimizado, a
@@ -332,8 +337,13 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
     setEncaminhando([]);
     setSelecao(null);
     setSaindo({ conversa: para.id, texto: 'Encaminhando…' });
-    try { for (const mensagem of mensagens) await repo.responder(para, 'Encaminhada', nome, undefined, { encaminhar: { conversa: aberta.id, mensagem }, setor: meuSetor }); toast('Encaminhada para ' + para.empresa + '.'); }
-    catch (e) { naoConsegui('encaminhar')(e); } finally { setSaindo(null); }
+    let foram = 0, naFila = 0;
+    try {
+      for (const mensagem of mensagens) {
+        if (await repo.responder(para, 'Encaminhada', nome, undefined, { encaminhar: { conversa: aberta.id, mensagem }, setor: meuSetor }) === 'na-fila') naFila++; else foram++;
+      }
+      toast(avisoDoEncaminhar(para.empresa, foram, naFila));
+    } catch (e) { naoConsegui(foram + naFila ? 'encaminhar todas (' + quantasForam(foram, naFila, mensagens.length) + ')' : 'encaminhar')(e); } finally { setSaindo(null); }
   }
   /** busca o arquivo no WhatsApp (uma vez a cada 25 min) e, no Baixar, salva no computador */
   async function buscarArquivo(midia: { id: string; nome: string }, baixar: boolean) {
@@ -438,8 +448,9 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const agoraMs = Date.now();
   const semResposta = (c: robos.ConversaNaTela) => !!robos.esperaDe(c, agoraMs);
   const doSetor = (c: robos.ConversaNaTela, setor: string) => c.atendimento?.status === 'aberto' && c.atendimento.setor === setor;
+  // com a janela fechada só a espera está ao vivo: as recentes são cópia velha, e o pedido aceito por um colega ficava na tela
   // no almoço o pedido não aparece na tela: na volta (ou clicando em Disponível), sim (23/12/2026)
-  const pedidos = usuarios.noAlmoco(acesso.status()[meuUid], agoraMs) ? [] : todas.filter(c => paraMim(c) && !robos.pedidoAdiado(c.atendimento, adiados[c.id + '|' + c.atendimento?.protocolo] || 0, agoraMs));
+  const pedidos = usuarios.noAlmoco(acesso.status()[meuUid], agoraMs) ? [] : (ligada ? todas : esperando).filter(c => paraMim(c) && !robos.pedidoAdiado(c.atendimento, adiados[c.id + '|' + c.atendimento?.protocolo] || 0, agoraMs));
   const naLista = (c: robos.ConversaNaTela) => ({
     /** o setor e quem cuida do protocolo aberto ("Contábil · Felipe"), para o selo na lista */
     setor: c.atendimento?.status === 'aberto' ? robos.nomeDoAtendimento(c.atendimento, nomeDe) : '',

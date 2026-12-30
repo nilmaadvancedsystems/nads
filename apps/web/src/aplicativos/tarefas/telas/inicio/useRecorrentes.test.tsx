@@ -9,7 +9,7 @@ type Rascunho = tarefas.delegadas.Rascunho;
 
 const ANA = { uid: 'ana', nome: 'Ana' }, BIA = { uid: 'bia', nome: 'Bia' }, CAIO = { uid: 'caio', nome: 'Caio' };
 let lista: Tarefa[] = [];
-const criar = vi.fn<(r: Rascunho) => Promise<string>>();
+const criar = vi.fn<(r: Rascunho, anexos: unknown[], idFixo?: string) => Promise<string>>();
 const repo = { eu: () => ANA, lista: () => ({ carregadas: true, tarefas: lista }), criar };
 vi.mock('../../dados/repo', () => ({ useTarefasDelegadas: () => repo }));
 
@@ -69,4 +69,18 @@ it('o banco com a regra antiga recusa a série: cria sem ela', async () => {
   await abrir();
   await waitFor(() => expect(criar).toHaveBeenCalledTimes(2));
   expect('serie' in criar.mock.calls[1][0].recorrencia!).toBe(false);
+  expect(criar.mock.calls[1][2]).toBe('rec-a-2027-01-28');
+});
+
+it('duas abas: a próxima vai com o mesmo id, e o banco fica com uma só', async () => {
+  lista = [tarefa('a')];
+  await abrir();
+  await abrir();
+  expect(criar.mock.calls.map(c => c[2])).toEqual(['rec-a-2027-01-28', 'rec-a-2027-01-28']);
+});
+
+it('a próxima cancelada (a excluída) encerra a repetição', async () => {
+  lista = [tarefa('a'), proxima('c', { status: 'cancelada', recorrencia: { repete: 'mensal', ancora: '2027-01-28', dia: 28, serie: 'a' } })];
+  await abrir();
+  expect(criar).not.toHaveBeenCalled();
 });

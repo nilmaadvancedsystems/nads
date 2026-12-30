@@ -17,16 +17,21 @@ export interface RepoBoletos {
   boletos(competencia: string): ListaAoVivo<financeiro.BoletoDoLote>;
   /** os e-mails do cadastro do cliente do contrato */
   emailsDoContrato(contrato: financeiro.ContratoDeHonorario): Promise<string[]>;
+  /** grava o boleto e o PDF; `andamento` só conta o que entrou inteiro. Para no primeiro erro, sem deixar boleto sem o PDF */
   adicionar(novos: BoletoNovo[], andamento?: (feitos: number, total: number) => void): Promise<void>;
   alterar(id: string, mudar: MudancaDoBoleto): Promise<void>;
   /** apaga o boleto e o PDF (só o que não está na fila, enviando ou enviado; 10/11/2026) */
   excluir(id: string): Promise<void>;
+  /** apaga vários; o que não saiu continua inteiro (com o PDF). `erro` é o motivo do primeiro que falhou */
+  excluirVarios(boletos: readonly financeiro.BoletoDoLote[]): Promise<{ feitos: number; erro: string }>;
   /** põe os boletos na fila de envio (o robô manda), pela via escolhida (e-mail, WhatsApp ou os dois; 17/12/2026) */
   disparar(boletos: readonly financeiro.BoletoDoLote[], via: financeiro.ViaDoBoleto): Promise<void>;
   /** se a chave boletos do WhatsApp (Central dos robôs › Ajustes › WhatsApp) está ligada (ao vivo) */
   whatsappLigado(): WhatsappDosBoletos;
   /** os bytes do PDF (null quando não há) */
   pdf(id: string): Promise<Uint8Array | null>;
+  /** o PDF chegou inteiro ao banco? (a subida interrompida deixava o boleto sem ele) */
+  pdfInteiro(id: string): Promise<boolean>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -74,6 +79,12 @@ export function criarBoletosMemoria(): RepoBoletos {
     },
     async alterar(id, mudar) { alterar(id, mudar); },
     async excluir(id) { boletos = boletos.filter(x => x.id !== id); mudou(); },
+    async excluirVarios(lista) {
+      const ids = new Set(lista.map(x => x.id));
+      boletos = boletos.filter(x => !ids.has(x.id));
+      mudou();
+      return { feitos: lista.length, erro: '' };
+    },
     async disparar(lista, via) {
       for (const x of lista) {
         const envio = (status: financeiro.StatusDoEnvio, erro?: string): financeiro.EnvioDoBoleto => ({ status, para: x.destinatarios, em: new Date().toISOString(), por: 'Exemplo', via, ...(erro ? { erro } : {}) });
@@ -87,6 +98,7 @@ export function criarBoletosMemoria(): RepoBoletos {
     },
     whatsappLigado: () => ({ carregado: true, ligado: true, liberado: false }),
     pdf: async id => pdfs.get(id) ?? null,
+    pdfInteiro: async () => true,
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

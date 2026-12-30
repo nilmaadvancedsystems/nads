@@ -90,6 +90,54 @@ const pdf = Buffer.from('%PDF-1.4 guia');
   const r4 = await N.guiasDoLoteNaArea(quebrado, itens.slice(0, 1), [pdf], nada);
   igual('erro no banco vira anotação, não exceção', r4.semArea, ['10-2026 - DARF IRRF.pdf: banco fora']);
 
+  // ---------- 2b. o vencimento como o leitor devolve ("20-01-2027") e duas guias do mesmo mês ----------
+  const R = require('./arquivador-regras');
+  const F = require('./lote-fiscal');
+  const texto = 'Documento de Arrecadação do Simples Nacional\nPeríodo de Apuração\n12/2026\nPagar este documento até\n20/01/2027\nValor Total do Documento\n1.234,56';
+  const lidoFiscal = F.camposDaGuiaFiscal('DAS', R.norm(texto));
+  const doDas = { tipo: 'DAS', vencimento: '20/01/2027', valor: 1234.56, competencia: '2026-12', codigo: '58' };
+  igual('a saída real do leitor do Fiscal entra na Área', N.guiaDoLote({ tipo: 'DAS', valor: 1234.56, competencia: '2026-12', codigo: 58 }, lidoFiscal), doDas);
+  igual('a saída real do leitor do DP também', N.guiaDoLote({ tipo: 'DAS', valor: 1234.56, competencia: '2026-12', codigo: 58 }, R.camposDaGuia(R.norm(texto))), doDas);
+  igual('data impossível com hífen continua fora', N.guiaDoLote(vai(), { vencimento: '31-02-2027' }), null);
+  const leitura = F.leituraDaGuia({ tipo: 'DAS', cliente: 58, acao: 'ARQUIVAR' }, F.camposDaGuiaFiscal('DAS', R.norm('DAS de Parcelamento\n' + texto)), { texto: ['x'] }, 'sn');
+  igual('a parcela do Simples não toma o lugar do DAS do mês', N.idDaGuiaDoCliente(N.guiaDoLote({ tipo: 'DAS', valor: 300, competencia: '2026-12', codigo: 58 }, leitura)), 'das-parcelamento-2026-12-58');
+
+  const guiasDe = banco => [...banco.docs.entries()].filter(([k]) => /\/guias\/[^/]+$/.test(k)).map(([k, d]) => [k.split('/').pop(), d.id, d.valor]).sort();
+  const dae = (valor, vencimento) => ({ vai: { tipo: 'DAE', valor, competencia: '2026-12', codigo: 58, nome: 'DAE ' + valor + '.pdf' }, leitura: { vencimento } });
+  const mandar = (banco, ...x) => N.guiasDoLoteNaArea(banco, x, x.map(() => pdf), nada);
+  const db5 = bancoDeMentira({ 58: ['tokenD'] });
+  igual('dois DAE do mesmo mês no lote: os dois gravados', await mandar(db5, dae(100, '10-01-2027'), dae(200, '10-01-2027')), { gravadas: 2, semArea: [] });
+  const lado = [['dae-2-2026-12-58', 'dae-2-2026-12-58', 200], ['dae-2026-12-58', 'dae-2026-12-58', 100]];
+  igual('dois DAE do mesmo mês ficam lado a lado', guiasDe(db5), lado);
+  igual('os mesmos de novo, em outra ordem: nada dobra e nada troca', [await mandar(db5, dae(200, '10-01-2027'), dae(100, '10-01-2027')), guiasDe(db5)], [{ gravadas: 2, semArea: [] }, lado]);
+  const db6 = bancoDeMentira({ 58: ['tokenE'] });
+  await mandar(db6, dae(100, '10-01-2027'));
+  igual('a refeita, em outro lote, substitui a velha e avisa', [await mandar(db6, dae(110.5, '15-01-2027')), guiasDe(db6)],
+    [{ gravadas: 1, semArea: [], avisos: ['DAE 110.5.pdf: substituiu a guia de R$ 100,00 (vence 10/01/2027) do mesmo mês'] }, [['dae-2026-12-58', 'dae-2026-12-58', 110.5]]]);
+  igual('a que já estava e uma nova no mesmo lote: a que estava fica', [(await mandar(db6, dae(50, '20-01-2027'), dae(110.5, '15-01-2027'))).avisos, guiasDe(db6).map(x => x[2])], [undefined, [50, 110.5]]);
+  igual('com duas no lugar, só sai a de mesmo vencimento', [(await mandar(db6, dae(55, '20-01-2027'))).avisos.length, guiasDe(db6).map(x => x[2])], [1, [55, 110.5]]);
+  igual('com duas no lugar e outro vencimento, nenhuma some', [(await mandar(db6, dae(70, '30-01-2027'))).avisos.length, guiasDe(db6).map(x => x[2]).sort((a, b) => a - b)], [1, [55, 70, 110.5]]);
+  // duas no lugar e duas novas (30/12/2026): a refeita toma o lugar da de mesmo vencimento e a que não foi refeita fica
+  for (const ordem of [[0, 1], [1, 0]]) {
+    const db8 = bancoDeMentira({ 58: ['tokenG'] });
+    await mandar(db8, dae(300, '08-01-2027'), dae(400, '22-01-2027'));
+    const novas = [dae(60, '29-01-2027'), dae(310, '08-01-2027')];
+    await mandar(db8, ...ordem.map(i => novas[i]));
+    igual('duas no lugar e duas novas: a de 400 continua', guiasDe(db8).map(x => x[2]).sort((a, b) => a - b), [60, 310, 400]);
+  }
+  const ex = (id, valor, vencimento) => ({ id, valor, vencimento });
+  const nova = (valor, vencimento) => ({ tipo: 'DAE', competencia: '2026-12', codigo: '58', valor, vencimento });
+  const ids = (novas, existentes) => N.idsDasGuiasDoMes(novas, existentes).map(x => x.id);
+  igual('duas no lugar com o mesmo vencimento: na dúvida, ao lado', ids([nova(3, '10/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027'), ex('dae-2-2026-12-58', 2, '10/01/2027')]), ['dae-3-2026-12-58']);
+  igual('uma no lugar e duas novas de outro vencimento: as duas ao lado', ids([nova(3, '15/01/2027'), nova(4, '20/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027')]), ['dae-2-2026-12-58', 'dae-3-2026-12-58']);
+  igual('a repetida no próprio lote não dobra', ids([nova(3, '15/01/2027'), nova(3, '15/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027')]), ['dae-2026-12-58', 'dae-2026-12-58']);
+  // a parcela que já estava com o id do DAS do mês não aparece duas vezes
+  const db7 = bancoDeMentira({ 58: ['tokenF'] });
+  const parcela = { tipo: 'DAS', vencimento: '29/01/2027', valor: 300, competencia: '2026-12', codigo: '58' };
+  await N.gravarGuiaNaArea(db7, parcela, pdf, nada);
+  await N.gravarGuiaNaArea(db7, Object.assign({ parcelamento: true }, parcela), pdf, nada);
+  igual('a parcela de antes fica onde está', guiasDe(db7), [['das-2026-12-58', 'das-2026-12-58', 300]]);
+
   // ---------- 3. os lotes chamam antes de apagar os pedaços ----------
   const fiscal = fs.readFileSync(path.join(__dirname, 'lote-fiscal.js'), 'utf8');
   const dpTexto = fs.readFileSync(path.join(__dirname, 'lote-dp.js'), 'utf8');

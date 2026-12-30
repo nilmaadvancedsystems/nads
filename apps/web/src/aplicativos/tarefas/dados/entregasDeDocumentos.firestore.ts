@@ -327,7 +327,8 @@ export function criarEntregasDeDocumentosFirestore(pessoa: () => { nome: string;
   }
 
   const recentes = new Map<string, Entrega[]>();
-  let raizDoDrive: { id: string; codigo: string }[] | null = null;
+  // as pastas de cliente de cada ano do Drive, por 10 min (no começo do ano elas vão nascendo)
+  const pastasDoAno = new Map<string, { em: number; pastas: { id: string; codigo: string }[] }>();
 
   return {
     exemplos: false,
@@ -611,18 +612,23 @@ export function criarEntregasDeDocumentosFirestore(pessoa: () => { nome: string;
         l.forEach(id => lote.update(doc(db, 'entregas', id), { ordemRota: ids.indexOf(id) }));
         return lote.commit();
       };
-      try {
-        await gravar(ids);
-        return { soAsMinhas: false };
-      } catch (err) {
-        // a regra antiga só deixava mexer no que era seu: grava ao menos as da pessoa
-        if (codigo(err) !== 'permission-denied' || temPapel('admin')) throw err;
-        const email = quem()?.email;
-        const minhas = ids.filter(id => naRota?.lista.find(p => p.id === id)?.entregadoPor === email);
-        if (!minhas.length || minhas.length === ids.length) throw err;
-        await gravar(minhas);
-        return { soAsMinhas: true };
-      }
+      let soAsMinhas = false;
+      const tudo = async () => {
+        try {
+          await gravar(ids);
+        } catch (err) {
+          // a regra antiga só deixava mexer no que era seu: grava ao menos as da pessoa
+          if (codigo(err) !== 'permission-denied' || temPapel('admin')) throw err;
+          const email = quem()?.email;
+          const minhas = ids.filter(id => naRota?.lista.find(p => p.id === id)?.entregadoPor === email);
+          if (!minhas.length || minhas.length === ids.length) throw err;
+          await gravar(minhas);
+          soAsMinhas = true;
+        }
+      };
+      // sem sinal, a ordem já vale no aparelho e sobe depois (a segunda gravação também espera aqui dentro)
+      await naoTrava(tudo(), 'a ordem da rota');
+      return { soAsMinhas };
     },
     async editar(e, competencia, zona, itens) {
       const p = updateDoc(doc(db, 'entregas', e.id), entregas.dadosDaEdicao(competencia, zona, itens)).then(() => linkMudou(e.clienteId));
@@ -812,12 +818,18 @@ export function criarEntregasDeDocumentosFirestore(pessoa: () => { nome: string;
 
     // ---- a guia da pasta do cliente (o robô do Drive) ----
     async guiasDaPasta(c, m) {
-      if (!raizDoDrive) {
-        const r = await getDoc(doc(db, 'driveIndice', 'raiz'));
-        const l = (r.data() || {}).clientes;
-        raizDoDrive = Array.isArray(l) ? l.map((x: Record<string, unknown>) => ({ id: String(x?.id || ''), codigo: String(x?.codigo || '').trim() })) : [];
+      let doAno = pastasDoAno.get(m.aaaa);
+      if (!doAno || Date.now() - doAno.em > 10 * 60 * 1000) {
+        // o ano da guia pode estar na raiz ou em raiz-AAAA (30/12/2026)
+        let mapa = (await getDoc(doc(db, 'driveIndice', 'raiz'))).data();
+        const id = entregas.documentoDoAno(m.aaaa, String(mapa?.pastaNome || m.aaaa));
+        if (id !== 'raiz') mapa = (await getDoc(doc(db, 'driveIndice', id))).data();
+        if (!mapa) throw new Error(entregas.anoAindaNaoLido(m.aaaa));
+        const l = mapa.clientes;
+        doAno = { em: Date.now(), pastas: Array.isArray(l) ? l.map((x: Record<string, unknown>) => ({ id: String(x?.id || ''), codigo: String(x?.codigo || '').trim() })) : [] };
+        pastasDoAno.set(m.aaaa, doAno);
       }
-      const pasta = raizDoDrive.find(p => p.codigo === c.codigoOrigem.trim());
+      const pasta = doAno.pastas.find(p => p.codigo === c.codigoOrigem.trim());
       if (!pasta) return [];
       const partes = await getDocs(collection(db, 'driveIndice', pasta.id, 'partes'));
       const itens = entregas.itensDasPartes([...partes.docs].sort((a, b) => Number(a.id) - Number(b.id)).map(d => d.data()));

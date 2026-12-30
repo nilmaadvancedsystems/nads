@@ -282,5 +282,33 @@ igual('arquivos: caminho dentro da pasta passa, fuga não', [
   !!arqs.dentro(pastaT, 'CONTÁBIL/EXTRATOS/x.pdf'), arqs.dentro(pastaT, '../outro/x.pdf'), arqs.dentro(pastaT, 'C:/Windows/x'), arqs.dentro(pastaT, 'a/../../x'),
 ], [true, null, null, null]);
 
+// a virada do ano (30/12/2026): sem dizer o ano, a pasta do atual e a do anterior; o programa não reinicia no dia 1º
+{
+  const fsT = require('fs'), DataReal = Date;
+  const base = fsT.mkdtempSync(pathMod.join(require('os').tmpdir(), 'nads-ia-'));
+  const por = (rel, texto) => { const c = pathMod.join(base, rel); fsT.mkdirSync(pathMod.dirname(c), { recursive: true }); fsT.writeFileSync(c, texto || 'x'); };
+  const em = iso => { global.Date = class extends DataReal { constructor(...x) { if (x.length) super(...x); else super(iso); } static now() { return DataReal.parse(iso); } }; };
+  const cli = { codigoOrigem: '9001', nome: 'PADARIA INVENTADA' };
+  const lista = (c, ano, sub, busca) => { const p = arqs.pastasDoCliente(c, ano, base); return p.erro ? 'sem pasta' : arqs.listarAnos(p.pastas, sub, busca).arquivos.map(a => a.caminho); };
+  try {
+    por('2026/9001 - PADARIA INVENTADA/CONTÁBIL/12-2026.txt');
+    em('2027-01-01T12:00:00Z');
+    igual('arquivos: 01/01 sem a pasta 2027, vale a de 2026', lista(cli), ['2026/CONTÁBIL/12-2026.txt']);
+    por('2027/9001 - PADARIA INVENTADA/CONTÁBIL/01-2027.txt'); por('2027/9002 - OFICINA INVENTADA/ficha.txt');
+    igual('arquivos: os dois anos, o mais novo na frente', lista(cli), ['2027/CONTÁBIL/01-2027.txt', '2026/CONTÁBIL/12-2026.txt']);
+    igual('arquivos: a empresa que só tem pasta em 2027', lista({ codigoOrigem: '9002', nome: 'OFICINA INVENTADA' }), ['2027/ficha.txt']);
+    igual('arquivos: só o ano pedido, pelo ano ou pela subpasta', [lista(cli, '2026'), lista(cli, '', '2026/CONTÁBIL')], [['2026/CONTÁBIL/12-2026.txt'], ['2026/CONTÁBIL/12-2026.txt']]);
+    igual('arquivos: empresa sem pasta nenhuma', lista({ codigoOrigem: '9003', nome: 'NINGUEM' }), 'sem pasta');
+    const pastas = arqs.pastasDoCliente(cli, '', base).pastas;
+    const achar = c => { const a = arqs.acharArquivo(pastas, c); return a ? pathMod.relative(base, a).split(pathMod.sep)[0] : a; };
+    igual('arquivos: abre com o ano na frente e do jeito antigo; fuga, não', [achar('2026/CONTÁBIL/12-2026.txt'), achar('CONTÁBIL/12-2026.txt'), achar('2026/nada.txt'), achar('2026/../9002 - OFICINA INVENTADA/ficha.txt'), achar('../../x')], ['2026', '2026', '', null, null]);
+    for (let i = 0; i < 305; i++) por('2027/9001 - PADARIA INVENTADA/muitos/' + i + '.txt');
+    const cheia = arqs.listarAnos(pastas);
+    igual('arquivos: o limite da lista fica com o ano mais novo', [cheia.arquivos.length, cheia.total, cheia.cortado, cheia.arquivos.every(a => a.caminho.startsWith('2027/'))], [300, 307, true, true]);
+    em('2026-12-31T23:00:00Z');
+    igual('arquivos: em 31/12 ainda não procura 2027', lista(cli), ['2026/CONTÁBIL/12-2026.txt']);
+  } finally { global.Date = DataReal; fsT.rmSync(base, { recursive: true, force: true }); }
+}
+
 console.log('\n' + (total - falhas) + '/' + total + ' passaram.');
 if (falhas) { console.log(falhas + ' FALHA(S).'); process.exit(1); }

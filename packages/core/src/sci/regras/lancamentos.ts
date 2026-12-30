@@ -53,16 +53,34 @@ export function valorDoTexto(texto: string): number {
 /** Os centavos para a tela: 1.234,56. */
 export const valorParaTexto = (centavos: number) => DUAS_CASAS.format(centavos / 100);
 
+/** O ano da data curta ("15/12"): um fixo, ou o que sai do mês dela (anoDaDataCurta). */
+export type AnoDaDataCurta = number | ((mes: number) => number);
+
+/**
+ * O ano da data curta é o mais perto do mês em que a pessoa trabalha (aaaa-mm; sem ele, o mês passado, o que se fecha), sem passar
+ * do ano de hoje (30/12/2026: em janeiro, o "15/12" ia para o dezembro do ano que começa). No empate, o que já passou.
+ */
+export function anoDaDataCurta(mesDeTrabalho = '', hoje = new Date()): (mes: number) => number {
+  const x = /^(\d{4})-(\d{2})/.exec(mesDeTrabalho);
+  const ref = x ? +x[1] * 12 + +x[2] - 1 : hoje.getFullYear() * 12 + hoje.getMonth() - 1;
+  const ultimo = Math.max(hoje.getFullYear(), Math.floor(ref / 12));
+  return mes => {
+    const ano = Math.floor(ref / 12);
+    const longe = (a: number) => Math.abs(a * 12 + mes - 1 - ref);
+    return [ano - 1, ano, ano + 1].filter(a => a <= ultimo).reduce((m, a) => (longe(a) < longe(m) ? a : m));
+  };
+}
+
 /**
  * A data digitada em aaaa-mm-dd: "05/11/2026", "5/11/26", "05112026", "5/11" (no ano de referência) ou "2026-11-05". '' se não
  * for data válida.
  */
-export function dataDoTexto(texto: string, anoPadrao: number): string {
+export function dataDoTexto(texto: string, anoPadrao: AnoDaDataCurta): string {
   const t = texto.trim();
   let d: number, m: number, a: number;
   let x = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (x) { a = +x[1]; m = +x[2]; d = +x[3]; }
-  else if ((x = t.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/))) { d = +x[1]; m = +x[2]; a = x[3] ? (x[3].length === 2 ? 2000 + +x[3] : +x[3]) : anoPadrao; }
+  else if ((x = t.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/))) { d = +x[1]; m = +x[2]; a = x[3] ? (x[3].length === 2 ? 2000 + +x[3] : +x[3]) : typeof anoPadrao === 'number' ? anoPadrao : anoPadrao(m); }
   else if ((x = t.match(/^(\d{2})(\d{2})(\d{4})$/))) { d = +x[1]; m = +x[2]; a = +x[3]; }
   else return '';
   const dt = new Date(Date.UTC(a, m - 1, d));
@@ -314,7 +332,7 @@ export function textoDosLancamentos(ls: readonly CamposDoLancamento[]): string {
  * Histórico, Complemento, Documento, Participante D, Participante C), separadas por tabulação (do Excel) ou por ";". A linha
  * dos títulos e as linhas vazias ficam de fora. O que não der para ler fica vazio (e aparece como problema na tabela).
  */
-export function lancamentosDoTexto(texto: string, anoPadrao: number): CamposDoLancamento[] {
+export function lancamentosDoTexto(texto: string, anoPadrao: AnoDaDataCurta): CamposDoLancamento[] {
   const linhas = texto.replace(/\r\n?/g, '\n').split('\n').filter(l => l.trim());
   const sep = linhas.some(l => l.includes('\t')) ? '\t' : ';';
   return linhas

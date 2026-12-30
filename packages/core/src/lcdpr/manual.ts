@@ -176,5 +176,7 @@ export function lancamentoDoRascunho(r: RascunhoDoLancamento, c: Pick<ConfigLcdp
     ...(antes?.chave ? { chave: antes.chave } : {}),
     ...(antes?.emissao ? { emissao: antes.emissao } : {}),
     ...(antes?.folha ? { folha: antes.folha } : {}),
+    // a marca da parcela é da identidade do lançamento: sem ela, uma parcela tomava o lugar da outra (30/12/2026)
+    ...(antes?.parcela ? { parcela: antes.parcela } : {}),
   };
 }

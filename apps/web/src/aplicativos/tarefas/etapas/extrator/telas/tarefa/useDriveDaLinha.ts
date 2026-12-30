@@ -69,7 +69,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
       if (serve(lido)) return { arquivo: { id: a.id, nome: a.nome }, lido };
       outros.push(...x.mesesDaLeitura(lido));
     }
-    const pasta = await drive.pastaDoCliente(codigo);
+    const pasta = await drive.pastaDoCliente(codigo, [mes]);
     for (const a of x.extratosVizinhosNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, contaDa(linha), outros.slice(0, 2))) {
       if (arquivos.some(b => b.id === a.id)) continue;
       const lido = await lerDoDrive(a);
@@ -121,7 +121,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
           const linha = vm.bancos.find(b => b.id === (a.banco || vm.bancos[0]?.id));
           const meses = [...new Set(a.lancamentos.map(l => l.data.slice(0, 7)))];
           if (linha && meses.length === 1 && x.leituraDeOutroMes(lido, meses[0])) {
-            const pasta = await drive.pastaDoCliente(codigo);
+            const pasta = await drive.pastaDoCliente(codigo, meses);
             const doNome = x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, meses[0], contaDa(linha)).arquivo;
             const certo = await conferidoNoMes(linha, meses[0], [a.drive, ...(doNome && doNome.id !== a.drive.id ? [doNome] : [])], l => x.leituraCobreOArquivo(a, l));
             if (certo) { religarAoDrive(a.id, certo.arquivo); lido = certo.lido; }
@@ -243,12 +243,12 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
    * abril, não veio; o robô só refez o mapa de madrugada).
    */
   async function pastaComOsMeses(linha: Linha, meses: readonly string[]) {
-    const pasta = await drive.pastaDoCliente(codigo);
+    const pasta = await drive.pastaDoCliente(codigo, meses);
     const conta = { nome: linha.nome, marca: linha.marca, conta: linha.numeroConta };
     const falta = meses.some(m => x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, m, conta).situacao !== 'achou');
     if (!falta || !pasta || !drive.atualizarMapaDoCliente) return pasta;
     try { await drive.atualizarMapaDoCliente(pasta.raiz); } catch { return pasta; }
-    return (await drive.pastaDoCliente(codigo)) || pasta;
+    return (await drive.pastaDoCliente(codigo, meses)) || pasta;
   }
 
   async function buscar(linha: Linha) {
@@ -285,7 +285,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     }
     setBuscando(linha.id);
     try {
-      const pasta = await drive.pastaDoCliente(codigo);
+      const pasta = await drive.pastaDoCliente(codigo, [mes]);
       if (!pasta) { vm.avisarErro('Selecionar no Drive', 'Não achei a pasta da empresa no Drive.'); return; }
       // abre na pasta do mês (EXTRATOS › 2026 › 09) e a pessoa anda pelas pastas
       setNavegador({ linha, mes, itens: pasta.itens, raiz: pasta.raiz, pasta: x.pastaInicialDoMes(pasta.itens, pasta.raiz, mes) || pasta.raiz });
@@ -397,7 +397,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     const mandados: string[] = [];
     setEnviando(n => n + 1);
     try {
-      const pasta = await drive.pastaDoCliente(codigo);
+      const pasta = await drive.pastaDoCliente(codigo, [vm.competencia, ...(meses || [])]);
       const conta = { nome: linha.nome, marca: linha.marca, conta: linha.numeroConta };
       for (const f of fs) {
         const bytes = new Uint8Array(await f.arrayBuffer());
@@ -507,12 +507,13 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
       const falharam = sair.filter(k => sit[subindo[k].envio]?.status !== 'pronto');
       const arquivados: string[] = [];
       if (prontos.length) {
-        const antes = await drive.pastaDoCliente(codigo);
+        const mesesProntos = prontos.map(([k]) => k.split('|')[1]);
+        const antes = await drive.pastaDoCliente(codigo, mesesProntos);
         if (antes?.raiz && drive.atualizarMapaDoCliente && Date.now() - releuOMapaEm.current > 60e3) {
           releuOMapaEm.current = Date.now();
           await drive.atualizarMapaDoCliente(antes.raiz);
         }
-        const pasta = await drive.pastaDoCliente(codigo);
+        const pasta = await drive.pastaDoCliente(codigo, mesesProntos);
         for (const [k] of prontos) {
           const [banco, mes] = k.split('|');
           const linha = bancosDeAgora.current.find(b => b.id === banco);
@@ -538,7 +539,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   async function arquivoNoDrive(linha: Linha, mes: string): Promise<{ id: string; nome: string } | null> {
     const guardados = vm.lancamentosImportados(linha.id, 'banco', mes);
     if (!acesso.entrou) return null;
-    const pasta = await drive.pastaDoCliente(codigo);
+    const pasta = await drive.pastaDoCliente(codigo, [mes]);
     const r = x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, contaDa(linha));
     // (o da outra conta do mesmo banco não serve: tenta os outros arquivos do mês; 28/12/2026, na 174)
     return r.situacao === 'achou' && r.arquivo

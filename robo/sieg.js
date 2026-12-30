@@ -404,7 +404,14 @@ async function xmlsJaNoDrive(codigo, nomeDaPasta, competencia, db) {
   // de listar o G:)
   let peloMapa = false;
   try {
-    const mapa = db ? (await db.collection('driveIndice').doc('raiz').get()).data() : null;
+    let mapa = db ? (await db.collection('driveIndice').doc('raiz').get()).data() : null;
+    // a raiz é de um ano só; o outro fica em raiz-AAAA (30/12/2026, drive-indice.js)
+    if (mapa && String(mapa.pastaNome) !== ano) {
+      mapa = (await db.collection('driveIndice').doc('raiz-' + ano).get()).data() || null;
+      // só o que está ao vivo (o ano atual ou o anterior, com varreduraEm): o congelado do seletor não tem o que chegou depois
+      const anoAtual = new Date(Date.now() - 3 * 36e5).getUTCFullYear();
+      if (mapa && !(mapa.varreduraEm && [anoAtual, anoAtual - 1].includes(Number(ano)))) mapa = null;
+    }
     const cli = mapa && String(mapa.pastaNome) === ano ? (mapa.clientes || []).find(c => Number(c.codigo) === Number(codigo)) : null;
     if (cli) {
       const itens = (await db.collection('driveIndice').doc(cli.id).collection('partes').get()).docs.flatMap(d => d.data().itens || []);

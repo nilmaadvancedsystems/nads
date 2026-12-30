@@ -207,10 +207,43 @@ function podeTentarDeNovo(r) {
     && !/não mexi|login|Falha na conexão|falta o roteiro|não está aberto|fechado/i.test(String(r.erro || ''));
 }
 
+// ---------- o que pode já ter entrado no Alterdata: nunca de novo sem conferência (o lançamento em dobro) ----------
+/** O passo que o alterdata_importar.py diz logo antes de clicar em Concluir. */
+const PASSO_DO_CONCLUIR = /^importando no Alterdata/;
+const CONFIRA_O_LOTE = 'confira o lote no Alterdata antes de mandar de novo';
+/** O fim da origem do pedido quando a pessoa disse na tela que conferiu o lote (a origem é texto livre: não pede regra nova no banco). */
+const CONFERIDO = / · conferido$/;
+/** A importação que falhou pode ter entrado? O roteiro diz (concluiu); sem a palavra dele (o prazo, o Python que caiu), vale o passo. */
+const podeTerImportado = (r, passos) => !r.ok && (typeof r.concluiu === 'boolean' ? r.concluiu : passos.some(x => PASSO_DO_CONCLUIR.test(x.nome)));
+
+/**
+ * O pedido que estava andando quando o robô reiniciou: os campos a gravar. Volta para a fila uma vez; o que pode já ter gravado
+ * lançamento vira erro, para conferir. Os passos são gravados sem espera e o último pode ter se perdido: na etapa logo antes de
+ * gravar, também é erro.
+ */
+function aoReligar(p, onde) {
+  // a importação no SCI (07/12/2026) nunca volta sozinha: o SCI pode já ter gravado, e de novo duplicaria. O nads confere e só
+  // importa o que faltou
+  if (p.tipo === 'sciImportar') return { status: 'erro', comecou: true, erro: 'o robô reiniciou no meio da importação; confira no SCI antes de importar de novo', fimEm: agora() };
+  // as notas do Fiscal para o Contábil (07/12/2026), igual: o lote pode já ter saído, e o desmarcar de novo soltaria nota reimportada
+  if (p.tipo === 'integracaoContabil') return { status: 'erro', erro: 'o robô reiniciou no meio; confira no Alterdata antes de pedir de novo', fimEm: agora() };
+  const passou = re => (Array.isArray(p.passos) ? p.passos : []).some(x => re.test(String((x && x.nome) || '')));
+  const clique = String((p.andamento && p.andamento.clique) || '');
+  if (p.tipo === 'importar' && (passou(PASSO_DO_CONCLUIR) || passou(/^layout /) || /^Concluir/.test(clique))) {
+    return { status: 'erro', podeTerImportado: true, erro: 'o robô reiniciou no meio da importação e ela pode ter entrado; ' + CONFIRA_O_LOTE, fimEm: agora() };
+  }
+  if (p.tipo === 'razaoConta' && p.lancamento && p.lancamento.acao === 'inserir' && (passou(/^(data \d|gravando|gravado)/) || /^Gravar/.test(clique))) {
+    return { status: 'erro', erro: 'o robô reiniciou no meio do lançamento e ele pode ter sido gravado; confira no Alterdata antes de pedir de novo', fimEm: agora() };
+  }
+  const t = Number(p.tentativas || 0);
+  return t < 1 ? { status: onde.startsWith('pc-') ? 'pendentePc' : 'pendente', tentativas: t + 1, passos: [] }
+    : { status: 'erro', erro: 'o robô reiniciou no meio duas vezes; peça de novo', fimEm: agora() };
+}
+
 /** O programa do Alterdata que o roteiro achou fechado ('fiscal' | 'contabil' | 'dp'), ou '' (o SCI, o login, o WPHD fechado não contam). */
 function programaFechado(r) {
   const e = String((r && r.erro) || '');
-  if (!r || r.ok || r.cancelado || r.prazo || r.login || !/n[ãa]o est[áa] aberto/i.test(e) || /SCI|WPHD também não|login/i.test(e)) return '';
+  if (!r || r.ok || r.cancelado || r.prazo || r.login || r.concluiu || !/n[ãa]o est[áa] aberto/i.test(e) || /SCI|WPHD também não|login/i.test(e)) return '';
   if (/Fiscal/.test(e)) return 'fiscal';
   if (/Cont[áa]bil/.test(e)) return 'contabil';
   if (/Departamento Pessoal|\bDP\b/.test(e)) return 'dp';
@@ -453,7 +486,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     try { await atender(id); } catch (err) {
       log('Alterdata: erro', id, err.message);
       if (painel) painel.erro('alterdata', 'O robô do Alterdata parou num pedido', err.message);
-      await banco.atualizar(id, { status: 'erro', erro: 'o robô parou: ' + String(err.message).slice(0, 200), fimEm: agora() }).catch(() => {});
+      await banco.atualizar(id, { status: 'erro', ...(vaga.concluiu ? { podeTerImportado: true } : {}), erro: (vaga.concluiu ? 'pode ter importado; ' + CONFIRA_O_LOTE + ' · ' : '') + 'o robô parou: ' + String(err.message).slice(0, 200), fimEm: agora() }).catch(() => {});
     }
     vagas.delete(id);
     if (reabrirAgora && !vaga.solto && ![...vagas.values()].some(v => !v.programas || v.programas.includes('contabil'))) {
@@ -743,7 +776,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
    * leva a planilha de 10 colunas (planilha, base64) e o nome do lote; o robô grava a planilha na pasta do pedido, roda o
    * roteiro (Importação financeira → empresa → novo lote → planilha → Importação Personalizada - Excel → Concluir) e
    * apaga a pasta. A mesma planilha da mesma empresa já importada não entra de novo (o duplo clique, o pedido repetido):
-   * o pedido aponta para o que já importou (mesmoQue).
+   * o pedido aponta para o que já importou (mesmoQue). A que falhou depois do Concluir, sem resposta do Alterdata, pode ter
+   * entrado (podeTerImportado): a mesma planilha só vai de novo num pedido feito depois dela e com a pessoa dizendo que conferiu.
    */
   async function importar(id, p, codigo) {
     const erro = msg => banco.atualizar(id, { status: 'erro', erro: msg, fimEm: agora(), andamento: { pct: 100, etapa: 'erro', clique: '', em: agora() } });
@@ -760,7 +794,13 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
     if (banco.importadoIgual) {
       const igual = await banco.importadoIgual(id, codigo, sha256);
-      if (igual) {
+      if (igual && igual.duvidaEm !== undefined) {
+        if (!CONFERIDO.test(String(p.origem || '')) || String(p.criadoEm || '') <= igual.duvidaEm) {
+          log('Alterdata: a mesma planilha pode já ter entrado', id, '→', igual.id);
+          await banco.atualizar(id, { sha256, podeTerImportado: true });
+          return erro('esta mesma planilha pode já ter entrado (lote "' + (igual.lote || '') + '"); ' + CONFIRA_O_LOTE);
+        }
+      } else if (igual) {
         await banco.atualizar(id, { status: 'pronto', sha256, mesmoQue: igual.id, resultado: 'esta mesma planilha já foi importada nesta empresa (lote "' + (igual.lote || '') + '"); não importei de novo', inicioEm: agora(), fimEm: agora(), andamento: { pct: 100, etapa: 'pronto', clique: '', em: agora() } });
         log('Alterdata: importação igual', id, '→', igual.id);
         return;
@@ -782,6 +822,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       return banco.atualizar(id, { andamento: { pct: pct(), etapa, clique: String(nome).slice(0, 120), em: agora() } }).catch(() => {});
     };
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', sha256, inicioEm: agora(), passos: [], andamento: { pct: 0, etapa, clique: '', em: agora() } });
+    const vaga = vagas.get(id);
+    const passoDoRoteiro = nome => { if (vaga && PASSO_DO_CONCLUIR.test(nome)) vaga.concluiu = true; return passo(nome); };
     if (painel) painel.fazendo('alterdata', 'Importando lançamentos na ' + codigo + ' no Alterdata');
     log('Alterdata: importar', codigo, '"' + lote + '"', id);
     // os lotes da integração Online do Fiscal (18/12/2026, o Vitor: as notas da FITO que ficaram fora da integração "nos lotes
@@ -798,23 +840,35 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o lote do banco do mês (21/12/2026, Vitor: "ITAU MM/2026", "BANCO SANTANDER MM/2026"): só o já existente, o roteiro nunca cria
     // o CRED LIQUIDAÇÃO do ano (17/12/2026, o dono: o Creditor da FITO): lote que já existe no Alterdata; o robô só pesquisa e usa, nunca cria
     const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$|^CRED LIQUIDA(Ç|C)(Ã|A)O \d{4}$|^SICOOB \d{2}\/\d{4}$|^(ITAU|SANTANDER|BANCO SANTANDER) \d{2}\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : loteOnline ? lote : '';
-    let r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
+    let r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passoDoRoteiro, clique);
     // o lote do banco do mês que não existe no Alterdata (21/12/2026, o Vitor: "se esse lote não existe, fica no MOVIMENTO"): o roteiro
     // para antes de importar ("não achei o lote"), e a fila manda de novo, uma vez, no MOVIMENTO do ano das datas da planilha
     let foiParaOMovimento = '';
     if (!r.ok && LOTE_DO_BANCO.test(loteDoPedido) && /não achei o lote/i.test(String(r.erro || ''))) {
       foiParaOMovimento = loteDoAno(buf);
       await passo('o lote "' + loteDoPedido + '" não existe: vai no ' + foiParaOMovimento);
-      r = await comPrazo('importar', { codigo, lote: foiParaOMovimento, destino }, passo, clique);
+      r = await comPrazo('importar', { codigo, lote: foiParaOMovimento, destino }, passoDoRoteiro, clique);
       if (Array.isArray(r.mensagens)) r.mensagens.unshift('o lote "' + loteDoPedido + '" não existe; importei no ' + foiParaOMovimento);
     }
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
-    const fimP = await banco.ler(id);
-    if (fimP && fimP.status === 'cancelado') return;
+    const duvida = podeTerImportado(r, passos);
+    if (vaga) vaga.concluiu = r.ok || duvida;
     const andamentoFim = { pct: 100, etapa: r.ok ? 'pronto' : 'erro', clique: '', em: agora() };
+    const oErro = duvida ? ('pode ter importado; ' + CONFIRA_O_LOTE + ' · ' + String(r.erro || '')).slice(0, 500) : String(r.erro || 'não deu').slice(0, 500);
+    // cancelado no meio: a importação não para, então o que aconteceu fica escrito (a que entrou vira pronto, senão importariam de novo)
+    const fimP = await banco.ler(id);
+    if (fimP && fimP.status === 'cancelado') {
+      if (!r.ok) {
+        await banco.atualizar(id, { erro: oErro, ...(duvida ? { podeTerImportado: true } : {}), andamento: andamentoFim, fimEm: agora() });
+        log('Alterdata: importação cancelada no meio', id, 'erro: ' + r.erro);
+        return;
+      }
+      msgs.unshift('cancelado no meio, mas a importação já tinha terminado');
+    }
     if (r.ok) deuCerto();
-    const classe = r.ok ? '' : classeDoErro([r.erro]);
+    // o que pode ter entrado não volta para a fila, mesmo que o erro seja do ambiente
+    const classe = r.ok || duvida ? '' : classeDoErro([r.erro]);
     if (classe && aposFalhaDeAmbiente(classe, Number(p.esperas || 0)) === 'esperar') {
       await banco.atualizar(id, { status: 'pendente', onde: '', esperas: Number(p.esperas || 0) + 1, ...camposEspera(), erro: '', fimEm: '' });
       deVolta(id);
@@ -826,8 +880,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       if (painel) painel.atividade('alterdata', 'Importou lançamentos na ' + codigo + ' (lote "' + (foiParaOMovimento || lote) + '") no Alterdata', p.criadoPor ? 'pedido de ' + p.criadoPor : '');
     } else {
       // o que o roteiro viu na tela (DIAG:) vai junto no pedido (02/12/2026: o layout que não trocava, sem pista de por quê)
-      await banco.atualizar(id, { status: 'erro', erro: classe ? mensagemClara(classe, [r.erro]) : String(r.erro || 'não deu').slice(0, 500), resultado: msgs.join(' · '), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], andamento: andamentoFim, fimEm: agora() });
-      if (painel) painel.erro('alterdata', 'Importação na ' + codigo, String(r.erro || ''));
+      await banco.atualizar(id, { status: 'erro', ...(duvida ? { podeTerImportado: true } : {}), erro: classe ? mensagemClara(classe, [r.erro]) : oErro, resultado: msgs.join(' · '), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], andamento: andamentoFim, fimEm: agora() });
+      if (painel) painel.erro('alterdata', 'Importação na ' + codigo, oErro);
     }
     log('Alterdata: fim da importação', id, codigo, r.ok ? 'ok' : 'erro: ' + r.erro);
   }
@@ -1899,4 +1953,13 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   };
 }
 
-module.exports = { criarFilaAlterdata, linhasAbertasDoF7, cabeJunto, exclusaoDoSciInvalida, periodo, pastaVazia, classeDoErro, mensagemClara, RELATORIOS_FISCAIS };
+/** De uma lista de pedidos da empresa, o que já importou esta planilha; sem ele, o último que pode ter importado (duvidaEm). */
+function igualJaImportado(lista, id, sha256) {
+  const iguais = lista.filter(o => o.id !== id && o.tipo === 'importar' && o.sha256 === sha256);
+  const feito = iguais.find(o => ['pronto', 'trabalhando'].includes(o.status));
+  if (feito) return { id: feito.id, lote: feito.lote || '' };
+  const [duvida] = iguais.filter(o => o.podeTerImportado === true).sort((a, b) => String(b.fimEm || '').localeCompare(String(a.fimEm || '')));
+  return duvida ? { id: duvida.id, lote: duvida.lote || '', duvidaEm: String(duvida.fimEm || '') } : null;
+}
+
+module.exports = { criarFilaAlterdata, aoReligar, igualJaImportado, linhasAbertasDoF7, cabeJunto, exclusaoDoSciInvalida, periodo, pastaVazia, classeDoErro, mensagemClara, RELATORIOS_FISCAIS };

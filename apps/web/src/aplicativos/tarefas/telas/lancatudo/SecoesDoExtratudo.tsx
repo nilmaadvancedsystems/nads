@@ -7,7 +7,7 @@ import { LogoDaConta } from './LogoDaConta';
 import { Icone, InfinitoAnimado, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { modoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
-import { liquido, useNotasDoMes } from './useNotasDoMes';
+import { chaveDaNota, liquido, useNotasDoMes } from './useNotasDoMes';
 import { lerNotaDoXml, notasImportadas } from './notasDoXml';
 import { valorCasaComABusca } from './registroDaTela';
 import { nomeDoMes } from './saidaDoLancatudo';
@@ -338,7 +338,6 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
   const doMes = useNotasDoMes(vm);
   const notas = doMes.notas;
   const exemplo = doMes.origem === 'exemplo';
-  const chaveDaNota = (n: NotaDeTeste) => n.chave || n.numero + '|' + n.cnpj;
   /**
    * onde a parcela foi paga, já no texto ("pago em 05/08"; nos exemplos, a casada de mentira). Desde 17/12/2026 (NB-02): também
    * a paga em outro mês ou em outra conta ("pago em 07/2026 · Sicoob", antes "sem pagamento") e a paga a menos ("pago em parte")

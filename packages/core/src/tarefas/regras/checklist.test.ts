@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quemObservou, quandoComentou, contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comContasEmGrupo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
+import { juntarDescricoes, quemObservou, quandoComentou, contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comContasEmGrupo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -198,5 +198,46 @@ describe('o comentário escrito ao importar o balancete leva a marca de quem esc
     const item = itemDaConta({ codigo: '11002', nome: 'Banco', valor: 5, dc: 'C' }, comComentario('', 'u1', 'Perguntar o gerente', '2026-12-17T12:00Z'));
     const c = contaDoItem(item)!;
     expect(observacoesDaConta(c.observacao).porPessoa[0]).toMatchObject({ uid: 'u1', texto: 'Perguntar o gerente' });
+  });
+});
+
+describe('juntarDescricoes: a descrição mudada por duas pessoas ao mesmo tempo', () => {
+  const lista = (...l: string[]) => l.join('\n');
+  const partida = lista('Fechar o mês', '', '- [ ] um', '- [ ] dois');
+
+  it('o check de quem faz fica, com o item que quem criou incluiu', () => {
+    const minha = lista('Fechar o mês', '', '- [ ] um', '- [ ] dois', '- [ ] tres'), banco = lista('Fechar o mês', '', '- [x] um', '- [ ] dois');
+    const junta = juntarDescricoes(partida, minha, banco);
+    expect(junta).toBe(lista('Fechar o mês', '', '- [x] um', '- [ ] dois', '- [ ] tres'));
+    expect(mudancasDoChecklist(banco, junta)).toEqual(['Incluiu tres']);
+  });
+  it('só um lado mudou: a descrição dele, sem tirar nem pôr', () => {
+    const outra = partida + '\n\n* [X] solto ';
+    expect(juntarDescricoes(partida, outra, partida)).toBe(outra);
+    expect(juntarDescricoes(partida, partida, outra)).toBe(outra);
+  });
+  it('marcar e desmarcar dos dois lados, o texto livre de quem mudou e o item tirado', () => {
+    expect(juntarDescricoes(partida, partida.replace('[ ] dois', '[x] dois'), partida.replace('[ ] um', '[x] um').replace('mês', 'ano')))
+      .toBe(lista('Fechar o ano', '', '- [x] um', '- [x] dois'));
+    expect(juntarDescricoes(partida, partida.replace('mês', 'dia'), partida.replace('mês', 'ano'))).toContain('Fechar o dia');
+    expect(juntarDescricoes(partida, lista('Fechar o mês', '', '- [ ] dois'), partida.replace('[ ] dois', '[x] dois'))).toBe(lista('Fechar o mês', '', '- [x] dois'));
+    // tirado no banco não volta por causa de um check
+    expect(juntarDescricoes(partida, partida.replace('[ ] um', '[x] um'), lista('Fechar o mês', '', '- [ ] dois'))).toBe(lista('Fechar o mês', '', '- [ ] dois'));
+  });
+  it('os de nome repetido casam pela ordem', () => {
+    const p = lista('- [ ] ligar', '- [ ] ligar');
+    expect(juntarDescricoes(p, lista('- [ ] ligar', '- [x] ligar'), lista('- [x] ligar', '- [ ] ligar'))).toBe(lista('- [x] ligar', '- [x] ligar'));
+  });
+  it('o item incluído fica no lugar dele, e a ordem que a pessoa mudou vale', () => {
+    expect(juntarDescricoes(partida, lista('Fechar o mês', '', '- [ ] um', '- [ ] meio', '- [ ] dois'), partida.replace('[ ] dois', '[x] dois')))
+      .toBe(lista('Fechar o mês', '', '- [ ] um', '- [ ] meio', '- [x] dois'));
+    expect(juntarDescricoes(partida, lista('Fechar o mês', '', '- [ ] dois', '- [ ] um'), partida.replace('[ ] um', '[x] um')))
+      .toBe(lista('Fechar o mês', '', '- [ ] dois', '- [x] um'));
+  });
+  it('na conta, os comentários dos dois ficam', () => {
+    const conta = (feito: string, obs: string) => '- [' + feito + '] Revisar 10101 Caixa (10,00 D)' + (obs ? ': ' + obs : '');
+    const antes = '@obs{u1|2026-12-01T10:00Z} olhar';
+    expect(juntarDescricoes(conta(' ', antes), conta(' ', antes + ' @obs{u1|2026-12-02T10:00Z} de novo'), conta('x', antes + ' @obs{u2|2026-12-02T11:00Z} conferido')))
+      .toBe(conta('x', antes + ' @obs{u1|2026-12-02T10:00Z} de novo @obs{u2|2026-12-02T11:00Z} conferido'));
   });
 });

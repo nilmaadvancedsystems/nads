@@ -97,4 +97,4 @@ async function publicarEnviado(db, { empresas, arquivos, area, em, canal }, log 
   return r;
 }
 
-module.exports = { publicarEnviado, empresaCerta, ehDocumento, ehDocumentoOuFoto, idDoEnviado, CABECALHO_DO_ROBO, MAIOR };
+module.exports = { publicarEnviado, empresaCerta, textoDoArquivo, ehDocumento, ehDocumentoOuFoto, idDoEnviado, CABECALHO_DO_ROBO, MAIOR };

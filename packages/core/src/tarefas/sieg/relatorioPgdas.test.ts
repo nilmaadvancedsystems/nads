@@ -66,6 +66,11 @@ describe('o relatório do PGDAS-D (15/12/2026)', () => {
     expect(relatorioDoExtrato(ler(A), REGRA_IBS_CBS_2026).rascunho).toBe(false);
   });
 
+  it('o PA de um ano depois do da regra é rascunho; o do ano dela e os antigos, não', () => {
+    const doPa = (periodo: string) => relatorioDoExtrato({ ...ler(A), periodo }, REGRA_IBS_CBS_2026).rascunho;
+    expect(['2025-12', '2026-12', '2027-01'].map(doPa)).toEqual([false, false, true]);
+  });
+
   it('o rodapé traz a apuração, o DAS e a base legal, nesta ordem', () => {
     const r = relatorioDoExtrato(ler(A), validada);
     expect(r.rodape[0]).toBe('Fontes: Extrato do PGDAS-D, apuração nº 11222333202609001; DAS nº 07202600000000001.');

@@ -46,8 +46,9 @@ const paraEditar = (texto: string) => texto.replace(/^R\$\s*/, '').replace(/^[-�
 /**
  * A aba desenhada com a cara do Excel; `semReguas` tira as letras das colunas e os números das linhas (a DEFIS). Com
  * `editavel` e `aoEditar` (a DEFIS, 09/12/2026), a célula de digitar vira campo no clique: Enter ou sair grava, Esc desiste.
+ * `noCampo`: o que o campo mostra quando não é o texto da célula (o zero digitado, as casas do percentual).
  */
-export const Folha = memo(function Folha({ aba, semReguas, editavel, aoEditar }: { aba: e.AbaDaPlanilha; semReguas?: boolean; editavel?: (endereco: string) => boolean; aoEditar?: (endereco: string, texto: string) => void }) {
+export const Folha = memo(function Folha({ aba, semReguas, editavel, noCampo, aoEditar }: { aba: e.AbaDaPlanilha; semReguas?: boolean; editavel?: (endereco: string) => boolean; noCampo?: (endereco: string) => string | undefined; aoEditar?: (endereco: string, texto: string) => void }) {
   const [editando, setEditando] = useState('');
   const terminar = (endereco: string, texto: string | null, antes: string) => {
     setEditando('');
@@ -72,7 +73,7 @@ export const Folha = memo(function Folha({ aba, semReguas, editavel, aoEditar }:
             {l.celulas.map(c => {
               const endereco = letraDaColuna(c.coluna) + l.numero;
               const pode = !!aoEditar && !!editavel?.(endereco);
-              const antes = paraEditar(c.texto);
+              const antes = (pode ? noCampo?.(endereco) : undefined) ?? paraEditar(c.texto);
               const tecla = (ev: KeyboardEvent<HTMLInputElement>) => {
                 if (ev.key === 'Enter') terminar(endereco, ev.currentTarget.value, antes);
                 if (ev.key === 'Escape') { ev.stopPropagation(); terminar(endereco, null, antes); }

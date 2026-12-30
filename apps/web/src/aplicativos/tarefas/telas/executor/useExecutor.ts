@@ -630,7 +630,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     autoConferencia,
     /** o relatório (início e fim): o regime e as etapas que entram no mês, cada uma com a situação, quem e quando */
     relatorio: {
-      regime: t.regimeDaEmpresa(empresa?.codigo ?? null),
+      regime: t.regimeDaEmpresa(empresa?.codigo ?? null, competencia || undefined),
       etapas: rotina.etapas.filter(e => t.etapaNoMes(ex, e.id) && e.secao !== 'Relatório inicial' && e.secao !== 'Relatório final').map(e => {
         const est = t.estadoDa(ex, e.id);
         return { id: e.id, nome: e.nome, secao: e.secao || '', situacao: est?.situacao || ('pendente' as const), por: est?.por || '', em: est?.em || '' };

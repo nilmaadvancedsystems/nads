@@ -6,6 +6,15 @@ import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useCofre } from './useCofre';
 
+/** a conta aberta: como está no cofre (lida) e como está na tela (gov) */
+type ContaAberta = { id: string; lida: c.SenhaGov; gov: c.SenhaGov };
+const formConta = (g?: c.SenhaGov) => ({ login: g?.login || '', senha: g?.senha || '', obs: g?.obs || '' });
+/** o que chegou do banco, menos os campos que a pessoa mudou na tela (30/12/2026: a janela aberta voltava a senha que outro trocou) */
+const juntar = (tela: c.SenhaGov, lida: c.SenhaGov, nova: c.SenhaGov): c.SenhaGov => {
+  const t = formConta(tela), l = formConta(lida), n = formConta(nova);
+  return { login: t.login === l.login ? n.login : t.login, senha: t.senha === l.senha ? n.senha : t.senha, obs: t.obs === l.obs ? n.obs : t.obs };
+};
+
 type Previa = { arquivo: string; contas: (c.ContaGovDaPlanilha & { id: string; existe: boolean })[]; ignoradas: number };
 
 export function useContasGov() {
@@ -15,7 +24,7 @@ export function useContasGov() {
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [importando, setImportando] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
-  const [conta, setConta] = useState<c.SenhaGov | null>(null);
+  const [conta, setConta] = useState<ContaAberta | null>(null);
   // a conta nova, digitada à mão (07/10/2026: "coloca um botão de adicionar senha gov")
   const [nova, setNova] = useState<{ nome: string; cpf: string; senha: string; obs: string } | null>(null);
   const [guardandoNova, setGuardandoNova] = useState(false);
@@ -24,13 +33,21 @@ export function useContasGov() {
   const contas = cofre.contasGov.filter(x => !q || x.nome.toLowerCase().includes(q)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const daAberta = aberta ? cofre.contasGov.find(x => x.id === aberta) || null : null;
 
+  // a versão do documento no banco: outra pessoa salvou a mesma conta, lê de novo
+  const doc = aberta ? cofre.itens.get(aberta) : undefined;
+  const itemVersao = doc ? doc.versao + '|' + doc.atualizadoEm : '';
   useEffect(() => {
-    if (!aberta || cofre.estado !== 'aberto') { setConta(null); return; }
+    if (!aberta) { setConta(null); return; }
+    if (cofre.estado !== 'aberto') return;
     let vale = true;
-    void cofre.lerPorId(aberta).then(s => { if (vale) setConta(s?.gov || { login: '', senha: '' }); });
+    void cofre.lerPorId(aberta).then(s => {
+      if (!vale) return;
+      const nova = formConta(s?.gov);
+      setConta(x => (x?.id === aberta ? { id: aberta, lida: nova, gov: juntar(x.gov, x.lida, nova) } : { id: aberta, lida: nova, gov: nova }));
+    }).catch(() => { /* a chave do cofre está trocando: lê de novo quando ele abrir */ });
     return () => { vale = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberta, cofre.estado]);
+  }, [aberta, cofre.estado, itemVersao]);
 
   return {
     cofre,
@@ -58,14 +75,19 @@ export function useContasGov() {
       } catch (e) { toast('Não consegui importar: ' + (e instanceof Error ? e.message : String(e))); } finally { setImportando(false); }
     },
     aberta: daAberta,
-    conta, setConta,
+    conta: conta && conta.id === aberta ? conta.gov : null,
+    setConta: (gov: c.SenhaGov) => setConta(x => x && { ...x, gov }),
     abrir: (id: string) => { if (cofre.bloqueio) { toast(cofre.bloqueio); return; } setAberta(id); },
     fechar: () => setAberta(null),
     salvandoConta,
     async salvarConta() {
-      if (!aberta || !conta || salvandoConta) return;
+      if (!aberta || conta?.id !== aberta || salvandoConta) return;
       setSalvandoConta(true);
-      try { await cofre.salvarConta(aberta, conta); }
+      try {
+        // só o que a pessoa mudou vai, sobre a conta como está no banco; o CPF não muda (é ele que dá o lugar da conta no cofre)
+        const salva = await cofre.salvarConta(aberta, atual => ({ ...juntar(conta.gov, conta.lida, atual), login: atual.login }));
+        if (salva) setConta(x => (x?.id === aberta ? { id: aberta, lida: formConta(salva), gov: juntar(x.gov, conta.gov, salva) } : x));
+      }
       catch (e) { toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e))); }
       finally { setSalvandoConta(false); }
     },

@@ -72,7 +72,7 @@ export function useFolha() {
   const id = (daJanela ?? folha)?.funcionario.id ?? '';
   const sobre = (data: string, texto: string) => nomeDe(id) + ', ' + p.dataBr(data) + ': ' + texto;
   const ajustar = (d: p.DiaDaFolha, a: p.AjusteDoDia, texto: string) => fazer(() => repo.salvarAjuste(id, d.data, p.limparAjuste(a), sobre(d.data, texto)), 'Dia atualizado.');
-  const doItem = (d: p.DiaDaFolha, i: p.ItemDoDia) => p.lancamentoDoItem(banco, id, d.data, i);
+  const doItem = (d: p.DiaDaFolha, i: p.ItemDoDia) => p.lancamentoNoDia(banco, id, d, i);
   const livres = (d: p.DiaDaFolha, extra: boolean) => d.itens.filter(i => (i.tipo === 'extra') === extra && !doItem(d, i));
 
   return {

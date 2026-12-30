@@ -16,7 +16,7 @@ import type { PedidoSieg } from '../../../dados/sieg';
 import { useLcdpr, useSieg } from '../../../dados/repo';
 import type { RascunhoSalvo } from '../../../dados/lcdpr';
 import { useRegrasDoLcdpr } from './useRegrasDoLcdpr';
-import { contasLembradas, lembrarContasDe, lerSessao, mesDoLancamento, mudarCadaMes, mudarMes, mudarTela, trocarLancamentos, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
+import { contasLembradas, desfazerMudanca, lembrarContasDe, lerSessao, mesDoLancamento, mudarCadaMes, mudarMes, mudarTela, trocarLancamentos, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
 
 /** O que dá para desfazer agora (o aviso no topo com o Desfazer). */
 export interface Desfazivel { titulo: string; voltar: () => void }
@@ -68,6 +68,7 @@ export function useLancamentosLcdpr() {
   const [vendo, setVendo] = useState<{ nota: tarefas.sieg.NotaDoSieg; competencia: string } | null>(null);
 
   const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não salvou o mês do LCDPR', texto: msg });
+  const naoLembrou = (e: Error) => aviso({ tom: 'erro', titulo: 'A conta do fornecedor não ficou lembrada', texto: e.message });
   // os rascunhos (começados à mão e ainda não gravados), fora dos meses
   const rascunhosNoBanco: { carregados: boolean; itens: RascunhoSalvo[] } = s.empresa != null ? repoLcdpr.rascunhos(s.empresa) : { carregados: true, itens: [] };
   const lancs = s.lancamentos;
@@ -113,7 +114,7 @@ export function useLancamentosLcdpr() {
     if (!antes.length || !categoria) return [];
     const depois = antes.map(l => lcdpr.aplicarCategoria(l, categoria, r.config.categorias));
     trocarLancamentos(depois, falhou);
-    setDesfazer({ titulo: antes.length + ' lançamento(s) classificado(s)', voltar: () => trocarLancamentos(antes, falhou) });
+    setDesfazer({ titulo: antes.length + ' lançamento(s) classificado(s)', voltar: () => desfazerMudanca(antes, depois, falhou) });
     return depois;
   };
 
@@ -123,8 +124,8 @@ export function useLancamentosLcdpr() {
     if (!antes.length || !conta) return;
     const depois = antes.map(l => lcdpr.aplicarContaCredora(l, conta));
     trocarLancamentos(depois, falhou);
-    lembrarContasDe(depois, padrao).catch((e: Error) => falhou(e.message));
-    if (antes.length > 1) setDesfazer({ titulo: antes.length + ' lançamento(s) com a conta ' + lcdpr.rotuloDaConta(contas, conta), voltar: () => trocarLancamentos(antes, falhou) });
+    lembrarContasDe(depois, padrao).catch(naoLembrou);
+    if (antes.length > 1) setDesfazer({ titulo: antes.length + ' lançamento(s) com a conta ' + lcdpr.rotuloDaConta(contas, conta), voltar: () => desfazerMudanca(antes, depois, falhou) });
   };
 
   /** os lançamentos dos meses abertos que estão numa conta diferente da que o fornecedor teve nos anos anteriores (ou em REVISAR) */
@@ -190,6 +191,7 @@ export function useLancamentosLcdpr() {
 
   // o pedido de um mês terminou: as notas novas entram (uma vez)
   const situacaoDosPedidos = doSieg.map(x => x.mes + ':' + (x.pedido ? (x.pedido.id || x.pedido.em) + x.pedido.status : '') + ':' + (x.notas?.em || '')).join('|');
+  const versaoDoLcdpr = repoLcdpr.versao();
   useEffect(() => {
     for (const [mes, antes] of Object.entries(esperandoSieg)) {
       const x = doSieg.find(d => d.mes === mes);
@@ -198,12 +200,18 @@ export function useLancamentosLcdpr() {
       const tirar = () => setEsperandoSieg(e => { const n = { ...e }; delete n[mes]; return n; });
       if (p.status === 'erro') { tirar(); aviso({ tom: 'erro', titulo: 'O robô não baixou ' + formatos.mesCurto(mes) + ' do SIEG', texto: p.erro || 'Tente de novo.' }); continue; }
       if (p.status !== 'concluido' || !x.notas) continue;
+      // as notas entram no mês que já chegou do banco: carregando, espera; se ele não abriu, para e avisa
+      const doBanco = s.empresa != null ? repoLcdpr.mes(s.empresa, mes) : null;
+      if (doBanco && !doBanco.carregado) {
+        if (doBanco.erro) { tirar(); aviso({ tom: 'erro', titulo: 'As notas de ' + formatos.mesCurto(mes) + ' não entraram', texto: 'O mês do LCDPR não abriu. Quando ele abrir, puxe do SIEG de novo.' }); }
+        continue;
+      }
       tirar();
       if (!lcdpr.resumoServeParaOLcdpr(x.notas)) { aviso({ tom: 'info', titulo: 'O robô ainda é o antigo', texto: 'As notas vieram sem o produto, a IE da fazenda e o tipo da nota. Atualize o robô e puxe de novo.' }); continue; }
       doResumo(x.notas, mes);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [esperandoSieg, situacaoDosPedidos]);
+  }, [esperandoSieg, situacaoDosPedidos, versaoDoLcdpr]);
   const versaoDoSieg = sieg.versao();
   const linhas = useMemo(() => visiveis.map(l => ({
     mes: formatos.mesCurto(mesDoLancamento(l.id)),
@@ -276,7 +284,7 @@ export function useLancamentosLcdpr() {
     },
     /** traz as notas do SIEG de cada mês aberto: do resumo já baixado pelo robô novo, ou pedindo ao robô (de novo = baixar outra vez) */
     async puxarDoSieg(deNovo = false) {
-      if (!codigo || !r.carregada || baixando) return;
+      if (!codigo || !r.carregada || !s.carregado || r.erro || s.erro || baixando) return;
       const pedir: string[] = [];
       for (const x of doSieg) {
         if (!deNovo && x.notas && lcdpr.resumoServeParaOLcdpr(x.notas)) doResumo(x.notas, x.mes);
@@ -306,12 +314,12 @@ export function useLancamentosLcdpr() {
       if (!antes.length) { toast('Tudo já está na conta do Alterdata.'); return; }
       const depois = novos.filter((l, i) => l !== atuais[i]);
       trocarLancamentos(depois, falhou);
-      setDesfazer({ titulo: depois.length + ' lançamento(s) na conta do Alterdata', voltar: () => trocarLancamentos(antes, falhou) });
+      setDesfazer({ titulo: depois.length + ' lançamento(s) na conta do Alterdata', voltar: () => desfazerMudanca(antes, depois, falhou) });
     },
 
     /** lê os relatórios escolhidos (um de cada vez, dizendo em qual está) */
     async importar(arquivos: File[]) {
-      if (!r.carregada || !s.carregado || lendo) return;
+      if (!r.carregada || !s.carregado || r.erro || s.erro || lendo) return;
       let somados = 0, repetidos = 0;
       for (let k = 0; k < arquivos.length; k++) {
         const f = arquivos[k];
@@ -358,6 +366,8 @@ export function useLancamentosLcdpr() {
 
     /** a planilha .xls; com lançamento sem classificar, pergunta antes (ele iria sem conta e com o aviso no histórico) */
     async baixar() {
+      // com um mês aberto que não chegou, a planilha sairia sem ele
+      if (!lerSessao().carregado) return;
       let todos: readonly lcdpr.Lancamento[] = lerSessao().lancamentos;
       if (!todos.length) return;
       // o mês que já está no Alterdata entraria em dobro (07/12/2026: janeiro a julho já estavam lançados)

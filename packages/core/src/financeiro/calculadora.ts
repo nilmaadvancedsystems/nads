@@ -11,6 +11,8 @@ export interface EstadoDaCalculadora {
   operador: OperadorDaCalculadora | null;
   /** o próximo dígito começa um número novo (depois de um operador, de = ou de uma %) */
   novo: boolean;
+  /** acabou de apertar um operador: outro operador agora só troca (a % também deixa o visor "novo", mas é um número da conta) */
+  aposOperador: boolean;
   erro: boolean;
 }
 
@@ -20,14 +22,14 @@ export type TeclaDaCalculadora =
   | { tipo: 'operador'; operador: OperadorDaCalculadora }
   | { tipo: 'igual' } | { tipo: 'percentual' } | { tipo: 'limpar' } | { tipo: 'apagar' } | { tipo: 'sinal' };
 
-export const CALCULADORA_INICIAL: EstadoDaCalculadora = { visor: '0', anterior: null, operador: null, novo: true, erro: false };
+export const CALCULADORA_INICIAL: EstadoDaCalculadora = { visor: '0', anterior: null, operador: null, novo: true, aposOperador: false, erro: false };
 export const SIMBOLO_DO_OPERADOR: Record<OperadorDaCalculadora, string> = { '+': '+', '-': '−', '*': '×', '/': '÷' };
 const MAX_DIGITOS = 15;
 
 const arredondar = (n: number) => Math.round(n * 1e8) / 1e8;
 const valorDoVisor = (v: string) => Number(v.replace(',', '.')) || 0;
 const textoDe = (n: number) => arredondar(n).toFixed(8).replace(/\.?0+$/, '').replace('.', ',') || '0';
-const falha = (e: EstadoDaCalculadora): EstadoDaCalculadora => ({ ...e, visor: 'Erro', anterior: null, operador: null, novo: true, erro: true });
+const falha = (e: EstadoDaCalculadora): EstadoDaCalculadora => ({ ...e, visor: 'Erro', anterior: null, operador: null, novo: true, aposOperador: false, erro: true });
 
 function aplicar(a: number, op: OperadorDaCalculadora, b: number): number | null {
   const r = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : b === 0 ? null : a / b;
@@ -40,32 +42,32 @@ export function calcular(e: EstadoDaCalculadora, t: TeclaDaCalculadora): EstadoD
   const s = e.erro ? CALCULADORA_INICIAL : e;
   switch (t.tipo) {
     case 'digito': {
-      if (s.novo) return { ...s, visor: t.digito, novo: false };
+      if (s.novo) return { ...s, visor: t.digito, novo: false, aposOperador: false };
       if (s.visor.replace(/\D/g, '').length >= MAX_DIGITOS) return s;
       return { ...s, visor: s.visor === '0' ? t.digito : s.visor === '-0' ? '-' + t.digito : s.visor + t.digito };
     }
     case 'virgula':
-      if (s.novo) return { ...s, visor: '0,', novo: false };
+      if (s.novo) return { ...s, visor: '0,', novo: false, aposOperador: false };
       return s.visor.includes(',') ? s : { ...s, visor: s.visor + ',' };
     case 'operador': {
       // outro operador logo depois de um operador só troca o operador; depois de um número, fecha a conta que estava aberta
-      if (s.operador && s.novo && s.anterior != null) return { ...s, operador: t.operador };
+      if (s.operador && s.aposOperador && s.anterior != null) return { ...s, operador: t.operador };
       if (s.operador && s.anterior != null) {
         const r = aplicar(s.anterior, s.operador, valorDoVisor(s.visor));
-        return r === null ? falha(s) : { ...s, visor: textoDe(r), anterior: r, operador: t.operador, novo: true };
+        return r === null ? falha(s) : { ...s, visor: textoDe(r), anterior: r, operador: t.operador, novo: true, aposOperador: true };
       }
-      return { ...s, anterior: valorDoVisor(s.visor), operador: t.operador, novo: true };
+      return { ...s, anterior: valorDoVisor(s.visor), operador: t.operador, novo: true, aposOperador: true };
     }
     case 'igual': {
       if (!s.operador || s.anterior == null) return { ...s, novo: true };
       const r = aplicar(s.anterior, s.operador, valorDoVisor(s.visor));
-      return r === null ? falha(s) : { ...s, visor: textoDe(r), anterior: null, operador: null, novo: true };
+      return r === null ? falha(s) : { ...s, visor: textoDe(r), anterior: null, operador: null, novo: true, aposOperador: false };
     }
     case 'percentual': {
       const v = valorDoVisor(s.visor);
       // 200 + 10% é 10% de 200; nas outras contas (e sozinho) é o número dividido por 100
       const p = s.anterior != null && (s.operador === '+' || s.operador === '-') ? (s.anterior * v) / 100 : v / 100;
-      return { ...s, visor: textoDe(p), novo: true };
+      return { ...s, visor: textoDe(p), novo: true, aposOperador: false };
     }
     case 'apagar': {
       if (s.novo) return s;

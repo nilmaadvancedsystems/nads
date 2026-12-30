@@ -1,14 +1,14 @@
 // O Simples Nacional pelos XMLs (Vitor, 13/10/2026: "1 — monofásico e ST", "2 — prévia do DAS", "3 — aviso de limite"
 // e "4 — REINF a partir das NFS-e"). Puro: a tela só desenha. É PRÉVIA para conferir: o que vale é o PGDAS-D e a REINF.
 //   - segregacaoDasSaidas: a receita de mercadorias do mês separada em monofásico (PIS/COFINS pagos na indústria, pelo
-//     NCM) e com ICMS por substituição tributária (pelo CST/CSOSN ou pelo CFOP de ST), que se segregam no PGDAS-D.
+//     NCM) e com ICMS por substituição tributária (pelo CST/CSOSN ou pelo CFOP de ST) ou monofásico, que se segregam no PGDAS-D.
 //   - previaDoDas: a alíquota efetiva pelo RBT12 e pelo anexo (LC 123/2006, anexos da LC 155/2016) e o valor de cada
 //     parcela, tirando da alíquota a parte do PIS/COFINS (monofásico), do ICMS (ST) e do ISS (retido).
 //   - avisoDeLimite: o RBT12 perto do sublimite (R$ 3,6 mi), do teto (R$ 4,8 mi) ou do limite do MEI (R$ 81 mil).
 //   - reinfDasNotas: as retenções das NFS-e do mês, como entram na REINF (R-2010 INSS dos tomados, R-2020 INSS dos
 //     prestados, R-4020 IRRF e CSRF dos tomados).
 import { limparDocumento } from '../../formatos/documento';
-import type { NotaDoSieg, NotasSieg } from './index';
+import type { ItemDoXml, NotaDoSieg, NotasSieg } from './index';
 
 // o meio centavo sobe, como o ARRED da planilha (o número limpo a 15 dígitos antes, como em calculadora.ts)
 const centavos = (v: number) => (Math.sign(v) * Math.round(Number((Math.abs(v) * 100).toPrecision(15)))) / 100;
@@ -49,13 +49,44 @@ export function temIcmsSt(cst: string, cfop: string): boolean {
   return false;
 }
 
-/** CFOP de venda (receita): saída 5/6/7, grupos 1xx (vendas) e 4xx (vendas com ST). Devolução, remessa e o resto, fora. */
-const ehVenda = (cfop: string) => /^[567](1(0[1-9]|1\d|2[0-5])|40[1-5])$/.test(String(cfop || ''));
+/** O ICMS monofásico dos combustíveis (CST 02, 15, 53 e 61): já foi recolhido na refinaria, e sai do DAS como o da ST. */
+const CST_ICMS_MONOFASICO = ['02', '15', '53', '61'];
+function icmsJaRecolhido(cst: string, cfop: string): boolean {
+  if (temIcmsSt(cst, cfop)) return true;
+  const c = so(cst);
+  return c.length === 3 && !CSOSNS.includes(c) && CST_ICMS_MONOFASICO.includes(c.slice(1));
+}
+
+/**
+ * CFOP de receita nas notas emitidas: saída 5/6/7, grupos 1xx (vendas), 4xx (vendas com ST) e 6xx (combustível, lubrificante
+ * e gás: 651 a 656 e 667). Devolução, remessa, transferência e o resto, fora. As compras têm o CFOP delas (ehVenda, em lucro.ts).
+ */
+export const ehReceita = (cfop: string) => /^[567](1(0[1-9]|1\d|2[0-5])|40[1-5]|65[1-6]|667)$/.test(String(cfop || ''));
+
+/**
+ * O valor de cada item como a nota cobra, na ordem de n.itens: os produtos mais o frete, o seguro e as outras despesas, menos o
+ * desconto (sem o IPI e o ST). Antes do resumo 4 o item não tinha as despesas: o frete e o desconto da nota se repartem pelo
+ * valor de todos os itens, e o último leva a sobra dos centavos.
+ */
+export function valoresDosItens(n: Pick<NotaDoSieg, 'itens' | 'frete' | 'desconto'>, resumo: number | undefined): number[] {
+  const itens: readonly ItemDoXml[] = n.itens || [];
+  const valores = itens.map(it => centavos((Number(it.valor) || 0) + (Number(it.desp) || 0)));
+  const ajuste = centavos((Number(n.frete) || 0) - (Number(n.desconto) || 0));
+  const total = centavos(valores.reduce((t, v) => t + v, 0));
+  if (!ajuste || !(total > 0) || (resumo || 1) >= 4 || itens.some(it => it.desp)) return valores;
+  const ultimo = valores.reduce((u, v, i) => (v > 0 ? i : u), 0);
+  let sobra = ajuste;
+  return valores.map((v, i) => {
+    const parte = i === ultimo ? sobra : centavos((ajuste * v) / total);
+    if (i < ultimo) sobra = centavos(sobra - parte);
+    return centavos(v + parte);
+  });
+}
 
 export interface Segregacao {
-  /** a receita de mercadorias do mês (os itens de venda das notas emitidas, sem as canceladas) */
+  /** a receita de mercadorias do mês (os itens de venda das notas emitidas, com o frete e sem o desconto, sem as canceladas) */
   total: number;
-  /** só monofásico (PIS/COFINS fora), só ST (ICMS fora), os dois, e o normal */
+  /** só monofásico (PIS/COFINS fora), só ST ou ICMS monofásico (ICMS fora), os dois, e o normal */
   monofasico: number; st: number; monofasicoESt: number; normal: number;
   porGrupo: { grupo: string; valor: number; ncms: string[] }[];
   /** itens de venda sem NCM (não deu para saber) */
@@ -68,13 +99,14 @@ export function segregacaoDasSaidas(x: NotasSieg | null): Segregacao {
   const grupos = new Map<string, { valor: number; ncms: Set<string> }>();
   for (const n of x.emitidas) {
     if (n.cancelada || n.multaJuros || !(n.tipo === 'NF-e' || n.tipo === 'NFC-e')) continue;
-    for (const it of n.itens || []) {
-      if (!ehVenda(it.cfop)) continue;
-      const v = Number(it.valor) || 0;
+    const valores = valoresDosItens(n, x.resumo);
+    for (const [i, it] of (n.itens || []).entries()) {
+      if (!ehReceita(it.cfop)) continue;
+      const v = valores[i];
       r.total += v;
       if (!so(it.ncm)) r.semNcm++;
       const g = grupoMonofasico(it.ncm);
-      const st = temIcmsSt(it.cst, it.cfop);
+      const st = icmsJaRecolhido(it.cst, it.cfop);
       if (g && st) r.monofasicoESt += v; else if (g) r.monofasico += v; else if (st) r.st += v; else r.normal += v;
       if (g) {
         const gg = grupos.get(g) || { valor: 0, ncms: new Set<string>() };

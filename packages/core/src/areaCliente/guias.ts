@@ -13,9 +13,13 @@ export type SituacaoDaGuia = 'a vencer' | 'vence hoje' | 'vencida';
 /** O nome da guia para o cliente, sem sigla solta. */
 export const ROTULO_DA_GUIA: Record<TipoDeGuia, string> = { FGTS: 'FGTS', DAS: 'DAS (Simples Nacional)', DAE: 'DAE (imposto estadual)', DARF: 'DARF', DAM: 'DAM (ISS)', HON: 'Honorários do escritório', outra: 'Guia' };
 
-/** O nome da guia para o cliente: a DARF com o tributo ("DARF INSS"); as outras, o ROTULO_DA_GUIA. */
-export function rotuloDaGuia(g: Pick<GuiaDoCliente, 'tipo' | 'tributo'> & { nome?: string }): string {
+/** A parcela do parcelamento do Simples, pelo id que o robô dá ("das-parcelamento-2026-12-58"): é imposto de outro mês. */
+export const ehParcelaDoSimples = (g: { id?: string }): boolean => /^das-parcelamento-/.test(g.id ?? '');
+
+/** O nome da guia para o cliente: a DARF com o tributo ("DARF INSS"); a parcela do Simples; as outras, o ROTULO_DA_GUIA. */
+export function rotuloDaGuia(g: Pick<GuiaDoCliente, 'tipo' | 'tributo'> & { id?: string; nome?: string }): string {
   if (g.tipo === 'outra' && g.nome) return g.nome;
+  if (ehParcelaDoSimples(g)) return 'Parcela do Simples Nacional';
   return g.tipo === 'DARF' && g.tributo ? 'DARF ' + g.tributo : ROTULO_DA_GUIA[g.tipo];
 }
 

@@ -181,7 +181,7 @@ export interface SaldoCertoDoMes {
  * (a chave de acesso) ou do XML que a pessoa subiu; sem as duplicatas no resumo do SIEG, a parcela é a nota inteira (1/1).
  */
 export interface NotaAssociada {
-  /** a chave de acesso (44 posições) ou, sem ela, o número com o CNPJ */
+  /** a chave de acesso (44 posições) ou, sem ela, o número com o CNPJ (na NFS-e, desde 30/12/2026, também o modelo, a emissão e o total) */
   chave: string;
   numero: string;
   modelo: string;

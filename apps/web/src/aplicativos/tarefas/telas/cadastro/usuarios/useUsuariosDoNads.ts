@@ -41,11 +41,18 @@ export function useUsuariosDoNads() {
   const [registros, setRegistros] = useState<Record<string, string[] | { semConferir: string[] }>>({});
   const [excluindo, setExcluindo] = useState(false);
   const podeExcluir = usuarios.podeExcluirUsuarios(operador);
+  // criar conta e link, cargo, papéis e ativo: a regra do banco só deixa o Diretor e o Dono (ehDiretorAdmin); o admin comum vê tudo e
+  // muda o resto (o sexo, os computadores)
+  const mudaEquipe = podeExcluir;
   const q = busca.trim().toLowerCase();
 
   async function tentar(f: () => Promise<void>, ok: string) {
     if (!admin) { toast('Só um administrador muda a equipe.'); return; }
     try { await f(); toast(ok); } catch (err) { toast('Não consegui salvar: ' + (err as Error).message); }
+  }
+  async function tentarNaEquipe(f: () => Promise<void>, ok: string) {
+    if (!mudaEquipe) { toast('Só o Diretor ou o Dono muda a equipe.'); return; }
+    await tentar(f, ok);
   }
   // o que cada linha está fazendo ("revogar:<id>"): o botão dela mostra que trabalha e trava (revisão da UI, 18/10/2026)
   const [fazendo, setFazendo] = useState<ReadonlySet<string>>(new Set());
@@ -100,6 +107,7 @@ export function useUsuariosDoNads() {
   return {
     exemplos: repo.exemplos,
     admin,
+    mudaEquipe,
     carregando: !equipe.carregada,
     busca, setBusca,
     filtro, setFiltro,
@@ -127,7 +135,7 @@ export function useUsuariosDoNads() {
     mudarCargo: (p: usuarios.Usuario, departamento: usuarios.Departamento | null, nivel: usuarios.Nivel | null) => {
       // o nível do Dono não muda por aqui, e ninguém vira Dono pelo app (12/11/2026): só o Deixar de ser dono, do próprio Dono
       if ((p.nivel === 'dono' && nivel !== 'dono') || (nivel === 'dono' && p.nivel !== 'dono')) { toast('O nível do Dono não muda por aqui.'); return Promise.resolve(); }
-      return tentar(() => repo.salvarCargo(p.uid, departamento, nivel), 'Cargo de ' + p.nome + ' salvo.');
+      return tentarNaEquipe(() => repo.salvarCargo(p.uid, departamento, nivel), 'Cargo de ' + p.nome + ' salvo.');
     },
     /** o sexo (01/12/2026: o "um"/"uma" das mensagens, como a carta do Feliz NADStal); só o administrador */
     mudarSexo: (p: usuarios.Usuario, sexo: usuarios.Sexo | null) => tentar(() => repo.salvarSexo(p.uid, sexo), 'Sexo de ' + p.nome + ' salvo.'),
@@ -141,22 +149,23 @@ export function useUsuariosDoNads() {
       const ok = await modal<boolean>({ icone: 'alert', titulo: 'Deixar de ser dono?', texto: 'Você volta a Diretor. Para ser Dono de novo, só pedindo ao desenvolvedor.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Deixar de ser dono', valor: true, variante: 'btn-danger' }] });
       if (!ok) return;
-      await tentar(() => repo.salvarCargo(p.uid, p.departamento, 'diretor'), 'Você deixou de ser Dono e voltou a Diretor.');
+      await tentarNaEquipe(() => repo.salvarCargo(p.uid, p.departamento, 'diretor'), 'Você deixou de ser Dono e voltou a Diretor.');
     },
     alternarPapel(p: usuarios.Usuario, papel: usuarios.Papel) {
       // o Financeiro: só o Diretor autoriza, e quem é Diretor já tem, sem como desligar (Vitor, 09/11/2026)
       if (papel === 'financeiro' && (!temNivelDiretor(operador) || usuarios.nivelDeDiretor(p.nivel))) return Promise.resolve();
       const tem = p.papeis.includes(papel);
       const novos = tem ? p.papeis.filter(x => x !== papel) : [...p.papeis, papel];
-      return tentar(() => repo.salvarPapeis(p.uid, novos), (tem ? 'Tirei ' : 'Dei ') + 'o papel ' + (usuarios.PAPEIS.find(x => x.id === papel)?.rotulo || papel) + (tem ? ' de ' : ' a ') + p.nome + '.');
+      return tentarNaEquipe(() => repo.salvarPapeis(p.uid, novos), (tem ? 'Tirei ' : 'Dei ') + 'o papel ' + (usuarios.PAPEIS.find(x => x.id === papel)?.rotulo || papel) + (tem ? ' de ' : ' a ') + p.nome + '.');
     },
     async ativar(p: usuarios.Usuario) {
+      if (!mudaEquipe) { toast('Só o Diretor ou o Dono muda a equipe.'); return; }
       if (p.ativo) {
         const ok = await modal<boolean>({ icone: 'alert', titulo: 'Desativar ' + p.nome + '?', texto: 'A conta deixa de entrar no nads e no Entregas (os robôs e as telas respeitam o "ativo").',
           botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Desativar', valor: true, variante: 'btn-danger' }] });
         if (!ok) return;
       }
-      await tentar(() => repo.ativar(p.uid, !p.ativo), p.nome + (p.ativo ? ' desativado.' : ' ativado.'));
+      await tentarNaEquipe(() => repo.ativar(p.uid, !p.ativo), p.nome + (p.ativo ? ' desativado.' : ' ativado.'));
     },
     /**
      * Excluir usuário (Vitor, 16/11/2026): só o Diretor e o Dono, só o inativo e só quem não tem registro no sistema. A tela
@@ -180,11 +189,11 @@ export function useUsuariosDoNads() {
         toast(p.nome + ' excluído.');
       } catch (err) { toast('Não consegui excluir: ' + (err as Error).message); } finally { setExcluindo(false); }
     },
-    /** o link de nova senha da pessoa (só o admin; vale 24 h e uma vez): a pessoa abre e escolhe a senha */
+    /** o link de nova senha da pessoa (só o Diretor e o Dono; vale 24 h e uma vez): a pessoa abre e escolhe a senha */
     linkDeSenha: (uid: string) => (linkDeSenha?.uid === uid ? linkDeSenha.link : ''),
     gerandoSenha,
     async gerarLinkDeSenha(p: usuarios.Usuario) {
-      if (!admin) { toast('Só um administrador gera o link de nova senha.'); return; }
+      if (!mudaEquipe) { toast('Só o Diretor ou o Dono muda a equipe.'); return; }
       if (gerandoSenha) return;
       setGerandoSenha(true);
       try {

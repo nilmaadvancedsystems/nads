@@ -151,7 +151,7 @@ function Calculo({ vm }: { vm: VmCalculadoraDoSimples }) {
               <FaixaQueAbre titulo={'Fator R · ' + (vm.temFolha ? pct(vm.fator.fator) + ' (Anexo ' + vm.fator.anexo + ')' : 'sem a folha')} qtd={vm.folha.filter(x => x.fonte).length}>
                 <div className="table-wrap">
                   <table className="table-compact">
-                    <thead><tr><th>Folha ({vm.rotuloDosMeses})</th><th className="num">Valor (R$)</th><th>Fonte</th><th /><th /><th aria-label="Voltar" /></tr></thead>
+                    <thead><tr><th>Folha ({vm.rotuloDosMesesDaFolha})</th><th className="num">Valor (R$)</th><th>Fonte</th><th /><th /><th aria-label="Voltar" /></tr></thead>
                     <tbody>{vm.folha.map(n => <Linha key={n.campo} vm={vm} n={n} />)}</tbody>
                     <tfoot><tr><td>Total</td><td className="num">{brl(vm.fator.folha)}</td><td /><td /><td /><td /></tr></tfoot>
                   </table>

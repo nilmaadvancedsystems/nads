@@ -7,7 +7,7 @@
 // O app Firebase se chama 'entregas', o mesmo do Drive do Extratudo: no site com os dois, a sessão é uma só.
 import { usuarios } from '@nads/core';
 import { deleteApp, getApps, initializeApp } from 'firebase/app';
-import { createUserWithEmailAndPassword, EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, signInWithEmailAndPassword, signOut, updatePassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, signInWithEmailAndPassword, signOut, updatePassword } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, updateDoc as updateDocBruto, type Firestore } from 'firebase/firestore';
 import { abrirBancoDoEntregas, apagarCacheDoEntregas } from './conexaoEntregas.firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
@@ -75,21 +75,33 @@ export function contaDoEntregas(): { uid: string; email: string } | null {
 /**
  * Cria o login (e-mail/senha) de uma pessoa nova no Firebase Auth do Entregas e devolve o uid — como o "Criar acesso"
  * do Entregas (criarContaEquipe): numa instância à parte, que é descartada, porque criar no app principal trocaria a
- * sessão do admin pela da pessoa nova. O cadastro (usuarios/{uid}) quem grava é a sessão do admin (acesso.firestore.ts).
+ * sessão do admin pela da pessoa nova. O cadastro (usuarios/{uid}) quem grava é a sessão do admin, em `gravar`
+ * (acesso.firestore.ts): se o banco recusar, o login recém-criado sai, senão o e-mail ficava ocupado por ninguém. Em falha
+ * de rede o login fica: a gravação pode ter chegado.
  */
-export async function criarLoginNoEntregas(email: string, senha: string): Promise<string> {
+export async function criarLoginNoEntregas(email: string, senha: string, gravar: (uid: string) => Promise<void>): Promise<string> {
   const app = initializeApp(CONFIG_ENTREGAS, 'secundario-' + Date.now());
   try {
     const auth = getAuth(app);
-    const cred = await createUserWithEmailAndPassword(auth, email, senha);
-    await signOut(auth);
+    const cred = await createUserWithEmailAndPassword(auth, email, senha).catch(e => { throw erroAoCriarLogin(email, e); });
+    try { await gravar(cred.user.uid); } catch (e) {
+      if (!recusadoPeloBanco(e)) throw e;
+      await deleteUser(cred.user).catch(() => undefined);
+      throw new Error('O banco recusou o cadastro. Só o Diretor ou o Dono muda a equipe.', { cause: e });
+    }
+    await signOut(auth).catch(() => undefined);
     return cred.user.uid;
-  } catch (e) {
-    const c = String((e as { code?: string })?.code || '');
-    throw new Error(c === 'auth/email-already-in-use' ? 'Já existe um acesso com esse ' + (usuarios.ehEmailDoNome(email) ? 'nome.' : 'e-mail.') : c === 'auth/weak-password' ? 'A senha é fraca demais.' : 'Não consegui criar o login (' + (c || String(e)) + ').', { cause: e });
   } finally {
     await deleteApp(app).catch(() => undefined);
   }
+}
+
+/** A regra do banco negou a gravação (certeza de que não gravou). */
+export const recusadoPeloBanco = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
+
+function erroAoCriarLogin(email: string, e: unknown): Error {
+  const c = String((e as { code?: string })?.code || '');
+  return new Error(c === 'auth/email-already-in-use' ? 'Já existe um acesso com esse ' + (usuarios.ehEmailDoNome(email) ? 'nome.' : 'e-mail.') : c === 'auth/weak-password' ? 'A senha é fraca demais.' : 'Não consegui criar o login (' + (c || String(e)) + ').', { cause: e });
 }
 
 /**

@@ -17,7 +17,7 @@ export function AnoDoLcdpr({ abrirMes }: { abrirMes: (mes: string) => void }) {
         <span className="tarefas-barra-espaco" />
         <button type="button" className="btn btn-ghost" aria-expanded={!vm.escondido} onClick={vm.alternar}>{vm.escondido ? 'Mostrar' : 'Esconder'}</button>
       </div>
-      {!vm.escondido && (vm.carregando ? <p className="hint lcdpr-ano-espera">Carregando o ano…</p> : (
+      {!vm.escondido && (vm.carregando ? <p className="hint lcdpr-ano-espera">Carregando o ano…</p> : vm.erro ? <p className="hint lcdpr-ano-espera" role="alert">{vm.erro}</p> : (
         <table className="cad-lista lcdpr-ano-tabela">
           <thead><tr><th>Mês</th><th>No Alterdata</th><th>Notas</th><th>Folha e guias</th></tr></thead>
           <tbody>

@@ -82,14 +82,19 @@ export function pedidoFeito(c: ac.ChamadoDoCliente): PedidoFeito | null {
 
 /**
  * O arquivo recusado pelo escritório (30/12/2026: "mandei recusado, pq nao aparece nas solicitacoes do cliente?"): o motivo e o
- * mandar de novo. Chegou outro no lugar depois da recusa, fica resolvido, embaixo.
+ * mandar de novo. Chegou outro no lugar depois da recusa, fica resolvido, embaixo. O arquivo solto (sem o prefixo que diz o que
+ * ele é) só se resolve com outro do mesmo nome ou com o mandado pelo Enviar de novo; sem ele, sai 30 dias depois da recusa, como o aviso do sino (dados/regras.ts).
  */
-export function arquivoRecusado(e: ac.ReciboDeEnvio, envios: readonly ac.ReciboDeEnvio[]): PedidoFeito | null {
+export function arquivoRecusado(e: ac.ReciboDeEnvio, envios: readonly ac.ReciboDeEnvio[], hoje = new Date()): PedidoFeito | null {
   if (!e.recusa) return null;
   const quando = e.recusa.em || e.recebidoEm;
   const daRelacao = /^Relação (\d{2})-(\d{4}) (.+?) - (?=.)/.exec(e.nome);
   const prefixo = daRelacao?.[0] ?? ac.prefixoDoReenvio(e.tipo, e.nome);
-  const reenviado = envios.some(x => !x.recusa && x.tipo === e.tipo && x.nome.startsWith(prefixo) && Date.parse(x.recebidoEm) > Date.parse(quando));
+  const solto = ac.prefixoDoSolto(e.nome);
+  // o reenviado até 30/12/2026 levou o mês do recusado como estava: comparar sem ele aceita os dois
+  const igual = (nome: string) => nome.trim().toLowerCase() === e.nome.trim().toLowerCase() || ac.semMesLegivel(nome).startsWith(solto);
+  const reenviado = envios.some(x => !x.recusa && x.tipo === e.tipo && (prefixo ? x.nome.startsWith(prefixo) : igual(x.nome)) && Date.parse(x.recebidoEm) > Date.parse(quando));
+  if (!prefixo && !reenviado && hoje.getTime() - Date.parse(quando) > 30 * 864e5) return null;
   const mes = daRelacao ? daRelacao[1] + '/' + daRelacao[2] : '';
   return {
     id: 'rec-' + e.id, assunto: 'recusado', quem: ac.distribuicaoDoArquivo(e.nome) ? ac.nomeNaListaDaRelacao(e.nome).replace(/\.pdf$/i, '') : ac.nomeNaListaDaRelacao(e.nome),
@@ -97,13 +102,13 @@ export function arquivoRecusado(e: ac.ReciboDeEnvio, envios: readonly ac.ReciboD
     cancelada: false, podeCancelar: false, nota: reenviado ? 'Você já mandou outro' : 'Mande de novo',
     dados: [],
     respostas: [{ autor: 'Escritório', texto: e.recusa.motivo, em: quando }],
-    recusado: { tipo: e.tipo, prefixo: daRelacao ? '' : prefixo, competencia: daRelacao ? daRelacao[2] + '-' + daRelacao[1] : '', item: daRelacao?.[3] ?? '', reenviado },
+    recusado: { tipo: e.tipo, prefixo: daRelacao ? '' : prefixo || solto, competencia: daRelacao ? daRelacao[2] + '-' + daRelacao[1] : '', item: daRelacao?.[3] ?? '', reenviado },
   };
 }
 
 const emAberto = (p: PedidoFeito) => !p.cancelada && p.etapa !== 2;
 /** as que faltam primeiro, a mais nova no alto; as atendidas e as canceladas embaixo */
-export function pedidosFeitos(chamados: readonly ac.ChamadoDoCliente[], envios: readonly ac.ReciboDeEnvio[] = []): PedidoFeito[] {
-  return [...chamados.flatMap(c => pedidoFeito(c) ?? []), ...envios.flatMap(e => arquivoRecusado(e, envios) ?? [])]
+export function pedidosFeitos(chamados: readonly ac.ChamadoDoCliente[], envios: readonly ac.ReciboDeEnvio[] = [], hoje = new Date()): PedidoFeito[] {
+  return [...chamados.flatMap(c => pedidoFeito(c) ?? []), ...envios.flatMap(e => arquivoRecusado(e, envios, hoje) ?? [])]
     .sort((a, b) => Number(emAberto(b)) - Number(emAberto(a)) || b.pedidoEm.localeCompare(a.pedidoEm));
 }

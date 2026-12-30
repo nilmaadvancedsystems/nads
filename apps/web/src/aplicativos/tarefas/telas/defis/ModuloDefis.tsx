@@ -16,7 +16,7 @@ const MENOR_ZOOM = 0.55;
 /** em volta da folha, dos dois lados */
 const MARGEM = 32;
 
-function Papel({ aba, editavel, aoEditar }: { aba: entregas.AbaDaPlanilha; editavel: (endereco: string) => boolean; aoEditar: (endereco: string, texto: string) => void }) {
+function Papel({ aba, editavel, noCampo, aoEditar }: { aba: entregas.AbaDaPlanilha; editavel: (endereco: string) => boolean; noCampo: (endereco: string) => string | undefined; aoEditar: (endereco: string, texto: string) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [largura, setLargura] = useState(0);
   useEffect(() => {
@@ -29,7 +29,7 @@ function Papel({ aba, editavel, aoEditar }: { aba: entregas.AbaDaPlanilha; edita
   const zoom = cabe < MENOR_ZOOM ? 1 : Math.min(1.25, cabe);
   return (
     <div ref={caixa} className="planilha-folha defis-mesa" tabIndex={0} aria-label={'Planilha: ' + aba.nome}>
-      <div className="defis-folha" style={{ zoom }}><Folha aba={aba} semReguas editavel={editavel} aoEditar={aoEditar} /></div>
+      <div className="defis-folha" style={{ zoom }}><Folha aba={aba} semReguas editavel={editavel} noCampo={noCampo} aoEditar={aoEditar} /></div>
     </div>
   );
 }
@@ -79,7 +79,7 @@ export function ModuloDefis() {
       ) : (
         <div className={'defis-papel' + (cheia ? ' cheia' : '')}>
           {cheia && <div className="tarefas-barra-topo defis-barra">{controles}</div>}
-          <Papel key={vm.aba.nome} aba={vm.aba} editavel={endereco => vm.digitavel(vm.aba!.nome, endereco)} aoEditar={(endereco, texto) => void vm.editarCelula(vm.aba!.nome, endereco, texto)} />
+          <Papel key={vm.aba.nome} aba={vm.aba} editavel={endereco => vm.digitavel(vm.aba!.nome, endereco)} noCampo={endereco => vm.noCampo(vm.aba!.nome, endereco)} aoEditar={(endereco, texto) => void vm.editarCelula(vm.aba!.nome, endereco, texto)} />
         </div>
       )}
       {vm.digitando && vm.codigo != null && <JanelaDoDigitado key={vm.codigo + '_' + vm.ano} codigo={vm.codigo} ano={vm.ano} empresa={vm.nomeDaEmpresa} doAlterdata={vm.doAlterdata} fechar={vm.fecharDigitar} />}

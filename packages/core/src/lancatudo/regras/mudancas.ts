@@ -318,15 +318,44 @@ export function notaDaLinha(m: MesDoLancatudo, banco: string, chave: string): No
   return m.notas?.[banco]?.[chave] || null;
 }
 
+/** O que distingue uma nota da outra: a da tela (emissão, total e as parcelas) ou a gravada na linha (o número de parcelas, o valor e o vencimento). */
+export interface NotaComparavel {
+  chave?: string; numero: string; cnpj: string; modelo?: string;
+  emissao?: string; total?: number;
+  parcelas?: number | readonly unknown[]; vencimento?: string; valor?: number;
+}
+const ehNfse = (n: NotaComparavel) => n.modelo === 'NFS-e';
+const deUmaParcela = (n: NotaComparavel) => (typeof n.parcelas === 'number' ? n.parcelas : n.parcelas?.length) === 1;
+// a gravada não guarda a emissão nem o total: com uma parcela só, o vencimento e o valor dela são eles ('' e 0 = não se sabe)
+const emissaoDaNota = (n: NotaComparavel) => n.emissao || (deUmaParcela(n) && n.vencimento) || '';
+const totalDaNota = (n: NotaComparavel) => n.total || (deUmaParcela(n) && n.valor) || 0;
+
+/**
+ * A chave gravada na nota associada: a de acesso ou, sem ela, o número com o CNPJ. A NFS-e vem do SIEG sem chave e tem numeração
+ * própria (30/12/2026): leva também o modelo, a emissão e o total. A gravada antes, só número|CNPJ, dá a mesma chave que a da tela.
+ */
+export function chaveDaNota(n: NotaComparavel): string {
+  const simples = n.numero + '|' + n.cnpj;
+  if (n.chave && n.chave !== simples) return n.chave;
+  return ehNfse(n) ? [simples, 'NFS-e', emissaoDaNota(n), totalDaNota(n)].join('|') : simples;
+}
+
 /**
  * A mesma nota (17/12/2026, NB-03): pela chave de acesso quando as duas têm a de 44 posições; senão pelo número (sem os zeros à
  * esquerda) e o CNPJ/CPF. A nota do XML pode vir sem a chave e a gravada antes pode ser 'número|CNPJ': as duas são a mesma.
+ * 30/12/2026: a NFS-e 500 nunca é a NF-e 500 do mesmo fornecedor, e duas NFS-e 500 de emissão ou total diferentes são duas (a
+ * numeração reinicia no ano). Só quando os dois lados têm o dado; sem ele, vale o número e o CNPJ.
  */
-export function mesmaNota(a: { chave?: string; numero: string; cnpj: string }, b: { chave?: string; numero: string; cnpj: string }): boolean {
+export function mesmaNota(a: NotaComparavel, b: NotaComparavel): boolean {
   const de44 = (c?: string) => !!c && ehChave(c);
   if (de44(a.chave) && de44(b.chave)) return a.chave === b.chave;
   const num = (n: string) => n.trim().replace(/^0+(?=.)/, '');
-  return num(a.numero) === num(b.numero) && limparDocumento(a.cnpj) === limparDocumento(b.cnpj);
+  if (num(a.numero) !== num(b.numero) || limparDocumento(a.cnpj) !== limparDocumento(b.cnpj)) return false;
+  if (!a.modelo || !b.modelo) return true;
+  if (ehNfse(a) !== ehNfse(b)) return false;
+  if (!ehNfse(a)) return true;
+  const difere = <T>(x: T, y: T) => !!x && !!y && x !== y;
+  return !difere(emissaoDaNota(a), emissaoDaNota(b)) && !difere(totalDaNota(a), totalDaNota(b));
 }
 
 /**
@@ -350,12 +379,13 @@ export function associarNota(m: MesDoLancatudo, banco: string, chave: string, no
 
 /**
  * As linhas de cada nota já associada (a chave da nota + a parcela → a chave da linha): para marcar a nota como "paga". Também pelo
- * número e CNPJ (17/12/2026, NB-03): a nota do XML sem a chave acha a associação gravada com a chave do SIEG.
+ * número e CNPJ (17/12/2026, NB-03): a nota do XML sem a chave acha a associação gravada com a chave do SIEG. E pela chave de hoje
+ * (30/12/2026): duas gravadas como número|CNPJ, a NF-e e a NFS-e, ficam as duas.
  */
 export function linhasDasNotas(m: MesDoLancatudo, banco: string): Map<string, string> {
   const r = new Map<string, string>();
   for (const [linha, n] of Object.entries(m.notas?.[banco] || {})) {
-    r.set(n.chave + '|' + n.parcela, linha);
+    r.set(chaveDaNota(n) + '|' + n.parcela, linha);
     const pelaNumero = n.numero + '|' + n.cnpj + '|' + n.parcela;
     if (!r.has(pelaNumero)) r.set(pelaNumero, linha);
   }
@@ -365,7 +395,7 @@ export function linhasDasNotas(m: MesDoLancatudo, banco: string): Map<string, st
 /** Onde uma parcela foi paga: o mês, a conta bancária e a linha do extrato. */
 export interface ParcelaPaga { competencia: string; banco: string; linha: string; nota: NotaAssociada }
 /** As parcelas pagas de vários meses, de todas as contas: achar(nota, parcela) devolve onde ela já foi associada. */
-export interface ParcelasPagas { achar(n: { chave?: string; numero: string; cnpj: string }, parcela: number): ParcelaPaga[] }
+export interface ParcelasPagas { achar(n: NotaComparavel, parcela: number): ParcelaPaga[] }
 
 /**
  * As parcelas já pagas nos meses dados, em todas as contas bancárias (17/12/2026, NB-02: a nota de outubro paga em outubro voltava

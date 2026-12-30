@@ -95,7 +95,7 @@ export function usePedirExtratos(vm: VmDoPedido, codigo: number | null, empresa:
   /** A pasta do cliente no Drive (para saber o que já está lá); sem pasta ou sem acesso, nada fica travado por ela. */
   async function carregarPasta() {
     setPasta(null);
-    try { const p = await drive.pastaDoCliente(codigo); setPasta(p ? { raiz: p.raiz, itens: p.itens } : null); } catch { setPasta(null); }
+    try { const p = await drive.pastaDoCliente(codigo, meses); setPasta(p ? { raiz: p.raiz, itens: p.itens } : null); } catch { setPasta(null); }
   }
 
   // o acesso de agora, não o do desenho

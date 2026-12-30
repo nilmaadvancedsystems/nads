@@ -1,8 +1,8 @@
-import { defis } from '@nads/core';
+import { defis, empresas } from '@nads/core';
 import { describe, expect, it } from 'vitest';
-import { camposDe, comAJanela, repetirParaBaixo } from './useJanelaDoDigitado';
+import { camposDe, comAJanela, comOMexido, mexer, repetirParaBaixo, type Mexidos } from './useJanelaDoDigitado';
 import { nomesCurtos } from './resumoDoAnoPdf';
-import { anoDeAbertura, apareceNaDefis, comODigitadoDepois, entregaDefis, valorDaCelula } from './useModuloDefis';
+import { anoDeAbertura, apareceNaDefis, comODigitadoDepois, deixouOSimples, entregaDefis, textoNoCampo, valorDaCelula } from './useModuloDefis';
 
 describe('quais empresas a DEFIS mostra', () => {
   it('só as do Simples; sem regime no cadastro, também', () => {
@@ -17,6 +17,17 @@ describe('a virada do ano', () => {
     expect(apareceNaDefis(regime, 2028)).toBe(false);
     expect(apareceNaDefis(() => '', 2027)).toBe(true);
   });
+  it('a troca de regime sem data não tira a empresa da lista', () => {
+    const { cadastroVazio, definirRegime } = empresas.cadastro;
+    const novo = cadastroVazio('EMPRESA EXEMPLO', 1);
+    const troca = (c: typeof novo, em: string) => definirRegime(c, 'Presumido', 'Ana', new Date(em));
+    const simples = definirRegime(novo, 'Simples', 'Ana', new Date('2024-05-10T12:00:00Z'));
+    expect(['2027-01-10T12:00:00Z', '2026-07-10T12:00:00Z', '2026-01-10T12:00:00Z'].map(em => deixouOSimples(troca(simples, em), [''], 2027))).toEqual([true, true, false]);
+    // o regime que estava era o da lista do escritório ou o do Entregas
+    expect([['Simples'], ['', 'Simples'], ['Real']].map(l => deixouOSimples(troca(novo, '2027-01-10T12:00:00Z'), l, 2027))).toEqual([true, true, false]);
+    // o Entregas mudou e o cadastro não escolheu nada: resta a lista
+    expect([deixouOSimples(undefined, ['Simples', 'Presumido'], 2027), deixouOSimples(undefined, ['Presumido'], 2027), deixouOSimples(novo, [''], 2027)]).toEqual([true, false, false]);
+  });
   it('até março abre no ano que se entrega; o ano do endereço vale', () => {
     expect([new Date(2027, 0, 5), new Date(2027, 2, 31), new Date(2027, 3, 1)].map(d => anoDeAbertura(d, null))).toEqual([2026, 2026, 2027]);
     expect(['2027-02', '2026-11', '2019-01', 'x'].map(c => anoDeAbertura(new Date(2027, 1, 1), c))).toEqual([2027, 2026, 2026, 2026]);
@@ -29,6 +40,7 @@ it('dois sócios com o mesmo primeiro e último nome não ficam iguais no PDF', 
 
 describe('repetir o valor nos meses vazios', () => {
   it('desce o último digitado e não mexe no mês que vem do Alterdata', () => {
+    expect(repetirParaBaixo(['800,00', '0,00', ''], [0, 500, 0])).toEqual(['800,00', '0,00', '800,00']);
     expect(repetirParaBaixo(['', '800,00', '', '', '900,00', ''], [0, 0, 0, 750, 0, 0])).toEqual(['', '800,00', '800,00', '', '900,00', '900,00']);
   });
 });
@@ -62,11 +74,39 @@ describe('o que se digita na célula da planilha', () => {
   });
 });
 
+describe('o campo ao abrir a célula digitada', () => {
+  it('mostra o zero e as casas do percentual; o que não foi digitado fica como está', () => {
+    const P = 'Distribuição de Lucro!D36';
+    const celulas = { 'DRE!AF5': 0, 'DRE!AF6': 80, [P]: valorDaCelula(P, '33,3333') as number };
+    expect(['DRE!AF5', 'DRE!AF6', 'DRE!AF7', P].map(c => textoNoCampo(celulas, c))).toEqual(['0,00', undefined, undefined, '33,3333%']);
+    expect(valorDaCelula(P, textoNoCampo(celulas, P)!)).toBe(celulas[P]);
+  });
+});
+
+describe('duas pessoas na mesma janela', () => {
+  const nada: Mexidos = { aluguel: [], parcelamento: [] };
+  const antes = defis.lerDigitado({ aluguel: { '01': 1000 } });
+  const digitar = (m: Mexidos, i: number, v: string) => mexer(camposDe(antes), m, 'aluguel', comOMexido(camposDe(antes), m).aluguel.map((x, k) => (k === i ? v : x)));
+  it('salvar não apaga o que a outra gravou enquanto isso', () => {
+    const daOutra = defis.lerDigitado({ aluguel: { '01': 1100 }, parcelamento: { '05': 300, '06': 300 }, celulas: { 'DRE!AF6': 70 } });
+    expect(comAJanela(daOutra, digitar(nada, 1, '1.000,00'))).toEqual({ aluguel: { '01': 1100, '02': 1000 }, parcelamento: { '05': 300, '06': 300 }, celulas: { 'DRE!AF6': 70 } });
+  });
+  it('o mês que voltou ao valor gravado não conta como mexido', () => {
+    expect(digitar(digitar(nada, 0, '5,00'), 0, '1.000,00').aluguel[0]).toBeUndefined();
+    expect(digitar(nada, 0, '').aluguel[0]).toBe('');
+  });
+});
+
 describe('a janela do aluguel e do parcelamento', () => {
   const d = defis.lerDigitado({ aluguel: { '01': 500, '02': 600 }, celulas: { 'DRE!AF5': 900, 'DRE!AF6': 0, 'DRE!N3': 40, 'DRE!AI5': 1 } });
   it('mostra o que foi digitado direto na planilha', () => {
-    expect(camposDe(d).aluguel.slice(0, 4)).toEqual(['500,00', '600,00', '900,00', '']);
+    expect(camposDe(d).aluguel.slice(0, 4)).toEqual(['500,00', '600,00', '900,00', '0,00']);
     expect(comAJanela(d, camposDe(d))).toEqual(d);
+  });
+  it('apagar o zero digitado volta o valor calculado', () => {
+    const campos = camposDe(d);
+    campos.aluguel[3] = '';
+    expect('DRE!AF6' in comAJanela(d, campos).celulas).toBe(false);
   });
   it('o mês mudado na janela vale no lugar da célula; os outros ficam', () => {
     const campos = camposDe(d);

@@ -191,20 +191,24 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       }
       return estado;
     },
-    async criar(r, anexos) {
+    async criar(r, anexos, idFixo) {
       const por = eu();
       const problema = d.problemaDaTarefa(r);
       if (problema) throw new Error(problema);
       conferirAnexos(null, anexos);
       const ultima = await getDocs(query(collection(db, COLECAO), orderBy('numero', 'desc'), limit(1)));
       const numero = (Number(ultima.docs[0]?.data().numero) || 0) + 1;
-      const ref = doc(collection(db, COLECAO));
+      const ref = idFixo ? doc(db, COLECAO, idFixo) : doc(collection(db, COLECAO));
       const em = new Date().toISOString();
       const t = d.novaComParticipantes(r, { id: ref.id, numero, por, em });
       // o id é o do documento: não vai dentro dele
       const campos: Record<string, unknown> = { ...t, pessoas: d.quemVe(t) };
       delete campos.id;
-      await criarDoc(ref, campos);
+      try { await criarDoc(ref, campos); } catch (e) {
+        // com o id fixo, a recusa pode ser a tarefa que outra aba criou antes (o banco vê uma mudança, que a regra não aceita): já existe
+        if (idFixo && await getDocFromServer(ref).then(s => s.exists(), () => false)) return ref.id;
+        throw e;
+      }
       // os anexos depois do documento (a regra dos pedaços confere quem é da tarefa); a lista só entra com todos no banco
       if (anexos.length) {
         const novos = await subir(ref.id, anexos, por.nome, em);
@@ -214,9 +218,10 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       await reler();
       return ref.id;
     },
-    async salvar(id, mudancas) {
+    async salvar(id, mudadas, descricaoDePartida) {
       const por = eu();
       const antes = await noBanco(id);
+      const mudancas = d.comDescricaoJunta(antes, mudadas, descricaoDePartida);
       // só os campos que a pessoa mudou, sobre a tarefa como está no banco agora (30/10/2026: regravar o rascunho inteiro
       // desfazia o status e o responsável que outra pessoa tinha mudado com o formulário aberto)
       const problema = d.problemaDaTarefa(d.comMudancas(antes, mudancas));

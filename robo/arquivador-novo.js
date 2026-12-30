@@ -1020,7 +1020,17 @@ async function aplicarLote(res, opcoes, ctx) {
     await fs.promises.unlink(de);
   };
   const linhasNi = [];
+  /** O de dentro de um .zip tentado de novo: a cópia igual que a tentativa anterior já deixou em NÃO IDENTIFICADOS, ou null. */
+  const jaNoNi = async (it, buffer) => {
+    const alvo = path.join(ni, it.rel), ext = path.extname(alvo), base = alvo.slice(0, alvo.length - ext.length);
+    for (let k = 0, p = alvo; await existeJa(p); p = base + ' (' + (++k) + ')' + ext) {
+      if ((await fs.promises.stat(p)).size === buffer.length && (await fs.promises.readFile(p)).equals(buffer)) return p;
+    }
+    return null;
+  };
   const moverParaNi = async (it, buffer) => {
+    const antes = buffer ? await jaNoNi(it, buffer) : null;
+    if (antes) { it.movidoPara = antes; return; }
     const alvo = await semSobrescrever(path.join(ni, it.rel));
     linhasNi.push(Object.assign({ arquivo: path.basename(alvo), caminho_relativo: path.dirname(it.rel), status: 'NAO_IDENTIFICADO', motivo: it.motivo, cliente_tentativa: it.cliente, confianca: it.confianca, id_execucao: res.id, timestamp: new Date().toISOString() }, it.chave ? { chave: it.chave } : {}));
     await fs.promises.mkdir(path.dirname(alvo), { recursive: true });

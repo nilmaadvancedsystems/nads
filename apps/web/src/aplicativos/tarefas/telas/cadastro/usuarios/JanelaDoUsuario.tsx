@@ -73,6 +73,8 @@ function ExcluirConta({ vm, p }: { vm: VmUsuarios; p: usuarios.Usuario }) {
 
 const DICA_FINANCEIRO ='Quem é Diretor sempre tem. Os outros, só com a autorização do Diretor.';
 const SempreLigado = () => <span className="badge badge-neutral">Sempre ligado</span>;
+/** a chave de quem só vê (o admin que não é Diretor nem Dono) */
+const SoVer = ({ ligado }: { ligado: boolean }) => <span className="badge badge-neutral">{ligado ? 'Sim' : 'Não'}</span>;
 const DICA_DEV = 'Libera o Modo desenvolvedor no menu do avatar (só ver, sem salvar nada).';
 
 type TopicoDaPessoa = 'cargo' | 'status' | 'papeis' | 'acesso' | 'empresas';
@@ -112,12 +114,13 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
       </div>
     )}>
       {!vm.admin && topico !== 'empresas' && <p className="hint">Só um administrador muda a equipe.</p>}
+      {vm.admin && !vm.mudaEquipe && (topico === 'cargo' || topico === 'papeis' || topico === 'acesso') && <p className="hint">Só o Diretor ou o Dono muda a equipe.</p>}
       {topico === 'empresas' && <EmpresasDaPessoa pessoa={p.nome} />}
       {topico === 'status' && <Cartao titulo="Status"><FormDoStatus key={p.uid} uid={p.uid} travado={!vm.admin} /></Cartao>}
       {topico === 'cargo' && (
         <Cartao titulo="Cargo">
           <Linha rotulo="Departamento">
-            <select className="pessoal-select" value={p.departamento || ''} disabled={!vm.admin} aria-label="Departamento"
+            <select className="pessoal-select" value={p.departamento || ''} disabled={!vm.mudaEquipe} aria-label="Departamento"
               onChange={ev => void vm.mudarCargo(p, (ev.target.value || null) as usuarios.Departamento | null, p.nivel)}>
               <option value="">—</option>
               {vm.departamentos.map(d => <option key={d.id} value={d.id}>{d.rotulo}</option>)}
@@ -128,7 +131,7 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
             <Linha rotulo="Nível" dica="O Dono só deixa de ser pela aba Acesso, ele mesmo."><span>Dono</span></Linha>
           ) : (
             <Linha rotulo="Nível" dica="Diretor também vira administrador.">
-              <select className="pessoal-select" value={p.nivel || ''} disabled={!vm.admin} aria-label="Nível"
+              <select className="pessoal-select" value={p.nivel || ''} disabled={!vm.mudaEquipe} aria-label="Nível"
                 onChange={ev => void vm.mudarCargo(p, p.departamento, (ev.target.value || null) as usuarios.Nivel | null)}>
                 <option value="">—</option>
                 {vm.niveis.map(n => <option key={n.id} value={n.id}>{n.rotulo}</option>)}
@@ -157,6 +160,7 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
             <Linha key={x.id} rotulo={x.rotulo} dica={x.id === 'desenvolvedor' ? DICA_DEV : x.id === 'financeiro' ? DICA_FINANCEIRO : undefined}>
               {x.id === 'financeiro' && usuarios.nivelDeDiretor(p.nivel)
                 ? <SempreLigado />
+                : !vm.mudaEquipe ? <SoVer ligado={p.papeis.includes(x.id)} />
                 : <Interruptor ligado={p.papeis.includes(x.id)} onMudar={() => void vm.alternarPapel(p, x.id)} rotulo={x.rotulo + ' de ' + p.nome} />}
             </Linha>
           ))}
@@ -172,11 +176,13 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
               <EmailDaConta vm={vm} p={p} />
             </Linha>
             <Linha rotulo="Conta ativa">
-              <Interruptor ligado={p.ativo} onMudar={() => void vm.ativar(p)} rotulo={(p.ativo ? 'Desativar ' : 'Ativar ') + p.nome} />
+              {vm.mudaEquipe
+                ? <Interruptor ligado={p.ativo} onMudar={() => void vm.ativar(p)} rotulo={(p.ativo ? 'Desativar ' : 'Ativar ') + p.nome} />
+                : <SoVer ligado={p.ativo} />}
             </Linha>
             <ExcluirConta vm={vm} p={p} />
           </Cartao>
-          {vm.admin && (
+          {vm.mudaEquipe && (
             <Cartao titulo="Senha">
               <Linha rotulo="Nova senha" dica="Vale 24 horas e uma vez só.">
                 {vm.linkDeSenha(p.uid)

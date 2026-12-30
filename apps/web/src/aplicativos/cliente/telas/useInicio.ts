@@ -42,13 +42,15 @@ export function useInicio(casca: DaCasca & { naoVistos: readonly string[]; onWha
   };
 
   // ---------- os impostos do ano (as guias emitidas) ----------
+  // em janeiro ainda não há guia do ano novo (a de dezembro é do ano que passou): fica o ano anterior
+  const doAno = q.totais.total > 0 ? q : qAntes;
   const quadroDoMes = mes.startsWith(ano - 1 + '-') ? qAntes : q, doMesEscolhido = quadroDoMes.meses.find(m => m.competencia === mes);
   const impostos = oculto('inicio.impostos') ? null : mes && q.totais.total + qAntes.totais.total > 0 ? {
     titulo: 'Impostos de ' + mesEscrito, valor: doMesEscolhido?.total || 'Sem guias',
     itens: impostosDoInicio(quadroDoMes.colunas, doMesEscolhido?.impostos ?? []),
-  } : q.totais.total > 0 ? {
-    titulo: 'Impostos em ' + ano, valor: q.totais.total,
-    itens: impostosDoInicio(q.colunas, q.totais.impostos),
+  } : doAno.totais.total > 0 ? {
+    titulo: 'Impostos em ' + doAno.ano, valor: doAno.totais.total,
+    itens: impostosDoInicio(doAno.colunas, doAno.totais.impostos),
   } : null;
 
   // ---------- o limite do regime ----------

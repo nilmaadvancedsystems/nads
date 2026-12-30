@@ -47,6 +47,20 @@ export function prefixoDoReenvio(tipo: string, nome: string): string {
   return guia ? prefixoDoComprovante(guia) : '';
 }
 
+/** o mês escrito no nome do arquivo ("10-2026", "10/2026", "10.2026") */
+const MES_NO_NOME = /(?<!\d)(0[1-9]|1[0-2])[-/.](20\d{2})(?!\d)/;
+
+/** O nome com o mês escrito "10 2026", que competenciaDoEnvio não lê: o nome continua distinguindo um mês do outro. */
+export const semMesLegivel = (nome: string): string => nome.replace(new RegExp(MES_NO_NOME, 'g'), '$1 $2');
+
+/** O arquivo solto, sem prefixo nenhum: o reenvio leva o nome do recusado na frente, e é por ele que a recusa se resolve.
+ *  O mês do recusado não pode valer pelo do arquivo novo (a recusa costuma ser por mês errado); o da Relação do mês fica, é o certo. */
+export function prefixoDoSolto(nome: string): string {
+  const base = nome.trim().replace(/\.[^.\s]{1,10}$/, '').slice(0, 120).trim() + ' - ';
+  // pelo nome recebido: a base já termina em " - ", e "Relação 10-2026 pagamentos.pdf" passaria pela da Relação
+  return /^Relação \d{2}-\d{4} .+? - (?=.)/.test(nome.trim()) ? base : semMesLegivel(base);
+}
+
 /**
  * Qual documento do mês o envio da Área do Cliente baixa (22/11/2026, Documentos do cliente: antes só o extrato baixava,
  * o comprovante nunca baixava e a aplicação baixava o extrato): o extrato, a aplicação (o extrato com o nome começando por
@@ -66,7 +80,7 @@ export function documentoDoEnvio(tipo: string, nome: string): 'extrato' | 'aplic
  */
 export function competenciaDoEnvio(tipo: string, recebidoEm: Date, nome: string): string | null {
   if (!documentoDoEnvio(tipo, nome)) return null;
-  const m = /(?<!\d)(0[1-9]|1[0-2])[-/.](20\d{2})(?!\d)/.exec(String(nome || ''));
+  const m = MES_NO_NOME.exec(String(nome || ''));
   if (m) return m[2] + '-' + m[1];
   const d = new Date(recebidoEm.getFullYear(), recebidoEm.getMonth() - 1, 1);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');

@@ -890,25 +890,45 @@ let guardarEnviado = async (codigo, arquivo) => {
   return require('./envios-do-nads').guardarEnviadoPeloWhatsApp(st.db, require('./drive-arquivos.js').getDrive(), codigo, arquivo);
 };
 
+/** O texto do PDF anexado (o teste troca por um de mentira). */
+let lerTextoDoEnviado = (nome, buffer) => ENVIADO.textoDoArquivo(nome, buffer);
+
+/**
+ * De qual empresa é o anexo. Com uma só possível (a da conversa e as do número), é ela. Com mais de uma, o CNPJ escrito no
+ * PDF decide (30/12/2026: os recibos da GL Materiais saíram pela conversa marcada na outra empresa da mesma pessoa, e iam
+ * para a pasta errada). Número sem empresa: o CNPJ do PDF, se for de um cliente só. '' = não dá para saber.
+ */
+async function empresaDoAnexo(numero, codigo, arquivo) {
+  const possiveis = (await empresasDoNumero(numero, false)).map(e => ({ codigo: e.codigo }));
+  if (codigo && !possiveis.some(e => e.codigo === String(codigo))) possiveis.push({ codigo: String(codigo) });
+  if (possiveis.length === 1) return possiveis[0].codigo;
+  const todas = [];
+  (await require('./clientes-cache').clientesAtivos(st.db)).forEach(d => { const c = d.data() || {}; const cod = String(c.codigoOrigem || '').trim(); if (cod) todas.push({ codigo: cod, cnpj: String(c.documento || c.cnpj || '') }); });
+  const candidatas = possiveis.length ? todas.filter(t => possiveis.some(e => e.codigo === t.codigo)) : todas;
+  if (candidatas.length < 2) return '';   // com uma só, o empresaCerta devolveria ela sem olhar o CNPJ
+  const certa = ENVIADO.empresaCerta(candidatas, await lerTextoDoEnviado(arquivo.nome, arquivo.buffer));
+  return certa ? String(certa.codigo) : '';
+}
+
 /**
  * O arquivo que a equipe anexou na conversa também fica no Drive, em WHATSAPP/ENVIADOS da pasta da empresa (30/12/2026: "o
- * que ta sendo enviado por aqui, nao ta sendo salvo no drive ne?"). Só com a empresa certa: a do pedido, ou a única do
- * número. Com mais de uma, não vai para a pasta errada: fica só no WhatsApp, e o log diz. Nada daqui derruba o envio.
+ * que ta sendo enviado por aqui, nao ta sendo salvo no drive ne?"). Só com a empresa certa (empresaDoAnexo); na dúvida não
+ * vai para a pasta errada: fica só no WhatsApp, e o log diz. Nada daqui derruba o envio.
  */
 /** um de cada vez por empresa: dois anexos juntos não criam a pasta em dobro */
 const filaDoDrive = new Map();
-function noDriveDaEmpresa(numero, codigo, arquivo) {
-  const chave = String(codigo || numero);
-  const esta = (filaDoDrive.get(chave) || Promise.resolve()).then(() => guardarNoDriveDaEmpresa(numero, codigo, arquivo));
-  filaDoDrive.set(chave, esta);
-  void esta.finally(() => { if (filaDoDrive.get(chave) === esta) filaDoDrive.delete(chave); });
+async function noDriveDaEmpresa(numero, codigo, arquivo) {
+  let empresa = '';
+  try { empresa = await empresaDoAnexo(numero, codigo, arquivo); } catch (err) { st.log('whatsapp: o arquivo enviado não foi para o Drive:', err.message); return; }
+  if (!empresa) { st.log('whatsapp: o arquivo ' + arquivo.nome + ' não foi para o Drive: não dá para saber de qual empresa é'); return; }
+  const esta = (filaDoDrive.get(empresa) || Promise.resolve()).then(() => guardarNoDriveDaEmpresa(empresa, arquivo));
+  filaDoDrive.set(empresa, esta);
+  void esta.finally(() => { if (filaDoDrive.get(empresa) === esta) filaDoDrive.delete(empresa); });
   return esta;
 }
-async function guardarNoDriveDaEmpresa(numero, codigo, arquivo) {
+async function guardarNoDriveDaEmpresa(empresa, arquivo) {
   try {
-    const empresas = codigo ? [{ codigo: String(codigo) }] : await empresasDoNumero(numero, false);
-    if (empresas.length !== 1) { if (empresas.length > 1) st.log('whatsapp: o arquivo ' + arquivo.nome + ' não foi para o Drive: o número está em mais de uma empresa'); return; }
-    const r = await guardarEnviado(empresas[0].codigo, arquivo);
+    const r = await guardarEnviado(empresa, arquivo);
     if (r) st.log('whatsapp: arquivo enviado pela equipe ' + (r.jaEstava ? 'já estava no' : 'guardado no') + ' Drive: ' + r.pasta + '/' + r.nomeFinal);
   } catch (err) { st.log('whatsapp: o arquivo enviado não foi para o Drive:', err.message); }
 }
@@ -3744,27 +3764,30 @@ async function doDrive(id) {
   return { nome: String(meta.data.name || 'documento'), mime: String(meta.data.mimeType || 'application/octet-stream'), buffer: Buffer.from(r.data) };
 }
 
-/** o mapa das pastas (driveIndice/raiz: o ano e a lista dos clientes), guardado 10 min: é um documento grande */
-let raizDoMapa = { em: 0, dados: null };
+/** o mapa das pastas de cada ano (drive-indice.js › raizDoAno), guardado 10 min: é um documento grande. ano → { em, dados } */
+const raizDoMapa = new Map();
 
 /**
  * As guias do Fiscal dos meses pedidos, pelo mapa da pasta do cliente (driveIndice/{id} + partes, o mesmo que o robô do
- * Drive mantém): o mesmo filtro da lista curta (guias-do-fiscal.js › guiasDoFiscalNaPasta). Só o ano do mapa (raiz.pastaNome).
+ * Drive mantém): o mesmo filtro da lista curta (guias-do-fiscal.js › guiasDoFiscalNaPasta). Cada mês no mapa do ano dele.
  * Os ids vêm do mapa daquela empresa: nunca um id qualquer do Drive.
  */
 async function guiasDoMapa(e, meses) {
+  const anos = [...new Set(meses.map(m => m.slice(0, 4)))];
+  return [].concat(...await Promise.all(anos.map(ano => guiasDoMapaDoAno(e, ano, meses.filter(m => m.slice(0, 4) === ano)))));
+}
+async function guiasDoMapaDoAno(e, ano, doAno) {
   const db = st.db;
-  if (!raizDoMapa.dados || Date.now() - raizDoMapa.em > 10 * 60000) raizDoMapa = { em: Date.now(), dados: (await db.collection('driveIndice').doc('raiz').get()).data() || {} };
-  const raiz = raizDoMapa.dados;
-  const doAno = meses.filter(m => m.slice(0, 4) === String(raiz.pastaNome || ''));
-  if (!doAno.length) return [];
+  const di = require('./drive-indice');
+  let guardado = raizDoMapa.get(ano);
+  if (!guardado || Date.now() - guardado.em > 10 * 60000) { guardado = { em: Date.now(), dados: (await di.raizDoAno(db, ano)) || {} }; raizDoMapa.set(ano, guardado); }
+  const raiz = guardado.dados;
   const cli = (raiz.clientes || []).find(x => String(x.codigo == null ? '' : x.codigo).trim() === String(e.codigo));
   if (!cli || !cli.id) return [];
   const ref = db.collection('driveIndice').doc(cli.id);
   const partes = Math.min(Number(((await ref.get()).data() || {}).partes || 0), 20);
   const itens = [];
   for (let n = 0; n < partes; n++) itens.push(...((((await ref.collection('partes').doc(String(n)).get()).data()) || {}).itens || []));
-  const di = require('./drive-indice');
   const porMes = require('./guias-do-fiscal').guiasDoFiscalNaPasta(itens, cli.id, di.caminhos, di.chaveDeNome);
   return doAno.filter(m => porMes.has(m)).map(m => ({ competencia: m, enviadoEm: '', arquivos: porMes.get(m).map(a => ({ nome: a.n, id: a.i })) }));
 }
@@ -4003,7 +4026,7 @@ async function atenderComando(p) {
  * Só para o teste (robo/teste-whatsapp.js): um banco e um socket de mentira, as chaves do teste, os arquivos numa pasta
  * temporária e sem a espera entre as mensagens. Nunca chamado pelo vigia.
  */
-function prepararParaOTeste({ pixFalso, nadszapFechado, db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, guardarEnviadoFalso, contatosDoTeste, saberDoTeste, consultoriaDoTeste, legislacaoDoTeste }) {
+function prepararParaOTeste({ pixFalso, nadszapFechado, db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, guardarEnviadoFalso, textoDoEnviadoFalso, contatosDoTeste, saberDoTeste, consultoriaDoTeste, legislacaoDoTeste }) {
   ultimoNome.clear();
   // a base de conhecimento (21/12/2026): sem nada, o rascunho do core (só a carta de balanço aprovada) e a legislação do core
   saber = W.lerSaber(saberDoTeste || null);
@@ -4024,7 +4047,7 @@ function prepararParaOTeste({ pixFalso, nadszapFechado, db, sockFalso, driveFals
   if (transcreverFalso) transcrever = transcreverFalso;
   filaDaConversa = Promise.resolve();
   if (claudeFalso) perguntarAoClaude = claudeFalso;
-  raizDoMapa = { em: 0, dados: null };
+  raizDoMapa.clear();
   documentosGuardados.clear();
   semCorteAte = 0;
   if (leitorFalso) lerAGuia = leitorFalso;
@@ -4056,6 +4079,7 @@ function prepararParaOTeste({ pixFalso, nadszapFechado, db, sockFalso, driveFals
   esperar = esperarFalso || (async () => {});
   if (driveFalso) drive = () => driveFalso;
   guardarEnviado = guardarEnviadoFalso || (async () => null);
+  lerTextoDoEnviado = textoDoEnviadoFalso || (async () => '');
 }
 
 /**

@@ -15,12 +15,17 @@ const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 const idNovo = (pergunta: string) => semAcento(pergunta).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + Date.now().toString(36);
 
 export function BaseDaIa() {
-  const { itens, erro, setErro, gravando, podeMexer, marca, guardar, aprovar, aprovarVarios, apagar } = useBaseDaIa();
+  const { itens, erro, setErro, gravando, lerDeNovo, podeMexer, marca, guardar, aprovar, aprovarVarios, apagar } = useBaseDaIa();
   const id = useId();
   const [busca, setBusca] = useState('');
   const [editando, setEditando] = useState<robos.ItemDoSaber | null>(null);
 
-  if (!itens) return <p className="zap-dica">Lendo a base…</p>;
+  if (!itens) return !erro ? <p className="zap-dica">Lendo a base…</p> : (
+    <>
+      <p className="zap-erro" role="alert">{erro}</p>
+      <div className="zap-cartao"><button type="button" className="zap-opcao zap-config-item" onClick={lerDeNovo}><IconeDoZap nome="reiniciar" /><span>Tentar de novo</span></button></div>
+    </>
+  );
 
   if (editando) {
     const d = editando;

@@ -72,6 +72,7 @@ export function useConfiguracaoLcdpr() {
       } catch (e) { aviso({ tom: 'erro', titulo: 'Backup inválido', texto: e instanceof Error ? e.message : String(e) }); }
     },
     async limparLancamentos() {
+      if (!s.carregado) { aviso({ tom: 'erro', titulo: 'Os meses abertos ainda não chegaram do banco', texto: s.erro || 'Tente de novo em um instante.' }); return; }
       const ok = await modal({
         icone: 'alert', titulo: 'Excluir todos os lançamentos de ' + s.meses.map(formatos.rot).join(', ') + '?', texto: 'Saem dos meses abertos. As regras, os cadastros e os outros meses continuam. As notas de outros meses pagas nestes e as parcelas também ficam.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir tudo', valor: true, variante: 'btn-danger' }],

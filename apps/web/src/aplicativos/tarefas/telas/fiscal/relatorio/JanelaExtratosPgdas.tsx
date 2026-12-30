@@ -27,7 +27,7 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
   const [topico, setTopico] = useState<'extratos'>('extratos');
   const comPdf = vm.lista.filter(x => x.pdf).length;
   // sem o cliente no Cadastro (os que já foram enviados não contam)
-  const deFora = vm.lista.filter(x => x.pdf && !vm.enviados.has(x.id)).length - vm.paraEnviar;
+  const deFora = vm.lista.filter(x => x.pdf && !x.codigo && !vm.enviados.has(x.id)).length;
   return (
     <JanelaLateral rotulo="Extratos do PGDAS-D" topico={topico} mudar={setTopico} fechar={fechar} classe="fgts-janela guias-janela"
       topicos={[{ id: 'extratos', rotulo: 'Extratos', icone: 'relatorio', contador: vm.lista.length }]}
@@ -91,7 +91,9 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
                       {x.codigo > 0 && !x.email && <span className="fraco">sem e-mail no cadastro</span>}
                       <Conferencia x={x} />
                     </td>
-                    <td>{x.periodo || '—'}{x.rascunho && x.pdf ? <span className="badge badge-warn" title="A regra do IBS/CBS de 2026 ainda não foi validada pelo Fiscal">Rascunho</span> : null}{vm.enviados.has(x.id) && <span className="badge badge-ok">Enviado</span>}</td>
+                    <td>{x.periodo || '—'}{x.rascunho && x.pdf ? <span className="badge badge-warn" title={'A regra do IBS/CBS de ' + x.periodo.slice(-4) + ' ainda não foi validada: vai só para o escritório'}>Rascunho</span> : null}{vm.enviados.has(x.id) && <span className="badge badge-ok">Enviado</span>}
+                      {vm.repetidos.has(x.id) && <span className="badge badge-neutral" title="O mesmo extrato já está na lista: só um é enviado">Repetido</span>}
+                      {vm.emConflito.has(x.id) && <span className="badge badge-warn" title="Há outro extrato deste cliente e mês, com outra apuração. Tire um da lista para enviar o outro.">Dois do mesmo mês: tire um</span>}</td>
                     <td className="num">{x.pdf || !x.erro ? formatos.reais(x.rbt12) : ''}</td>
                     <td className="num">{x.das != null ? formatos.reais(x.das) + (x.vencimento ? ' · ' + x.vencimento : '') : ''}</td>
                     <td className="dp-tabela-acao">

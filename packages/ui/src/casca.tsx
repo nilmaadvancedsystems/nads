@@ -537,7 +537,7 @@ export function Casca(p: {
             {versaoNova && !oculta && (
               <div className="versao-card" role="status">
                 <b>Saiu a versão {versaoNova}</b>
-                <span className="hint">{espera || 'Atualize quando quiser: nada do que você fez na tela se perde.'}</span>
+                <span className="hint">{espera || 'Atualize quando quiser: o que você digitou volta depois.'}</span>
                 <button type="button" className="btn btn-primary" disabled={!!espera} title={espera || undefined} onClick={atualizarVersao}>Atualizar</button>
               </div>
             )}

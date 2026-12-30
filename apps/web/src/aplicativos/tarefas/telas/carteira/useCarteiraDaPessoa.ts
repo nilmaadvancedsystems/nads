@@ -96,8 +96,8 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
       const br = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
       const linhas: { data: string; l: (string | number)[] }[] = [
         ...lista.map(c => ({ data: c.data, l: [br(c.data), semCnpjNoNome(c.cliente), c.porte || '', 'Comissão · ' + c.descricao, c.oculta ? '' : c.valor,
-          c.situacao === 'paga' ? 'Paga' + (c.pagoEm ? ' em ' + br(c.pagoEm) : '') : c.situacao === 'recusada' ? 'Recusada' + (c.motivo ? ': ' + c.motivo : '') : 'A receber'] })),
-        ...docsNaLista.map(d => ({ data: d.enviadoEm.slice(0, 10), l: [br(d.enviadoEm), '', '', d.tipo === 'holerite' ? 'Salário · holerite' : carteira.rotuloDoDocumento(d.tipo), d.valor ?? '',
+          c.situacao === 'paga' ? 'Paga' + (c.pagoEm ? ' em ' + br(formatos.diaEmBrasilia(c.pagoEm)) : '') : c.situacao === 'recusada' ? 'Recusada' + (c.motivo ? ': ' + c.motivo : '') : 'A receber'] })),
+        ...docsNaLista.map(d => ({ data: formatos.diaEmBrasilia(d.enviadoEm), l: [br(formatos.diaEmBrasilia(d.enviadoEm)), '', '', d.tipo === 'holerite' ? 'Salário · holerite' : carteira.rotuloDoDocumento(d.tipo), d.valor ?? '',
           comBaixa && d.tipo === 'holerite' ? (baixa.pago ? 'Pago' + (baixa.como === 'caixa' ? ' pelo Caixa' : '') + (baixa.pagoEm ? ' em ' + br(baixa.pagoEm) : '') : 'A receber') : 'Anexo: ' + d.arquivo] })),
         ...pagsNaLista.map(p => ({ data: p.pago && p.pagoEm ? p.pagoEm : p.vencimento, l: [br(p.pago && p.pagoEm ? p.pagoEm : p.vencimento), '', '', p.rotulo, p.pago ? p.valorPago ?? p.valor : p.valor, p.pago ? 'Pago' : 'A receber'] })),
         ...materiaisDoMes.map(x => ({ data: x.data, l: [br(x.data), x.cliente, '', 'Materiais · ' + x.nome + ' × ' + x.quantidade, '', 'Registrado'] })),
@@ -109,7 +109,7 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
     extratoDeComissoes() {
       const br = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
       const linhas = [...lista].sort((a, b) => a.data.localeCompare(b.data)).map(c => [br(c.data), semCnpjNoNome(c.cliente), c.porte || '', c.descricao, c.oculta ? '' : c.valor,
-        c.situacao === 'paga' ? 'Paga' + (c.pagoEm ? ' em ' + br(c.pagoEm) : '') : c.situacao === 'recusada' ? 'Recusada' : 'A receber']);
+        c.situacao === 'paga' ? 'Paga' + (c.pagoEm ? ' em ' + br(formatos.diaEmBrasilia(c.pagoEm)) : '') : c.situacao === 'recusada' ? 'Recusada' : 'A receber']);
       return { bytes: tf.planilhaXlsx('Comissões', ['Data', 'Cliente', 'Porte', 'Serviço', 'Comissão', 'Status'], linhas), nome: 'Extrato de comissões ' + carteira.mesPorExtenso(m.mes) + '.xlsx' };
     },
     /** os ⋯ da tabela (19/11/2026: "coloca a opcao de editar e excluir, um 3 pontinhos"): só a comissão ainda lançada muda ou sai */
@@ -310,10 +310,12 @@ export function useJanelaDosServicos(fechar: () => void) {
       const dir = ordem?.coluna === coluna && ordem.dir === 'asc' ? 'desc' : 'asc';
       setOrdem({ coluna, dir, ids: ordenarServicos(atual, coluna, dir).map(s => s.id) });
     },
-    mudar: (id: string, campo: 'nome' | 'percentual' | 'valor', v: string) => setLista(atual.map(s => (s.id === id ? { ...s, [campo]: v } : s))),
-    tirar: (id: string) => setLista(atual.filter(s => s.id !== id)),
+    // antes de a lista chegar, nada muda: a tela ficaria só com a linha nova e o Salvar apagaria os outros serviços
+    mudar: (id: string, campo: 'nome' | 'percentual' | 'valor', v: string) => { if (salvos.carregada) setLista(atual.map(s => (s.id === id ? { ...s, [campo]: v } : s))); },
+    tirar: (id: string) => { if (salvos.carregada) setLista(atual.filter(s => s.id !== id)); },
     /** a linha nova, vazia, no fim (26/11/2026: "um botao de adicionar abaixo"): o id dela, para a tela pôr o cursor no nome */
     adicionar() {
+      if (!salvos.carregada) return '';
       const s = carteira.novoServico(comoServicos(), 'servico');
       setLista([...atual, { id: s.id, nome: '', percentual: '', valor: '' }]);
       return s.id;

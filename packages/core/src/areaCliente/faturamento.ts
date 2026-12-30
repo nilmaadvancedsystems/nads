@@ -252,7 +252,8 @@ export function planilhaDoFaturamento(empresa: { nome: string; meses: readonly M
       if (cel) cel.z = FORMATO_REAIS;
     }
   });
-  ws['!cols'] = [{ wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 8 }, { wch: 11 }, { wch: 16 }, { wch: 13 }];
+  // uma largura por coluna do cabeçalho (sem a da NFS-e, as outras andavam uma para trás)
+  ws['!cols'] = [{ wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 8 }, { wch: 11 }, { wch: 16 }, { wch: 13 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Faturamento');
   return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);

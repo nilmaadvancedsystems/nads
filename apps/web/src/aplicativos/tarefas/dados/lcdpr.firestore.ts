@@ -5,20 +5,51 @@
 // de pagamento lembrada de cada fornecedor em lcdprEmpresas/{empresa} ({ contas }). As mudanças seguidas no mês (classificar
 // linha a linha) vão juntas, de segundo em segundo: o disjuntor de gravação para o documento com mais de 400 em 15 min.
 import { lcdpr } from '@nads/core';
-import { addDoc as addDocBruto, collection, deleteDoc, doc, onSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, deleteDoc, doc, onSnapshot, type DocumentSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
-import { FOLHA_JA_LANCADA, NOTA_SUMIU, SEM_O_PC, type FolhaNoBanco, type RascunhoSalvo, type RascunhosNoBanco, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
+import { ouvirInsistindo } from './ouvirInsistindo.firestore';
+import { CONTAS_NAO_CHEGARAM, FOLHA_JA_LANCADA, MES_NAO_CHEGOU, NOTA_SUMIU, REGRAS_NAO_CHEGARAM, SEM_CONEXAO, SEM_O_PC, type FolhaNoBanco, type RascunhoSalvo, type RascunhosNoBanco, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const runTransaction = guardar(runTransactionBruto) as typeof runTransactionBruto;
 // o pedido ao robô (a leitura à mão): no modo desenvolvedor é recusado, como todo pedido que dispara ação
 const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 
-const erroDe = (err: Error) => (/permission|insufficient/i.test(err.message) ? 'A regra do banco só deixa o admin e o Fiscal lerem e gravarem o LCDPR.' : err.message);
+const negada = (err: Error) => /permission|insufficient|unauthenticated/i.test(err.message);
+const erroDe = (err: Error) => (negada(err) ? 'A regra do banco só deixa o admin e o Fiscal lerem e gravarem o LCDPR.' : err.message);
 /** quanto a página espera o Claude do PC pegar (a tela manda 3 por vez e o PC lê 2 por vez, ~5 s cada) e ler */
 const ESPERA_DO_PC_MS = 60_000;
 const ESPERA_DA_LEITURA_MS = 90_000;
+
+/** de quanto em quanto tempo ouve de novo: a escuta que deu erro (ela morre) e a que ficou sem resposta do servidor */
+const RELIGAR_DEPOIS_DE_ERRO_MS = 60_000;
+const RELIGAR_SEM_CONEXAO_MS = 15_000;
+
+/**
+ * Ouve um documento que a tela depois grava inteiro (30/12/2026: o mês que não abriu aparecia vazio, e o Novo lançamento
+ * apagava o mês no banco). chegou: só com a resposta de verdade (o documento, ou o servidor dizendo que ele não existe).
+ * naoDeu: o erro, ou o "não existe" que veio só do guardado neste computador. Nos dois, ouve de novo sozinho.
+ */
+function ouvirDocumento(caminho: string[], chegou: (s: DocumentSnapshot) => void, naoDeu: (msg: string) => void) {
+  const [colecao, ...resto] = caminho;
+  let parar = () => {};
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const ouvir = () => {
+    parar = ouvirInsistindo(doc(bancoDoEntregas(), colecao, ...resto), s => {
+      clearTimeout(relogio);
+      if (!s.exists() && s.metadata.fromCache) { naoDeu(SEM_CONEXAO); religar(RELIGAR_SEM_CONEXAO_MS); return; }
+      chegou(s);
+    }, e => {
+      const err = e instanceof Error ? e : new Error(String(e));
+      naoDeu(erroDe(err));
+      // a negada o ouvirInsistindo já tenta de novo a cada minuto
+      if (!negada(err)) religar(RELIGAR_DEPOIS_DE_ERRO_MS);
+    });
+  };
+  const religar = (ms: number) => { clearTimeout(relogio); relogio = setTimeout(() => { parar(); ouvir(); }, ms); };
+  ouvir();
+}
 
 /** A imagem em base64 (sem o "data:...;base64,"). */
 function base64DoBlob(b: Blob): Promise<string> {
@@ -46,6 +77,8 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   let estado: ConfigDoLcdpr = { carregada: false, config: lcdpr.configPadrao(), semDocumento: false, erro: '' };
   let ouvindo = false;
+  /** as regras chegaram do banco (a tela sai da espera também no erro, com tudo desligado) */
+  let configChegou = false;
   const meses = new Map<string, { estado: MesNoBanco; pendente: lcdpr.MesDoLcdpr | null; relogio: ReturnType<typeof setTimeout> | null }>();
   const contas = new Map<number, ContasNoBanco>();
   const cadastros = new Map<number, CadastrosNoBanco>();
@@ -113,14 +146,16 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
     config() {
       if (!ouvindo) {
         ouvindo = true;
-        onSnapshot(doc(db, 'lcdpr', 'config'), s => {
+        ouvirDocumento(['lcdpr', 'config'], s => {
+          configChegou = true;
           estado = { carregada: true, config: lcdpr.configDoDocumento(s.data()), semDocumento: !s.exists(), erro: '' };
           mudou();
-        }, err => { estado = { ...estado, carregada: true, erro: erroDe(err) }; mudou(); });
+        }, erro => { if (configChegou && erro === SEM_CONEXAO) return; estado = { ...estado, carregada: true, erro }; mudou(); });
       }
       return estado;
     },
     async salvar(c) {
+      if (!configChegou) throw new Error(REGRAS_NAO_CHEGARAM);
       try {
         await setDoc(doc(db, 'lcdpr', 'config'), lcdpr.documentoDaConfig(c));
       } catch (e) {
@@ -135,16 +170,22 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
         estado: { carregado: false, mes: lcdpr.mesVazio(empresa, competencia), salvando: false, erro: '' }, pendente: null, relogio: null,
       };
       meses.set(k, m);
-      onSnapshot(doc(db, 'lcdprEmpresas', String(empresa), 'meses', competencia), s => {
+      ouvirDocumento(['lcdprEmpresas', String(empresa), 'meses', competencia], s => {
         m.estado = { carregado: true, mes: lcdpr.mesDoDocumento(s.data(), empresa, competencia), salvando: false, erro: '' };
         mudou();
-      }, err => { m.estado = { ...m.estado, carregado: true, erro: erroDe(err) }; mudou(); });
+      }, erro => {
+        // o erro não marca como carregado; o mês que já tinha chegado continua como estava (e sem rede ele segue valendo)
+        if (m.estado.erro === erro || (m.estado.carregado && erro === SEM_CONEXAO)) return;
+        m.estado = { ...m.estado, erro };
+        mudou();
+      });
       return m.estado;
     },
     salvarMes(novo, aoFalhar) {
       const k = novo.empresa + '_' + novo.competencia;
       const m = meses.get(k);
-      if (!m) return;
+      // o mês é gravado inteiro: sem ele ter chegado, iria só o lançamento novo e o resto sumiria do banco
+      if (!m?.estado.carregado) { aoFalhar(MES_NAO_CHEGOU); return; }
       m.pendente = { ...novo, atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100) };
       mudou();
       if (m.relogio) return;
@@ -195,11 +236,13 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
       if (ja) return ja;
       const c: ContasNoBanco = { carregadas: false, contas: {} };
       contas.set(empresa, c);
-      onSnapshot(doc(db, 'lcdprEmpresas', String(empresa)), s => { contas.set(empresa, { carregadas: true, contas: lcdpr.contasDoDocumento(s.data()) }); mudou(); },
-        () => { contas.set(empresa, { carregadas: true, contas: {} }); mudou(); });
+      ouvirDocumento(['lcdprEmpresas', String(empresa)], s => { contas.set(empresa, { carregadas: true, contas: lcdpr.contasDoDocumento(s.data()) }); mudou(); },
+        // sem elas, as notas só não vêm com a conta do fornecedor; e salvarContas não grava por cima
+        () => undefined);
       return c;
     },
     async salvarContas(empresa, novas) {
+      if (!contas.get(empresa)?.carregadas) throw new Error(CONTAS_NAO_CHEGARAM);
       contas.set(empresa, { carregadas: true, contas: novas });
       mudou();
       try {

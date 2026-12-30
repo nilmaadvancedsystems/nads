@@ -32,11 +32,12 @@ describe('ler o certificado A1', () => {
     expect(await lerCertificado(arquivo, '1234')).toEqual({ ok: true, validade: '2027-03-15', titular: 'EMPRESA TESTE LTDA', documento: '12345678000190' });
   });
   it('com a senha errada: avisa', async () => {
-    const r = await lerCertificado(arquivo, 'errada');
-    expect(r.ok).toBe(false);
+    expect(await lerCertificado(arquivo, 'errada')).toEqual({ ok: false, erro: 'A senha não abre o certificado.', senhaErrada: true });
   });
   it('um arquivo que não é certificado: avisa', async () => {
-    expect((await lerCertificado(btoa('não é pfx'), '1234')).ok).toBe(false);
+    const r = await lerCertificado(btoa('não é pfx'), '1234');
+    expect(r.ok).toBe(false);
+    expect(r).not.toHaveProperty('senhaErrada');
   });
 }, 30000);
 

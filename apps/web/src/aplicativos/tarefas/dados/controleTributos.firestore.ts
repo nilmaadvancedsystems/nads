@@ -50,8 +50,8 @@ export function criarControleTributosFirestore(quem: () => string): RepoControle
       onSnapshot(query(collection(db, 'controleTributos'), where('competencia', '==', competencia)), s => {
         const linhas = new Map<number, t.LinhaDoControle>();
         for (const d of s.docs) { const l = linhaDoDocumento(d.data()); if (l) linhas.set(l.codigo, l); }
-        por({ carregada: true, linhas });
-      }, () => por({ carregada: true }));
+        por({ carregada: true, falhou: false, linhas });
+      }, () => por({ carregada: true, falhou: true }));
       for (const g of t.GRUPOS_DO_CONTROLE) {
         onSnapshot(doc(db, 'controleTributosFolha', t.idDaFolhaDoControle(competencia, g.id)),
           s => por({ folhas: new Map((meses.get(competencia) as ControleDoMes).folhas).set(g.id, folhaDoDocumento(s.data())) }), () => undefined);

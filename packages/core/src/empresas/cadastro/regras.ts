@@ -1303,6 +1303,21 @@ export function mudarRelacaoEmBloco(c: CadastroDaEmpresa, m: RelacaoEmBloco, por
   return registrar({ ...c, ...(liga ? { relacaoNaArea: m.ligada } : {}), ...(m.desmarcados ? { relacaoDesmarcados: m.desmarcados } : {}), ...(m.extras ? { relacaoExtras: m.extras } : {}) }, por, agora, 'Relação de documentos', detalhe);
 }
 
+/** Os campos do cadastro que a configuração em bloco muda. */
+export type RelacaoGravada = Pick<CadastroDaEmpresa, 'relacaoNaArea' | 'relacaoDesmarcados' | 'relacaoExtras'>;
+/** O Desfazer do bloco sobre o cadastro como ele está agora: tira o que o bloco pôs e devolve o que ele tirou; o resto fica. */
+export function inversoDoBloco(atual: RelacaoGravada, antes: RelacaoGravada, depois: RelacaoGravada): RelacaoEmBloco {
+  const voltar = (agora: readonly string[] = [], a: readonly string[] = [], d: readonly string[] = []) => {
+    const ficam = agora.filter(x => a.includes(x) || !d.includes(x));
+    return [...ficam, ...a.filter(x => !d.includes(x) && !ficam.includes(x))];
+  };
+  return {
+    ...(relacaoLigada(antes) === relacaoLigada(depois) ? {} : { ligada: relacaoLigada(antes) }),
+    desmarcados: voltar(atual.relacaoDesmarcados, antes.relacaoDesmarcados, depois.relacaoDesmarcados),
+    extras: voltar(atual.relacaoExtras, antes.relacaoExtras, depois.relacaoExtras),
+  };
+}
+
 /** O visto da equipe num item da relação, no mês (29/12/2026: "checar esses itens no nads"). */
 export function conferirNaRelacao(c: CadastroDaEmpresa, competencia: string, item: { id: string; rotulo: string }, conferido: boolean, por: string, agora: Date): CadastroDaEmpresa {
   const chave = competencia + ':' + item.id;

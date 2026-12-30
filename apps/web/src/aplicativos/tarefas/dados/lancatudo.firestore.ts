@@ -5,10 +5,11 @@
 // Carrega só a empresa e o mês abertos (dois documentos ouvidos); grava o documento inteiro, com quem e quando. A tela já
 // mostra a mudança na hora (o estado local vai antes da resposta do banco). No modo desenvolvedor, a gravação é fingida.
 import { escutasDoBanco, formatos, lancatudo } from '@nads/core';
-import { deleteField, doc, getDoc, setDoc as setDocBruto } from 'firebase/firestore';
+import { deleteField, doc, getDoc, setDoc as setDocBruto, type DocumentReference, type DocumentSnapshot } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoContabil, COLECAO_EXTRATOR, gravarInsistindo } from './bancoDoContabil.firestore';
 import { ouvirInsistindo } from './ouvirInsistindo.firestore';
+import { SEM_CONEXAO } from './lcdpr';
 import type { ConfigNoBanco, MesNoBanco, RepoLancatudo, ResumoDoBanco, ResumosNoBanco } from './lancatudo';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
@@ -17,6 +18,28 @@ const erroDe = (e: Error) => 'Não deu para salvar no banco: ' + e.message;
 // a escuta que deu erro (cota, permissão) está morta: religa ao ser lida de novo, mas no máximo uma vez por minuto, para
 // não abrir uma escuta nova a cada desenho da tela (17/12/2026)
 const RELIGAR_DEPOIS_DE_ERRO_MS = 60 * 1000;
+/** de quanto em quanto tempo ouve de novo o documento que ficou sem resposta do servidor */
+const RELIGAR_SEM_CONEXAO_MS = 15 * 1000;
+
+/**
+ * Ouve um documento que a tela depois grava inteiro (30/12/2026, como no LCDPR: sem rede, o mês nunca aberto neste computador
+ * aparecia vazio, e a próxima gravação apagava o do banco). chegou: só com a resposta de verdade (o documento, ou o servidor
+ * dizendo que ele não existe). semConexao: o "não existe" que veio só do guardado; ouve de novo sozinho, no lugar da antiga.
+ */
+function ouvirDocumento(ref: DocumentReference, chegou: (s: DocumentSnapshot) => void, semConexao: () => void, falhou: (e: unknown) => void): () => void {
+  let parar = () => {};
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const ouvir = () => {
+    parar = ouvirInsistindo(ref, s => {
+      clearTimeout(relogio);
+      if (s.exists() || !s.metadata.fromCache) { chegou(s); return; }
+      relogio = setTimeout(() => { parar(); ouvir(); }, RELIGAR_SEM_CONEXAO_MS);
+      semConexao();
+    }, e => { clearTimeout(relogio); falhou(e); });
+  };
+  ouvir();
+  return () => { clearTimeout(relogio); parar(); };
+}
 
 export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
   const db = bancoDoContabil();
@@ -78,10 +101,16 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
       if (!precisaAbrir(chave, !!ja)) return ja!;
       const c: ConfigNoBanco = ja || { carregada: false, config: lancatudo.configVazia(), erro: '' };
       configs.set(empresa, c);
-      const parar = ouvirInsistindo(ref(empresa, 'config'), s => {
+      const parar = ouvirDocumento(ref(empresa, 'config'), s => {
         const nova = { carregada: true, config: lancatudo.configDoDocumento(s.data()), erro: '' };
         configs.set(empresa, nova);
         if (!s.metadata.hasPendingWrites) configsFirmes.set(empresa, nova);
+        mudou();
+      }, () => {
+        // o que já tinha chegado fica, com o carregada: só o aviso
+        const atual = configs.get(empresa) ?? c;
+        if (atual.erro === SEM_CONEXAO) return;
+        configs.set(empresa, { ...atual, erro: SEM_CONEXAO });
         mudou();
       }, e => {
         // o erro NÃO marca como carregada (17/12/2026, PD-2): com a config vazia por carregada, a próxima gravação
@@ -126,10 +155,16 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
       if (!precisaAbrir(chave, !!ja)) return ja!;
       const m: MesNoBanco = ja || { carregado: false, mes: lancatudo.mesVazio(competencia), erro: '' };
       meses.set(k, m);
-      const parar = ouvirInsistindo(ref(empresa, competencia), s => {
+      const parar = ouvirDocumento(ref(empresa, competencia), s => {
         const novo = { carregado: true, mes: lancatudo.mesDoDocumento(s.data(), competencia), erro: '' };
         meses.set(k, novo);
         if (!s.metadata.hasPendingWrites) mesesFirmes.set(k, novo);
+        mudou();
+      }, () => {
+        // o que já tinha chegado fica, com o carregado: só o aviso
+        const atual = meses.get(k) ?? m;
+        if (atual.erro === SEM_CONEXAO) return;
+        meses.set(k, { ...atual, erro: SEM_CONEXAO });
         mudou();
       }, e => {
         // o erro NÃO marca como carregado (17/12/2026, PD-2): o mês vazio por carregado apagava decisões e exportações

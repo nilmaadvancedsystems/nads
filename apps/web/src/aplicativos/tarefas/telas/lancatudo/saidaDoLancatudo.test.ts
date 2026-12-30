@@ -59,6 +59,30 @@ describe('saidaParaOSistema (F2)', () => {
   });
 });
 
+// 30/12/2026: a releitura do extrato muda o texto da linha, a chave muda junto e a linha já exportada volta como nova
+describe('a exportada que mudou no extrato', () => {
+  const foram = (...chaves: string[]) => lt.registrarExportacao(lt.mesVazio('2026-12'), { em: '2026-12-10T13:00:00.000Z', por: 'Ana', banco: 'sicoob', quantidade: chaves.length, destino: 'arquivo', chaves });
+  it('avisa antes de exportar, junto das que já foram ou sozinho', () => {
+    const agora = [linha('a'), linha('b2')];
+    expect(saidaParaOSistema(foram('a', 'b'), 'sicoob', 'alterdata', agora, agora).aviso)
+      .toBe('1 já foi para o Alterdata em 10/12; vai só a nova; 1 já exportada mudou no extrato: confira se não está entre as novas');
+    const todasMudaram = [linha('a2'), linha('b2')];
+    const s = saidaParaOSistema(foram('a', 'b'), 'sicoob', 'alterdata', todasMudaram, todasMudaram);
+    expect(s.aviso).toBe('2 já exportadas mudaram no extrato: confira se não estão entre as novas');
+    // só avisa: as novas continuam saindo
+    expect(s.novas.map(l => l.chave)).toEqual(['a2', 'b2']);
+    expect(s.motivo).toBe('');
+  });
+  it('a exportada que foi tirada ou já está no razão continua no extrato: sem aviso', () => {
+    const todas = [linha('a'), linha('b', { situacao: 'no-razao' }), linha('c')];
+    expect(saidaParaOSistema(foram('a', 'b'), 'sicoob', 'alterdata', [todas[0], todas[2]], todas).aviso).toBe('1 já foi para o Alterdata em 10/12; vai só a nova');
+  });
+  it('sem linha nova, ou exportada para o outro sistema: sem aviso', () => {
+    expect(saidaParaOSistema(foram('a', 'b'), 'sicoob', 'alterdata', [linha('a')], [linha('a')]).aviso).toBe('');
+    expect(saidaParaOSistema(foram('a', 'b'), 'sicoob', 'sci', [linha('a')], [linha('a')]).aviso).toBe('');
+  });
+});
+
 describe('participantesDosLancamentos (F3)', () => {
   it('um por lançamento, na ordem do .xls: o do comprovante, senão o do histórico (nunca o da empresa)', () => {
     const ls = [

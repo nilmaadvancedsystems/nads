@@ -5,7 +5,10 @@ import type { tarefas as t } from '@nads/core';
 
 export interface ControleDoMes {
   carregada: boolean;
+  /** a leitura das linhas deu erro: a tela abre, mas gravar passaria por cima do que está no banco */
+  falhou?: boolean;
   linhas: ReadonlyMap<number, t.LinhaDoControle>;
+  /** só os grupos já lidos (o que não tem folha no banco entra vazio) */
   folhas: ReadonlyMap<t.GrupoDoControleId, t.FolhaDoControle>;
 }
 
@@ -25,7 +28,8 @@ export function criarControleTributosMemoria(): RepoControleTributos {
   let ver = 0;
   const ouvintes = new Set<() => void>();
   const meses = new Map<string, ControleDoMes>();
-  const mes = (c: string) => meses.get(c) || { carregada: true, linhas: new Map(), folhas: new Map() };
+  // nos exemplos, as folhas já nascem lidas
+  const mes = (c: string): ControleDoMes => meses.get(c) || { carregada: true, linhas: new Map(), folhas: new Map([['sn', FOLHA_VAZIA], ['lp', FOLHA_VAZIA]]) };
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   return {
     exemplos: true,

@@ -179,7 +179,7 @@ function Editar({ l, plano, salvar, cancelar }: { l: sci.LancamentoSci; plano: s
     </label>
   );
   function pronto() {
-    const data = sci.dataDoTexto(c.data, Number(l.data.slice(0, 4)));
+    const data = sci.dataDoTexto(c.data, sci.anoDaDataCurta(l.data));
     const valor = sci.valorDoTexto(c.valor);
     if (!data) return setErro('A data não é válida.');
     if (isNaN(valor) || valor <= 0) return setErro('O valor não é válido.');

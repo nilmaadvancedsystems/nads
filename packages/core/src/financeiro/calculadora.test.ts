@@ -37,6 +37,14 @@ describe('a calculadora', () => {
     expect(digitar('200-25%=').visor).toBe('150');
     expect(digitar('200*10%=').visor).toBe('20');
   });
+  it('percentual no meio da conta: o operador seguinte fecha a conta, não a troca', () => {
+    expect(digitar('200+10%+5=').visor).toBe('225');
+    expect(digitar('200-10%-5=').visor).toBe('175');
+    expect(digitar('200*10%+5=').visor).toBe('25');
+    // logo depois de um operador, outro continua só trocando
+    expect(digitar('5+-3=').visor).toBe('2');
+    expect(digitar('200+10%+-5=').visor).toBe('215');
+  });
   it('apagar, sinal e vírgula', () => {
     expect(digitar('123').visor).toBe('123');
     let e = calcular(digitar('123'), { tipo: 'apagar' });

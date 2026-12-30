@@ -182,7 +182,7 @@ function EnviarImpostos({ vm }: { vm: ReturnType<typeof useEnviarDoSetor> }) {
       {v.lista.length > 0 && (
         <ul className="ent-linhas setor-impostos">
           {v.lista.map(x => (
-            <li key={x.nome}>
+            <li key={x.nome + x.arquivo.size}>
               <IconeDeArquivo formato="PDF" tamanho={20} />
               <div className="setor-imposto">
                 <b title={x.nome}>{x.nome}</b>
@@ -192,13 +192,13 @@ function EnviarImpostos({ vm }: { vm: ReturnType<typeof useEnviarDoSetor> }) {
                       : <>
                           {x.guia && <span className="fraco">{x.guia}</span>}
                           {x.subindo ? <span className="fraco">{x.empresa?.codigo} · {x.empresa?.nome}</span>
-                            : <BuscaDeEmpresa empresas={v.empresas} escolhida={x.empresa} onEscolher={e => v.setEmpresa(x.nome, e)} />}
+                            : <BuscaDeEmpresa empresas={v.empresas} escolhida={x.empresa} onEscolher={e => v.setEmpresa(x.arquivo, e)} />}
                           {x.erro && <span className="fraco registro-dica-erro" role="alert">{x.erro}</span>}
                         </>}
               </div>
               {x.enviado ? <Selo tom={x.aviso ? 'aviso' : 'ok'}>{x.aviso ? 'Só no Drive' : 'Enviado'}</Selo>
                 : x.subindo ? <span className="btn-spinner" role="status" aria-label="Enviando" />
-                  : <button type="button" className="janela-x" aria-label={'Tirar ' + x.nome} title="Tirar" disabled={vm.ocupado} onClick={() => v.tirar(x.nome)}><Icone nome="x" width={16} height={16} /></button>}
+                  : <button type="button" className="janela-x" aria-label={'Tirar ' + x.nome} title="Tirar" disabled={vm.ocupado} onClick={() => v.tirar(x.arquivo)}><Icone nome="x" width={16} height={16} /></button>}
             </li>
           ))}
         </ul>
@@ -237,10 +237,10 @@ export function JanelaDeEnviar({ vm: v }: { vm: ReturnType<typeof useEnviarDoSet
           {v.arquivos.length > 0 && (
             <ul className="ent-linhas" style={{ marginTop: 8 }}>
               {v.arquivos.map(f => (
-                <li key={f.nome}>
+                <li key={f.nome + f.arquivo.size}>
                   <IconeDeArquivo formato={formatoPeloNome(f.nome)} tamanho={20} />
                   <div><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.nome}</b><span className="fraco">{f.tamanho}{f.erro ? ' · ' + f.erro : ''}</span></div>
-                  <button type="button" className="janela-x" aria-label={'Tirar ' + f.nome} title="Tirar" disabled={v.ocupado} onClick={() => v.tirar(f.nome)}><Icone nome="x" width={16} height={16} /></button>
+                  <button type="button" className="janela-x" aria-label={'Tirar ' + f.nome} title="Tirar" disabled={v.ocupado} onClick={() => v.tirar(f.arquivo)}><Icone nome="x" width={16} height={16} /></button>
                 </li>
               ))}
             </ul>

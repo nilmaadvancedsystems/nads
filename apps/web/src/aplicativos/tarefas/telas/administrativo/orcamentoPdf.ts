@@ -14,6 +14,21 @@ const ENDERECO = [
 ];
 const real = (v: number) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** o que a Helvetica não tem e tem um jeito de escrever com o que ela tem */
+const TROCAS: Record<string, string> = { '→': '->', '⇒': '=>', '➡': '->', '➜': '->', '←': '<-', '≥': '>=', '≤': '<=', '−': '-', '‑': '-', '‐': '-', '⁄': '/', '●': '•', '▪': '•' };
+/**
+ * O texto colado (do WhatsApp) pronto para a fonte do PDF: a seta vira "->", a letra estilizada vira a comum, e o emoji e o
+ * espaço invisível saem; antes, um deles impedia o PDF inteiro. O acento separado da letra se junta a ela (NFC); a letra com
+ * um acento que a fonte não tem (o č de um sobrenome) fica sem ele, e a fração (⅓) vira 1/3.
+ */
+const limparPara = (aceitos: ReadonlySet<number>) => (t: string): string => {
+  const cabe = (c: string) => aceitos.has(c.codePointAt(0) as number);
+  const trocar = (c: string) => (cabe(c) ? c : TROCAS[c] ?? Array.from(c.normalize('NFD')).filter(cabe).join(''));
+  return Array.from(t.normalize('NFC').replace(/(\d)([⅐-⅞])/g, '$1 $2').replace(/\s+/g, ' '))
+    .map(c => (cabe(c) || TROCAS[c] ? trocar(c) : Array.from(c.normalize('NFKC')).map(trocar).join('')))
+    .join('').replace(/ {2,}/g, ' ').trim();
+};
+
 export async function desenharOrcamento(f: administrativo.entrada.Ficha, o: administrativo.entrada.Orcamento, numero: number, quando: Date): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const doc = await PDFDocument.create();
@@ -21,6 +36,7 @@ export async function desenharOrcamento(f: administrativo.entrada.Ficha, o: admi
   const p = doc.addPage([A4.l, A4.a]);
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const negrito = await doc.embedFont(StandardFonts.HelveticaBold);
+  const limpo = limparPara(new Set(normal.getCharacterSet()));
   const cinza = rgb(0.4, 0.4, 0.4), marca = rgb(0.69, 0.15, 0.18), linha = rgb(0.85, 0.85, 0.85);
   const logo = await doc.embedJpg(LOGO_NILMA_JPG_BASE64);
   const lw = 4.2 * CM;
@@ -35,14 +51,14 @@ export async function desenharOrcamento(f: administrativo.entrada.Ficha, o: admi
   y -= 1.6 * CM;
   escrever('Para', MARGEM, 9, negrito, cinza);
   y -= 0.55 * CM;
-  escrever(f.razaoSocial.trim(), MARGEM, 13, negrito);
+  escrever(limpo(f.razaoSocial), MARGEM, 13, negrito);
   y -= 0.5 * CM;
-  const contato = [f.contato.trim(), f.telefone.trim(), f.email.trim()].filter(Boolean).join(' · ');
+  const contato = [f.contato, f.telefone, f.email].map(limpo).filter(Boolean).join(' · ');
   escrever(contato, MARGEM, 10, normal, cinza);
   const regime = administrativo.entrada.REGIMES.find(r => r.valor === f.regime)?.rotulo || '';
   const atividade = administrativo.entrada.ATIVIDADES.find(a => a.valor === f.atividade)?.rotulo || '';
   y -= 0.45 * CM;
-  escrever([atividade, regime, f.cidade.trim()].filter(Boolean).join(' · '), MARGEM, 10, normal, cinza);
+  escrever([atividade, regime, limpo(f.cidade)].filter(Boolean).join(' · '), MARGEM, 10, normal, cinza);
 
   // os serviços
   y -= 1.4 * CM;
@@ -53,7 +69,7 @@ export async function desenharOrcamento(f: administrativo.entrada.Ficha, o: admi
   p.drawLine({ start: { x: MARGEM, y }, end: { x: direita, y }, thickness: 0.8, color: linha });
   for (const i of o.itens) {
     y -= 0.65 * CM;
-    escrever(i.descricao, MARGEM, 10.5);
+    escrever(limpo(i.descricao), MARGEM, 10.5);
     const v = real(Number(i.valor) || 0);
     p.drawText(v, { x: direita - normal.widthOfTextAtSize(v, 10.5), y, size: 10.5, font: normal });
     y -= 0.3 * CM;
@@ -79,7 +95,7 @@ export async function desenharOrcamento(f: administrativo.entrada.Ficha, o: admi
     const largura = direita - MARGEM;
     for (const paragrafo of o.observacoes.trim().split(/\n+/)) {
       let atual = '';
-      for (const palavra of paragrafo.split(/\s+/)) {
+      for (const palavra of limpo(paragrafo).split(' ')) {
         const tenta = atual ? atual + ' ' + palavra : palavra;
         if (normal.widthOfTextAtSize(tenta, 10) > largura && atual) { y -= 0.5 * CM; escrever(atual, MARGEM, 10); atual = palavra; } else atual = tenta;
       }

@@ -143,9 +143,9 @@ async function dispararLote(db, ref, lote, deps) {
           const m = destinoDaPasta(it.codigo, 'DAS', it.periodo, String(it.nome));
           if (!m || !m.destino.length) throw new Error('sem a pasta do DAS no Drive');
           const DA = require('./drive-arquivos');
-          const pastaId = await DA.garantirCaminho(drive, m.destino.map(p => String(p).normalize('NFC')));
-          const salvo = await DA.salvarArquivoComId(drive, pastaId, m.nome, buffer);
-          resultado.salvo = { nome: salvo.nome || m.nome, pasta: m.destino.join('/'), id: salvo.id || '' };
+          const p = await DA.garantirCaminhoDoCliente(drive, m.destino.map(x => String(x).normalize('NFC')));
+          const salvo = await DA.salvarArquivoComId(drive, p.id, m.nome, buffer);
+          resultado.salvo = { nome: salvo.nome || m.nome, pasta: p.caminho.join('/'), id: salvo.id || '' };
         } catch (err) { resultado.erroNoDrive = String(err.message || err).slice(0, 200); }
       }
       enviados++;
@@ -187,7 +187,10 @@ function iniciarLotePgdas(db, deps) {
       } while (deNovo);
     } catch (err) { log('lote do PGDAS-D: não li a fila:', err.message); } finally { ocupado = false; require('./ocupado').marcar('lote-pgdas', null); }
   }
-  ouvir('Relatório do PGDAS-D', () => db.collection(COLECAO).where('status', 'in', ['disparar', 'cancelado']), () => { void atender(); }, log);
+  // primeiro o disparo que ficou no meio (vira erro, sem repetir); só depois a fila, para não pegar o lote que esta partida já atende
+  require('./lote-dp').recuperarInterrompidos(db, { colecao: COLECAO, nome: 'lote do PGDAS-D', onde: 'na lista deste envio e nos Enviados do Gmail' }, log)
+    .catch(err => log('lote do PGDAS-D: não recuperei os interrompidos:', err.message))
+    .then(() => ouvir('Relatório do PGDAS-D', () => db.collection(COLECAO).where('status', 'in', ['disparar', 'cancelado']), () => { void atender(); }, log));
   setInterval(async () => {
     try {
       const velhos = await db.collection(COLECAO).where('criadoEm', '<', new Date(Date.now() - ESQUECIDO_MS).toISOString()).limit(10).get();

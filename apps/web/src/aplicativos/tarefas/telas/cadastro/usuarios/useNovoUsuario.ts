@@ -1,5 +1,5 @@
 // ViewModel da janela Novo usuário (Cadastro › Usuários; o "Criar acesso" do Entregas): nome, senha, departamento, nível e os papéis a
-// mais; mostra o login que a pessoa vai usar e os papéis que a conta vai ter. Só o admin cria (as regras do Entregas).
+// mais; mostra o login que a pessoa vai usar e os papéis que a conta vai ter. Só o Diretor e o Dono criam (a regra do banco).
 import { usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
@@ -13,7 +13,7 @@ const EXTRAS: readonly usuarios.Papel[] = ['admin', 'office_boy', 'equipe_geral'
 export function useNovoUsuario(aoCriar: () => void = () => {}) {
   const repo = useAcesso();
   const { toast } = useRetorno();
-  const admin = !!useOperador().operador?.admin;
+  const mudaEquipe = usuarios.podeExcluirUsuarios(useOperador().operador);
   const [nome, setNome] = useState('');
   const [sobrenome, setSobrenome] = useState('');
   const [email, setEmail] = useState('');
@@ -35,7 +35,6 @@ export function useNovoUsuario(aoCriar: () => void = () => {}) {
 
   return {
     exemplos: repo.exemplos,
-    admin,
     nome, setNome, sobrenome, setSobrenome, email, setEmail, senha, setSenha, departamento, setDepartamento, nivel, setNivel,
     login: email.trim().toLowerCase() || (limpo.length >= 2 ? usuarios.emailDoNome(limpo) : ''),
     departamentos: usuarios.DEPARTAMENTOS,
@@ -51,7 +50,7 @@ export function useNovoUsuario(aoCriar: () => void = () => {}) {
     link, gerandoLink,
     podeGerarLink: usuarios.ehDepartamento(departamento) && usuarios.ehNivel(nivel),
     async gerarLink() {
-      if (!admin) { toast('Só um administrador gera o link de cadastro.'); return; }
+      if (!mudaEquipe) { toast('Só o Diretor ou o Dono muda a equipe.'); return; }
       if (!usuarios.ehDepartamento(departamento) || !usuarios.ehNivel(nivel)) { toast('Escolha o departamento e o nível: a pessoa entra com eles.'); return; }
       if (gerandoLink) return;
       setGerandoLink(true);
@@ -64,7 +63,7 @@ export function useNovoUsuario(aoCriar: () => void = () => {}) {
     copiar: () => { void navigator.clipboard.writeText(link).then(() => toast('Link copiado.'), () => toast('Não consegui copiar; selecione o link e copie.')); },
     async criar() {
       setTentou(true);
-      if (!admin) { toast('Só um administrador cadastra pessoas.'); return; }
+      if (!mudaEquipe) { toast('Só o Diretor ou o Dono muda a equipe.'); return; }
       if (erros.length || criando) return;
       setCriando(true);
       try {

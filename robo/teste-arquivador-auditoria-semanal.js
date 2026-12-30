@@ -69,6 +69,14 @@ const passo = (etapa, de, para, automatico, extra) => Object.assign({ etapa, aca
     igual('... e tenta na noite seguinte', await a.tique(), 'feito');
     hora = new Date(2027, 0, 21, 1, 0);
     igual('o executor que para vira erro e solta o arquivador', [await (grava('80 - Z\\a.pdf', 'z'), grava('80 - Z\\a (1).pdf', 'z'), novo({ rodarExecutor: async () => ({ ok: false, erro: 'parou' }) })).tique(), ocupado], ['erro', false]);
+    // a virada do ano com o robô ligado: 2027 entra sozinha, e 2026 continua (recebe papel de competência antiga)
+    const olhadas = [], virada = novo({ auditar: async (raiz, saida) => { olhadas.push(path.basename(raiz)); fs.mkdirSync(saida, { recursive: true }); fs.writeFileSync(path.join(saida, 'plano-simulado.jsonl'), '\n'); return { ok: true }; } });
+    fs.mkdirSync(path.join(DRIVE, '2027'), { recursive: true });
+    hora = new Date(2026, 11, 31, 1, 0); fs.rmSync(path.join(CONTROLE, 'auditoria-semanal', 'estado.json'));
+    igual('em 2026, só a pasta de 2026', [await virada.tique(), olhadas.splice(0)], ['feito', ['2026']]);
+    hora = new Date(2027, 0, 7, 1, 0);
+    igual('em 2027, as duas pastas, mesmo com a nova vazia', [await virada.tique(), olhadas], ['feito', ['2026', '2027']]);
+    hora = new Date(2027, 0, 21, 1, 0); fs.rmSync(path.join(DRIVE, '2027'), { recursive: true }); fs.writeFileSync(path.join(CONTROLE, 'auditoria-semanal', 'estado.json'), JSON.stringify({ noite: '2027-01-21' }));
     let parado = false;
     hora = new Date(2027, 0, 22, 1, 0);
     igual('o arquivador que ficou ocupado durante a auditoria: espera ele acabar', [await novo({ auditar: async (r, s) => { ocupado = true; fs.mkdirSync(s, { recursive: true }); fs.writeFileSync(path.join(s, 'plano-simulado.jsonl'), '\n'); return { ok: true }; }, esperar: async () => { parado = true; ocupado = false; } }).tique(), parado, ocupado], ['feito', true, false]);

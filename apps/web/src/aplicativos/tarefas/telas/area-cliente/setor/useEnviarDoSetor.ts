@@ -55,7 +55,7 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
   // o que se manda: impostos (o começo do Fiscal) ou outro documento (o do DP e o do Contábil)
   const [oQue, setOQue] = useState<'impostos' | 'documento'>(setor === 'fiscal' ? 'impostos' : 'documento');
   const [impostos, setImpostos] = useState<ImpostoNaLista[]>([]);
-  const [subindo, setSubindo] = useState('');
+  const [subindo, setSubindo] = useState<File | null>(null);
   const empresas = fonte.empresas;
   // a leitura que ainda corre de uma lista antiga não vale
   const leitura = useRef(0);
@@ -105,12 +105,12 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
     for (const x of faltamEnviar) {
       const dono = donoDoImposto(x);
       if (!dono) continue;
-      setSubindo(x.arquivo.name); noImposto(x.arquivo, { erro: '' });
+      setSubindo(x.arquivo); noImposto(x.arquivo, { erro: '' });
       // um que falha não segura os outros
       try { noImposto(x.arquivo, { resultado: await fonte.enviarArquivo(x.arquivo, dono, 'impostos'), escolhida: dono }); }
       catch (err) { noImposto(x.arquivo, { erro: mensagemDoErro(err, 'Não foi. Tente de novo.') }); }
     }
-    setSubindo(''); fonte.limparEnvio();
+    setSubindo(null); fonte.limparEnvio();
   }
 
   // a lista dos CNPJs chegou depois do arquivo: procura a empresa de novo
@@ -133,7 +133,8 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
     setOQue(x: 'impostos' | 'documento') { if (!ocupado) { setOQue(x); fonte.limparEnvio(); } },
     impostos: {
       lista: impostos.map(x => ({
-        nome: x.arquivo.name, tamanho: ac.tamanhoLegivel(x.arquivo.size), problema: erroDoImposto(x.arquivo), lendo: x.lendo, subindo: subindo === x.arquivo.name,
+        // dois PDFs podem ter o mesmo nome (o "DAS.pdf" de cada empresa): quem diz qual é a linha é o próprio arquivo
+        arquivo: x.arquivo, nome: x.arquivo.name, tamanho: ac.tamanhoLegivel(x.arquivo.size), problema: erroDoImposto(x.arquivo), lendo: x.lendo, subindo: subindo === x.arquivo,
         empresa: donoDoImposto(x) ?? null, erro: x.erro ?? '',
         // antes de enviar, o que a tela leu; depois, o que o robô leu
         guia: x.resultado ? guiaEmPalavras(x.resultado.comoGuia || '', x.resultado.vencimento, x.resultado.valor) : x.guia ? guiaEmPalavras(x.guia.guia, x.guia.vencimento, x.guia.valor) : '',
@@ -146,8 +147,9 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
         setImpostos(l => [...l, ...novos.map(arquivo => ({ arquivo, lendo: true, achada: null, guia: null }))]);
         void lerImpostos(novos, cnpjDoCodigo);
       },
-      setEmpresa(nome: string, e: EmpresaParaEnviar | null) { setImpostos(l => l.map(x => (x.arquivo.name === nome ? { ...x, escolhida: e } : x))); },
-      tirar(nome: string) { setImpostos(l => l.filter(x => x.arquivo.name !== nome)); },
+      // o que já foi enviado não muda mais de empresa
+      setEmpresa(arquivo: File, e: EmpresaParaEnviar | null) { setImpostos(l => l.map(x => (x.arquivo === arquivo && !x.resultado ? { ...x, escolhida: e } : x))); },
+      tirar(arquivo: File) { setImpostos(l => l.filter(x => x.arquivo !== arquivo)); },
       faltam: faltamEnviar.length,
       pode: faltamEnviar.length > 0 && !ocupado && faltamEnviar.every(x => !x.lendo && !erroDoImposto(x.arquivo) && donoDoImposto(x)),
       enviar: enviarImpostos,
@@ -157,7 +159,7 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
     empresa,
     setEmpresa(x: EmpresaParaEnviar | null) { setEscolhida(x); if (!x) esquecerPalpite(); },
     area, setArea, areas: ac.AREAS_DO_ESCRITORIO,
-    arquivos: arquivos.map(f => ({ nome: f.name, tamanho: ac.tamanhoLegivel(f.size), erro: erroDe(f) })),
+    arquivos: arquivos.map(f => ({ arquivo: f, nome: f.name, tamanho: ac.tamanhoLegivel(f.size), erro: erroDe(f) })),
     escolher(fs: readonly File[]) {
       if (!fs.length) return;
       if (!arquivos.length) esquecerPalpite();
@@ -165,8 +167,8 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
       setArquivos(juntos); fonte.limparEnvio(); setEnviadosAgora([]);
       void adivinhar(juntos, cnpjDoCodigo);
     },
-    tirar(nome: string) {
-      const ficam = arquivos.filter(f => f.name !== nome);
+    tirar(arquivo: File) {
+      const ficam = arquivos.filter(f => f !== arquivo);
       setArquivos(ficam); esquecerPalpite();
       if (ficam.length) void adivinhar(ficam, cnpjDoCodigo);
     },
@@ -180,15 +182,18 @@ export function useEnviarDoSetor(fonte: FonteDoSetor, setor: Setor, aoEnviar: ()
     async confirmar() {
       if (!empresa || !arquivos.length) return;
       const feitos: string[] = [];
+      // o Drive pode mudar o nome ("Balancete (2).pdf"): o que sai da lista é o arquivo que foi, não o nome com que ficou
+      const idos = new Set<File>();
       try {
         for (let i = 0; i < arquivos.length; i++) {
           setVez({ atual: i + 1, total: arquivos.length });
           feitos.push((await fonte.enviarArquivo(arquivos[i], empresa, area)).nomeFinal);
+          idos.add(arquivos[i]);
         }
         setEnviadosAgora(feitos);
         aoEnviar();
       } catch { /* o andamento já diz o motivo; os que foram ficam em Enviados */ }
-      finally { setVez(null); setArquivos(l => l.filter(f => !feitos.includes(f.name))); }
+      finally { setVez(null); setArquivos(l => l.filter(f => !idos.has(f))); }
     },
     outro() { esquecerPalpite(); setArquivos([]); setEnviadosAgora([]); fonte.limparEnvio(); },
   };
