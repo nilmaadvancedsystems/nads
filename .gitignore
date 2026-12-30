@@ -54,6 +54,8 @@ robo/gmail_token_contabil.json
 robo/gmail_token_contabil.json.anterior
 robo/gmail_token_fiscal.json
 robo/gmail_token_fiscal.json.anterior
+robo/gmail_token_drive.json
+robo/gmail_token_drive.json.anterior
 robo/node_modules/
 robo/sieg_credenciais.json
 robo/vigia-partidas.json

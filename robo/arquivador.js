@@ -687,12 +687,22 @@ async function atenderFila() {
 }
 
 // ---------- início ----------
-/** A leitura direta pelo Google do arquivador novo (30/12/2026); sem o acesso ao Drive ele lê pelo G:, como antes. */
-function leitorPeloGoogle() {
+/** A leitura e o mover direto pelo Google do arquivador novo (30/12/2026); sem o acesso, pelo G:, como antes. ARQUIVADOR_MOVER_GOOGLE=0 desliga o mover. */
+function peloGoogle() {
+  const r = { leitor: null, mover: null }, diz = (...m) => log('[novo]', ...m);
+  const origem = require('./arquivador-continuo').ORIGEM;
   try {
     const D = require('./drive-arquivos'), drive = D.getDrive();
-    return require('./leitura-pelo-google').criar({ raiz: require('./arquivador-continuo').ORIGEM, drive, raizId: () => D.pastaRaiz(drive), log: (...m) => log('[novo]', ...m) });
-  } catch (err) { log('leitura pelo Google: não liguei (' + (err && err.message || err) + '); leio pelo G:'); return null; }
+    r.leitor = require('./leitura-pelo-google').criar({ raiz: origem, drive, raizId: () => D.pastaRaiz(drive), log: diz });
+  } catch (err) { log('leitura pelo Google: não liguei (' + (err && err.message || err) + '); leio pelo G:'); return r; }
+  try {
+    const G = require('./gmail-client');
+    if (process.env.ARQUIVADOR_MOVER_GOOGLE === '0' || !G.temCaixa('drive')) return r;
+    const { google } = require('googleapis');
+    r.mover = require('./mover-pelo-google').criar({ drive: google.drive({ version: 'v3', auth: G.getAuth('drive') }), leitor: r.leitor, origem, raiz: path.dirname(origem), log: diz });
+    diz('movo direto pelo Google');
+  } catch (err) { log('mover pelo Google: não liguei (' + (err && err.message || err) + '); movo pelo G:'); }
+  return r;
 }
 
 async function iniciar() {
@@ -732,7 +742,7 @@ async function iniciar() {
   // relatório lado a lado. Produção só por tipo, pela chave do config (robo/arquivadorNovo ou config.json no controle).
   // Nunca roda junto com um pedido do botão (ocupado) nem com a rotina antiga. ARQUIVADOR_NOVO=0 não liga.
   if (process.env.ARQUIVADOR_NOVO !== '0') {
-    try { continuo = tarefa('arquivador-novo', () => require('./arquivador-continuo').iniciar({ db, painel, leitor: leitorPeloGoogle(), log: (...m) => log('[novo]', ...m), ocupado: () => ocupado, aoContarPendentes: p => { paraResolver = p; } })); }
+    try { continuo = tarefa('arquivador-novo', () => require('./arquivador-continuo').iniciar(Object.assign(peloGoogle(), { db, painel, log: (...m) => log('[novo]', ...m), ocupado: () => ocupado, aoContarPendentes: p => { paraResolver = p; } }))); }
     catch (err) { log('o arquivador novo não ligou:', err.message); painel.modulo('arquivador-novo', 'Arquivador novo (por evento)', false, err.message); }
   }
   log('arquivador ligado em', os.hostname(), '— rotina em', RAIZ);

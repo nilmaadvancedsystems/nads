@@ -49,11 +49,15 @@ const CAIXAS = {
   contabil: { variavel: 'GMAIL_TOKEN_CONTABIL', arquivo: __dirname + '/gmail_token_contabil.json', metadado: 'gmail-token-contabil-novo' },
   fiscal: { variavel: 'GMAIL_TOKEN_FISCAL', arquivo: __dirname + '/gmail_token_fiscal.json', metadado: 'gmail-token-fiscal-novo' },
 };
+// Não é uma caixa de e-mail (quem percorre CAIXAS não a vê): o acesso ao Drive inteiro, só no servidor, para o arquivador mover direto no Google
+// (30/12/2026, mover-pelo-google.js)
+const ACESSOS = { drive: { variavel: 'GOOGLE_TOKEN_DRIVE', arquivo: __dirname + '/gmail_token_drive.json' } };
+const acessoDe = nome => CAIXAS[nome] || ACESSOS[nome];
 const caixaPadrao = () => (CAIXAS[process.env.GMAIL_CAIXA] ? process.env.GMAIL_CAIXA : 'robo');
 
 /** A caixa já foi autorizada (tem token no ambiente ou no disco)? */
 function temCaixa(caixa) {
-  const c = CAIXAS[caixa];
+  const c = acessoDe(caixa);
   if (!c) return false;
   if (process.env[c.variavel]) return true;
   try { return !!JSON.parse(fs.readFileSync(c.arquivo, 'utf8')).refresh_token; } catch (e) { return false; }
@@ -73,7 +77,7 @@ function podeLer(caixa) {
 // A conta 'robo' autoriza o Gmail e o Drive, num token só. Quem precisa de
 // outro servico do Google pede o cliente aqui em vez de remontar a autenticacao.
 function getAuth(caixa = caixaPadrao()) {
-  const c = CAIXAS[caixa];
+  const c = acessoDe(caixa);
   if (!c) throw new Error('caixa do Gmail desconhecida: ' + caixa);
   const creds = segredo('GMAIL_OAUTH_CLIENT', CLIENT_PATH, 'o cliente OAuth do Gmail').installed;
   const oAuth2Client = new google.auth.OAuth2(creds.client_id, creds.client_secret);
@@ -94,4 +98,4 @@ function origemDasCredenciais() {
   };
 }
 
-module.exports = { CAIXAS, temCaixa, podeLer, getAuth, getGmail, origemDasCredenciais };
+module.exports = { CAIXAS, ACESSOS, temCaixa, podeLer, getAuth, getGmail, origemDasCredenciais };

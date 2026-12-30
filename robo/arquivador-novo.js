@@ -1004,9 +1004,11 @@ async function aplicar(res, opcoes, ctx) {
   // o mesmo disco (o G: para o G:): mover é trocar de pasta; entre discos, gravar o conteúdo
   const raizDe = p => path.parse(path.resolve(p)).root.toLowerCase();
   const mesmoDisco = (a, b) => raizDe(a) === raizDe(b);
+  // opcoes.mover (30/12/2026): direto no Google (mover-pelo-google.js); false = não deu por lá, vai pelo G:
+  const trocarDeLugar = async (de, para) => { if (!opcoes.mover || !(await opcoes.mover(de, para))) await fs.promises.rename(de, para); };
   /** Move sem sobrescrever: o rename no mesmo disco; entre discos, copia, confere o hash e só então tira o original. */
   const moverSeguro = async (de, para) => {
-    if (mesmoDisco(de, para)) { if (await existeJa(para)) throw new Error('o destino já existe: ' + para); await fs.promises.rename(de, para); return; }
+    if (mesmoDisco(de, para)) { if (await existeJa(para)) throw new Error('o destino já existe: ' + para); await trocarDeLugar(de, para); return; }
     const buf = await fs.promises.readFile(de);
     await fs.promises.writeFile(para, buf, { flag: 'wx' });
     if (sha(await fs.promises.readFile(para)) !== sha(buf)) { try { await fs.promises.unlink(para); } catch (x) { /* fica a cópia ruim */ } throw new Error('a cópia para ' + para + ' não conferiu; o original ficou'); }
@@ -1056,7 +1058,7 @@ async function aplicar(res, opcoes, ctx) {
     const novaPasta = await pastaNova(alvo, it.pastaCliente, it.criarPastaCliente);
     await fs.promises.mkdir(path.dirname(alvo), { recursive: true });
     if (await existeJa(alvo)) throw new Error('o destino apareceu no meio da execução: ' + alvo + ' (o original ficou)');
-    await fs.promises.rename(de, alvo);
+    await trocarDeLugar(de, alvo);
     it.gravadoEm = alvo; it.movido = true;
     registrarNoDestino(it, alvo, it.cliente, it.pastaCliente, novaPasta, true);
   };
@@ -1073,7 +1075,7 @@ async function aplicar(res, opcoes, ctx) {
     // G: → C:: grava a cópia do conteúdo já lido, confere e só então tira o original (sem baixar de novo)
     await fs.promises.writeFile(alvo, b, { flag: 'wx' });
     if (sha(await fs.promises.readFile(alvo)) !== it.hash) { try { await fs.promises.unlink(alvo); } catch (x) { /* fica a cópia ruim */ } throw new Error('a cópia para ' + alvo + ' não conferiu; o original ficou'); }
-    await fs.promises.unlink(de);
+    if (!opcoes.tirar || !(await opcoes.tirar(de))) await fs.promises.unlink(de);
   };
   // 23/10/2026: vários destinos ao mesmo tempo (opcoes.destinosJuntos; o contínuo dá menos quando o Drive está lento). Os
   // destinos já foram reservados na decisão (nenhum par de arquivos disputa o mesmo nome)
