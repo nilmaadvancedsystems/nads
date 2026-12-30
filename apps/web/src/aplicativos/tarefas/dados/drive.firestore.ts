@@ -21,6 +21,22 @@ const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
 
 interface Pasta { carregados: boolean; itens: e.ItemDoDrive[]; atualizadoEm: string }
 
+// O ritmo dos pedaços do envio (30/12/2026, o arquivo de até 200 MB são 228 gravações): o disjuntor de gravação
+// (comum/disjuntorDeGravacao.ts) para a aba inteira acima de 600 gravações por minuto. Aqui saem no máximo 6 pedaços por
+// segundo (360 por minuto), somando todos os envios da aba. Só há espera quando a internet é mais rápida que isso: sem
+// relógio no caminho comum, a aba em segundo plano (onde o navegador atrasa os relógios) não segura o envio.
+const PEDACOS_POR_SEGUNDO = 6;
+const PEDACOS_A_CAMINHO = 2;
+const largadas: number[] = [];
+async function esperarAVez(): Promise<void> {
+  for (;;) {
+    const t = Date.now();
+    while (largadas.length && t - largadas[0] >= 1000) largadas.shift();
+    if (largadas.length < PEDACOS_POR_SEGUNDO) { largadas.push(t); return; }
+    await new Promise(ok => setTimeout(ok, 1005 - (t - largadas[0])));
+  }
+}
+
 export function criarDriveFirestore(quem: () => e.Quem | null): e.RepoDriveDoEntregas {
   const db = bancoDoEntregas();
   let mapa: e.MapaDoDrive = e.MAPA_VAZIO;
@@ -120,21 +136,34 @@ export function criarDriveFirestore(quem: () => e.Quem | null): e.RepoDriveDoEnt
       let vivo = true;
       const avisar = (a: e.AndamentoDoEnvio) => { if (vivo) aoMudar(a); };
       if (!q) { avisar({ status: 'erro', erro: 'entre com a conta do Entregas' }); return parar; }
-      const partes = e.partesDoArquivo(arquivo.bytes);
+      // o arquivo é lido aos pedaços (30/12/2026: até 200 MB, que não cabem inteiros na memória da aba)
+      const a = e.aosPedacos(arquivo);
+      const partes = e.quantasPartes(a.tamanho);
       const ref = doc(collection(db, 'enviosSecretario'));
       // sobe tudo mesmo que a tela pare de acompanhar (senão o envio fica pela metade)
       (async () => {
         await setDoc(ref, {
-          status: 'enviando', nome: e.nomeParaEnviar(arquivo.nome), tamanho: arquivo.bytes.length, partes: partes.length,
+          status: 'enviando', nome: e.nomeParaEnviar(a.nome), tamanho: a.tamanho, partes,
           competencia: destino.competencia, cliente: destino.cliente.trim(), codigo: destino.codigo,
           criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid,
           // a guia lida do PDF (DAS/DAE): o robô a leva também para a Área do Cliente
           ...(destino.guia ? { guia: destino.guia.guia, vencimento: destino.guia.vencimento, valor: destino.guia.valor } : {}),
         });
-        for (let i = 0; i < partes.length; i++) {
-          await setDoc(doc(ref, 'partes', String(i)), { dados: Bytes.fromUint8Array(partes[i]) });
-          avisar({ status: 'enviando', enviadas: i + 1, partes: partes.length });
-        }
+        // dois pedaços a caminho de cada vez (o arquivo grande não espera a resposta de um para mandar o seguinte), no ritmo acima
+        let proxima = 0, enviadas = 0, parou = false;
+        const subir = async () => {
+          while (!parou) {
+            const i = proxima++;
+            if (i >= partes) return;
+            try {
+              await esperarAVez();
+              const dados = await a.ler(i * e.TAMANHO_DA_PARTE, Math.min((i + 1) * e.TAMANHO_DA_PARTE, a.tamanho));
+              await setDoc(doc(ref, 'partes', String(i)), { dados: Bytes.fromUint8Array(dados) });
+            } catch (err) { parou = true; throw err; }
+            avisar({ status: 'enviando', enviadas: ++enviadas, partes });
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(PEDACOS_A_CAMINHO, partes) }, subir));
         await updateDoc(ref, { status: 'pendente' });
         if (!vivo) return;
         parar = onSnapshot(ref, s => avisar(e.andamentoDoEnvio(s.data())), err => avisar({ status: 'erro', erro: err.message }));
@@ -155,9 +184,7 @@ export function criarDriveFirestore(quem: () => e.Quem | null): e.RepoDriveDoEnt
         // o pedido não fica no ar: o que falhou aparece em Meus envios; o que vai pelo outro caminho sai do banco
         if (pedido) void updateDoc(ref, grande ? { status: 'erro', erro: motivo.slice(0, 200) } : { status: 'pelobanco' }).catch(() => {});
         if (grande) { avisar({ status: 'erro', erro: motivo }); return; }
-        let bytes: Uint8Array;
-        try { bytes = new Uint8Array(await arquivo.arrayBuffer()); } catch { avisar({ status: 'erro', erro: 'não consegui ler o arquivo' }); return; }
-        const pararDoBanco = repo.enviar({ nome: arquivo.name, bytes }, destino, avisar);
+        const pararDoBanco = repo.enviar({ nome: arquivo.name, tamanho: arquivo.size, ler: async (de, ate) => new Uint8Array(await arquivo.slice(de, ate).arrayBuffer()) }, destino, avisar);
         if (vivo) parar = pararDoBanco; else pararDoBanco();
       };
       const q = quem();

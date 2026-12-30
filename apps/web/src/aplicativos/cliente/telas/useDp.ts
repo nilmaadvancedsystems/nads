@@ -10,12 +10,10 @@ import { formatoPeloNome, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { baixarArquivo } from '../dados/baixar';
-import { oculto } from '../dados/ocultos';
 import { repoAreaCliente } from '../dados/repo';
 import { repoSciReport } from '../dados/sciReport';
 import { nomeDoZip } from '../dados/biblioteca';
 import { tempoDeEmpresa, emExperiencia } from '../dados/regras';
-import { pedidosDoRh } from '../dados/pedidosDoRh';
 import { donoQueNaoRepete, fraseCurtaDasFerias, notaDasFerias, resumoDoRegistro } from '../dados/registroEnxuto';
 import { useBaixarVarios } from './useBaixarVarios';
 import { useVisualizar } from './useVisualizar';
@@ -67,7 +65,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
     if (aba) aba.location.href = url; else baixarArquivo(pdf.nome, pdf.arquivo);
   }
   // as abas do Registro (13/11/2026: "quero trabalhar no DP"): a equipe, as férias, a folha e o calendário
-  const [abaDoRegistro, setAbaDoRegistro] = useState<'equipe' | 'ferias' | 'folha' | 'solicitacoes'>('equipe');
+  const [abaDoRegistro, setAbaDoRegistro] = useState<'equipe' | 'ferias' | 'folha'>('equipe');
   // o mês do calendário do DP (o de hoje; as setas andam)
   const [mesQueAbriu, setMesDoCalendario] = useState('');
   const vista = useVisualizar();
@@ -98,7 +96,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
       // o banco recusou (link revogado) ou caiu a internet: a frase vem pronta do repositório
       return e instanceof Error ? e.message : 'Não deu para enviar o pedido. Tente de novo.';
     }
-    toast('Pedido enviado ao escritório.' + (oculto('chamados.tela') ? ' Acompanhe em RH, Solicitações.' : ' Acompanhe em Solicitações.'));
+    toast('Pedido enviado ao escritório. Acompanhe em Solicitações.');
     return '';
   }
 
@@ -199,10 +197,7 @@ export function useDp({ token, area, hoje }: DaCasca) {
       { id: 'equipe' as const, rotulo: 'Equipe', conta: 0 },
       { id: 'ferias' as const, rotulo: 'Férias', conta: feriasUrgentes },
       { id: 'folha' as const, rotulo: 'Folha', conta: 0 },
-      // (29/12/2026: "deixa uma aba para ver essas solicitacoes, se foi atendida ou vista pelo dp")
-      { id: 'solicitacoes' as const, rotulo: 'Solicitações', conta: 0 },
     ],
-    pedidosFeitos: pedidosDoRh(area.chamados),
     // as férias (13/11/2026: os avisos de férias)
     ferias,
     // (16/11/2026: "muita informação") a nota do pé das férias numa frase; o resumo é do quadro da equipe no Início

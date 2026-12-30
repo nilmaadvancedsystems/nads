@@ -17,13 +17,14 @@ const W = require('./gerado/whatsapp');
 
 const CLAUDE = process.env.CLAUDE_EXE || path.join(os.homedir(), '.local', 'bin', 'claude.exe');
 const COLECAO = 'whatsappInterpretacoes';
-const MODELO = 'haiku';                 // só classificar: o mais rápido
 // escrever a resposta ao cliente (27/11/2026: "quero que o claude realmente escreva"): era o haiku (o dono: "joga o agente no
 // haiku"), mais rápido; 21/12/2026 ("ela tá bem bestinha", com a IA passando a cuidar do atendimento): o sonnet, que entende
 // melhor e leva alguns segundos a mais; 22/12/2026 (o dono: "troca pelo sonnet 5.6"): o nome completo, para não depender de
 // qual versão o apelido "sonnet" aponta no Claude instalado; no mesmo dia, à tarde ("troca a sona pra opus 5.6"): o Opus 5.6.
+// 29/12/2026 ("coloca ela pra entender no opus tmb"): o modo de só classificar era o haiku; agora um modelo só para os dois (a
+// nuvem já não usa esse modo: a mensagem do cliente vai inteira no modo 'escrever', que entende e responde de uma vez).
 // Outro modelo só pela variável WHATSAPP_CLAUDE_MODELO
-const MODELO_QUE_ESCREVE = process.env.WHATSAPP_CLAUDE_MODELO || 'claude-opus-5-6';
+const MODELO = process.env.WHATSAPP_CLAUDE_MODELO || 'claude-opus-5-6';
 const LIMITE_MS = 20000;                // classificar; o robô da nuvem desiste em ESPERA_DO_CLAUDE_MS
 const LIMITE_PARA_ESCREVER_MS = 35000;
 const PASTA = path.join(os.tmpdir(), 'nilma-whatsapp');
@@ -38,7 +39,7 @@ function ambienteLimpo() {
 /** Os argumentos do `claude -p`, sem ferramenta nenhuma: 'escrever' (a resposta ao cliente) ou só classificar. */
 function argumentos(modo) {
   const escrever = modo === 'escrever';
-  return ['-p', '--model', escrever ? MODELO_QUE_ESCREVE : MODELO, '--system-prompt', escrever ? W.INSTRUCOES_DO_ESCRITOR : W.INSTRUCOES_DO_CLAUDE, '--tools', '', '--strict-mcp-config',
+  return ['-p', '--model', MODELO, '--system-prompt', escrever ? W.INSTRUCOES_DO_ESCRITOR : W.INSTRUCOES_DO_CLAUDE, '--tools', '', '--strict-mcp-config',
     '--permission-mode', 'dontAsk', '--no-session-persistence', '--setting-sources', 'project', '--disable-slash-commands',
     '--output-format', 'text'];
 }

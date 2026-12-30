@@ -13,12 +13,12 @@ import type { entregas as e } from '@nads/core';
 import { cleanInlineStyles } from 'animejs';
 import { Alerta, animar, entrar, GAVETA, Icone, MenuSuspenso, semMovimentoForte, useCarregando, useEntradaAnimada, useLinhasQueSeMovem, useRetorno, Vazio } from '@nads/ui';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { BotaoDoArquivador } from './BotaoDoArquivador';
 import { EnviarAoSecretario } from './EnviarAoSecretario';
 import { MeusEnvios } from './MeusEnvios';
 import { MenuDeContexto, type LinhaDoMenu, type MenuAberto } from './MenuDeContexto';
 import { useEnvioAoSecretario } from './useEnvioAoSecretario';
 import { VisualizadorDePlanilha } from './VisualizadorDePlanilha';
+import { SolteAqui } from './SolteAqui';
 import { useExploradorDoDrive, type VmDrive } from './useExploradorDoDrive';
 
 type AoMenu = (ev: MouseEvent, x: e.EntradaDoExplorador | null) => void;
@@ -332,6 +332,8 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
   const temArquivos = (ev: DragEvent) => Array.from(ev.dataTransfer?.types || []).includes('Files');
   const arrastando = (ev: DragEvent) => { if (!temArquivos(ev) || envio.aberto) return; ev.preventDefault(); setSoltando(true); };
   const soltar = (ev: DragEvent) => {
+    // o botão grande já recebeu (SolteAqui)
+    if (ev.defaultPrevented) { setSoltando(false); return; }
     if (!temArquivos(ev) || envio.aberto) return;
     ev.preventDefault();
     setSoltando(false);
@@ -423,7 +425,6 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
             <span className="tarefas-barra-espaco" />
             <Busca vm={vm} campo={busca} />
             {enviar}
-            <BotaoDoArquivador />
           </div>
           {vm.semMapa ? (
             <div className="card drive-card">
@@ -436,14 +437,16 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
             </div>
           ) : <Lista vm={vm} aoMenu={abrirMenu} acima={false} baixarMarcados={baixarMarcados} />}
         </div>
+        <div className="drive-lado">
+        <SolteAqui arrastando={soltando} aoReceber={fs => void envio.enviarDireto(fs)} />
         <aside className="card drive-sobre">
           <div className="card-head"><h3>Sobre</h3></div>
           <ul className="drive-sobre-lista">
             <li><Icone nome="pasta" /><span><b>{vm.entradas.length}</b> {contados(vm)}</span></li>
             {vm.atualizado && <li><Icone nome="clock" /><span>Mapa do robô de {vm.atualizado}</span></li>}
-            <li><Icone nome="upload" /><span>Arraste arquivos para cá para enviar ao Claudio Secretário</span></li>
           </ul>
         </aside>
+        </div>
       </div>
     </div>
   ) : (
@@ -480,7 +483,6 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
           <button type="button" className="icon-btn" title="Copiar o caminho" aria-label="Copiar o caminho" onClick={() => copiar(caminhoDaPasta, 'Caminho')}><Icone nome="copiar" /></button>
           <span className="tarefas-barra-espaco" />
           {enviar}
-          <BotaoDoArquivador />
           {mais}
         </div>
         <Lista vm={vm} aoMenu={abrirMenu} acima={vm.podeSubir} baixarMarcados={baixarMarcados} faixaFora />
@@ -505,7 +507,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
           ))}
         </div>
       ) : null}
-      {soltando && <div className="explorador-soltar" aria-hidden="true"><Icone nome="upload" />Solte para enviar ao Claudio Secretário</div>}
+      {soltando && !naRaiz && <div className="explorador-soltar" aria-hidden="true"><Icone nome="upload" />Solte para enviar ao Claudio Secretário</div>}
       {menu && <MenuDeContexto menu={menu} onFechar={() => setMenu(null)} />}
       {vm.planilha && <VisualizadorDePlanilha nome={vm.planilha.nome} planilha={vm.planilha.dados} fechar={vm.fecharPlanilha}
         baixar={() => { const id = vm.planilha!.id; void vm.baixarArquivo(id).then(baixar, () => undefined); }} />}

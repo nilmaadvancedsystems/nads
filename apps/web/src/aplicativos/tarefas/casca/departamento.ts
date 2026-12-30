@@ -3,7 +3,7 @@
 // o executor) vem no endereço (?dep=fiscal); fora disso, o departamento de quem está trabalhando.
 import type { usuarios } from '@nads/core';
 import { useLocation } from 'react-router';
-import { BASE, caminhoDaPagina, podeVerOutrosSetores } from './navegacao';
+import { BASE, caminhoDaPagina, caminhoDeVolta, podeVerOutrosSetores } from './navegacao';
 import { useOperador, type Operador } from './operador';
 
 export function useDepartamentoDaTela() {
@@ -22,6 +22,6 @@ export function useDepartamentoDaTela() {
     comDep: (url: string) => (outro ? url + (url.includes('?') ? '&' : '?') + 'dep=' + dep : url),
     /** a lista para onde voltar: o DP, ou Minhas empresas (no Fiscal de quem é de outro setor, com ?dep=fiscal; as
      * Empresas do módulo Fiscal saíram em 27/10/2026). Já vem com o "?": acrescente os outros com "&". */
-    lista: outro && dep === 'dp' ? caminhoDaPagina('dp', 'obrigacoes') + '?' : caminhoDaPagina('minhas-empresas', 'empresas') + (outro ? '?dep=' + dep + '&' : '?'),
+    lista: outro && dep === 'dp' ? caminhoDaPagina('dp', 'obrigacoes') + '?' : caminhoDeVolta(op) + (outro ? '?dep=' + dep + '&' : '?'),
   };
 }

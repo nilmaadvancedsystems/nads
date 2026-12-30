@@ -2334,24 +2334,48 @@ main.main:has(> .content > .explorador){padding:0;}
 .envio-corpo{padding:14px 16px;display:flex;flex-direction:column;gap:12px;max-height:calc(100dvh - 200px);overflow:auto;}
 .modal .envio-corpo p{padding:0;margin:0;}
 .envio-dica{font-size:var(--fs-13) !important;color:var(--ink-muted) !important;}
-.envio-soltar{border-radius:8px;}
-.envio-soltar.on{outline:2px dashed var(--accent);outline-offset:2px;}
 .envio-lista{list-style:none;margin:0;padding:0;border:1px solid var(--border-muted);border-radius:6px;max-height:200px;overflow:auto;}
 .envio-lista li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;font-size:var(--fs-13);}
 .envio-lista li + li{border-top:1px solid var(--border-muted);}
 .envio-lista li.com-problema .fraco{color:var(--danger);}
 .envio-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.envio-campos{display:flex;flex-direction:column;gap:12px;}
-/* o cliente e os meses numa linha só (30/11/2026): o cliente pega o que sobra */
-.envio-linha{display:flex;align-items:center;gap:8px;}
-.envio-linha > .popover-wrap:first-child{flex:1;min-width:0;}
-.envio-linha .envio-clientes{width:100%;justify-content:flex-start;}
-.envio-linha .envio-clientes .menu-seta{margin-left:auto;}
-.envio-busca{display:flex;flex-direction:column;gap:6px;padding:4px;}
-.envio-busca .busca-curta{width:100%;}
-.envio-busca-lista{max-height:300px;overflow:auto;}
-.envio-meses{padding:8px;}
-.envio-meses-pe{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);}
+/* a janela de enviar refeita (30/12/2026: "deixa bem ituitivo para uma crianca de 12 anos usar"): três passos numerados, tudo à
+   vista, sem menu para abrir; o botão de soltar é o mesmo do Drive, menor */
+.envio-janela.passos{max-width:600px;}
+.envio-janela.passos .envio-corpo{gap:20px;padding:18px 20px;max-height:calc(100dvh - 160px);}
+.envio-passo{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.envio-passo h4{display:flex;align-items:center;gap:10px;margin:0;font-size:var(--fs-16);font-weight:600;color:var(--ink);}
+.envio-passo h4 small{font-size:var(--fs-13);font-weight:400;color:var(--ink-muted);}
+.envio-num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#FFFFFF;font-size:var(--fs-14);font-weight:700;flex:none;}
+.modal .envio-corpo .hint{font-size:var(--fs-13);}
+.drive-solte.medio{min-height:150px;gap:8px;padding:16px;}
+.drive-solte.medio svg{width:40px;height:40px;}
+.drive-solte.medio b{font-size:20px;}
+.drive-solte.linha{flex-direction:row;min-height:44px;padding:8px 14px;gap:8px;border-width:1px;border-radius:8px;}
+.drive-solte.linha svg{width:18px;height:18px;}
+.drive-solte.linha b{font-size:var(--fs-14);font-weight:600;}
+.envio-busca{display:flex;flex-direction:column;gap:6px;}
+.envio-busca .busca-curta{width:100%;margin:0;}
+.envio-busca .busca-curta input[type="text"]{min-height:40px;}
+.envio-busca-lista{max-height:200px;overflow:auto;border:1px solid var(--border-muted);border-radius:6px;padding:4px;}
+.modal .envio-busca-lista .hint{padding:6px 8px;}
+.envio-escolhidos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;}
+.envio-escolhidos li{display:flex;align-items:center;gap:8px;font-size:var(--fs-14);font-weight:600;}
+.envio-escolhidos li > svg{width:16px;height:16px;color:var(--success);flex:none;}
+.envio-meses{display:flex;align-items:center;gap:12px;}
+.envio-ano{display:flex;align-items:center;gap:2px;flex:none;}
+.envio-ano b{min-width:40px;text-align:center;font-size:var(--fs-14);}
+.envio-meses .seletor-mes-grade{flex:1;grid-template-columns:repeat(6,1fr);}
+.envio-meses .seletor-mes-item:not(.active){border-color:var(--border);}
+.envio-resumo{margin-right:auto;align-self:center;font-size:var(--fs-13);color:var(--ink-muted);}
+.envio-janela.passos .envio-enviar{min-height:40px;padding-inline:20px;}
+@media (max-width:560px){
+  .envio-janela.passos .envio-corpo{padding:16px;}
+  .envio-meses{flex-direction:column;align-items:stretch;gap:8px;}
+  .envio-ano{justify-content:center;}
+  .envio-meses .seletor-mes-grade{grid-template-columns:repeat(4,1fr);}
+  .envio-resumo{width:100%;}
+}
 .etq-janela{max-width:440px;}
 .etq-janela h3{display:flex;align-items:center;gap:8px;}
 .etq-janela h3 svg,.etq-janela .btn svg{width:16px;height:16px;}
@@ -2392,7 +2416,8 @@ main.main:has(> .content > .explorador){padding:0;}
 .relatorio-empresas-topo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .relatorio-papel .papeis-lista{max-height:min(56vh,560px);}
 .relatorio-pe{display:flex;align-items:center;gap:8px;justify-content:flex-end;border-top:1px solid var(--border);padding-top:14px;}
-.envio-onde{display:flex;align-items:center;gap:8px;font-size:var(--fs-13) !important;padding:8px 10px !important;border-radius:6px;background:var(--surface-2);}
+.envio-onde{display:flex;align-items:flex-start;gap:8px;font-size:var(--fs-14) !important;}
+.envio-onde .drive-ico{margin-top:2px;}
 
 /* ---------------------------------- Drive com a cara do GitHub (30/09/2026) ----------------------------------
    Só a disposição: as peças são as do nads (tarefas-barra-topo, MenuSuspenso, tarefas-contador, busca-curta, btn,
@@ -2404,6 +2429,15 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive-titulo{padding-bottom:16px;border-bottom:1px solid var(--border);}
 .drive-titulo .page-title{margin:0;}
 .drive-colunas{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:24px;align-items:start;}
+/* o botão grande acima do Sobre (30/12/2026: "bem grande"); fica à vista enquanto a lista rola */
+.drive-lado{display:flex;flex-direction:column;gap:16px;position:sticky;top:80px;min-width:0;}
+.drive-solte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;min-height:280px;padding:24px 20px;box-sizing:border-box;border:2px dashed var(--accent);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:background .15s ease;}
+.drive-solte svg{width:52px;height:52px;color:var(--accent);}
+.drive-solte b{font-size:24px;line-height:1.2;font-weight:700;color:var(--accent);}
+.drive-solte span{font-size:var(--fs-14);line-height:1.45;color:var(--ink-muted);}
+.drive-solte:hover,.drive-solte.chamando{background:var(--accent-soft);}
+.drive-solte.em-cima{border-style:solid;}
+.drive-solte:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
 .drive-sobre p{margin:0 0 12px;font-size:var(--fs-14);}
 .drive-sobre-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:var(--fs-13);color:var(--ink-muted);}
 .drive-sobre-lista li{display:flex;gap:8px;align-items:flex-start;}
@@ -2463,7 +2497,7 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive-no .subnav-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .drive-direita{padding:16px 24px 32px;min-width:0;}
 .drive-trilha{font-size:var(--fs-16);flex-wrap:wrap;min-width:0;}
-@media (max-width:1012px){ .drive-colunas{grid-template-columns:minmax(0,1fr);} }
+@media (max-width:1012px){ .drive-colunas{grid-template-columns:minmax(0,1fr);} .drive-lado{position:static;order:-1;} .drive-solte{min-height:200px;} }
 @media (max-width:768px){
   .drive-navegador{grid-template-columns:minmax(0,1fr);}
   .drive-painel{position:static;max-height:none;}

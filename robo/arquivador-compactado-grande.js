@@ -1,8 +1,9 @@
 // O .rar/.zip/.7z GRANDE da Claudio Secretario (30/12/2026: "nao tem como ele extrair?"; um .rar de 8 GB ficou parado).
 //
 // O arquivador abre o compactado lendo o arquivo inteiro para a memória, e o Node não lê acima de 2 GB. O grande passa por aqui:
-//   1. extrai no fundo, com o programa de fora (UnRAR, se houver, ou o tar do Windows), para "_extraindo <nome>" ao lado dele: pasta com
-//      "_" o arquivador não lê, então nada é arquivado pela metade;
+//   1. extrai no fundo, com o programa de fora (UnRAR, se houver, ou o tar do Windows), para "_extraindo <nome>" na pasta "extraidos" do
+//      disco do robô (30/12/2026: extraindo dentro do G:, milhares de arquivos subiam ao Drive só para mudar de lugar, e o arquivador caiu de 78 para 2
+//      por minuto). Pasta com "_" o arquivador não lê, então nada é arquivado pela metade;
 //   2. deu tudo certo, a pasta vira "<nome>" e os arquivos entram na fila como qualquer pasta posta lá;
 //   3. o compactado vai para "_já extraídos" (nunca apagado).
 // Um de cada vez, sem segurar a fila. Robô religado no meio: continua de onde parou (religar não conta como falha). Falhou
@@ -25,11 +26,12 @@ const gb = n => (n / 1024 ** 3).toFixed(1).replace('.', ',') + ' GB';
 const existe = p => fs.promises.access(p).then(() => true, () => false);
 const dormir = ms => new Promise(s => setTimeout(s, ms));
 
-/** opcoes: { origem, controle, log, atividade(texto, detalhe, erro), fazendo(texto|null), aposExtrair(rel), grande?, livre?() } */
+/** opcoes: { origem, controle, extraidos?: a pasta local (sem ela, extrai ao lado do compactado), log, atividade(texto, detalhe, erro), fazendo(texto|null), aposExtrair(rel), grande?, livre?() } */
 function criar(o) {
   const grande = o.grande || GRANDE;
-  // o Drive guarda o que ainda não subiu no disco do Windows: é ele que enche
-  const livre = o.livre || (async () => { const s = await fs.promises.statfs(path.parse(os.homedir()).root); return s.bavail * s.bsize; });
+  const destino = o.extraidos || o.origem;
+  // extraindo no G:, quem enche é o disco do Windows (o Drive guarda lá o que ainda não subiu)
+  const livre = o.livre || (async () => { const s = await fs.promises.statfs(path.parse(path.resolve(o.extraidos || os.homedir())).root); return s.bavail * s.bsize; });
   const arq = path.join(o.controle, 'compactados-grandes.json');
   let estado = {};
   try { estado = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch (e) { /* o primeiro */ }
@@ -90,6 +92,11 @@ function criar(o) {
     for (const e of await fs.promises.readdir(dir, { withFileTypes: true })) n += e.isDirectory() ? await contarArquivos(path.join(dir, e.name)) : 1;
     return n;
   }
+  /** Acabou: a "_extraindo" que a versão antiga deixou no G: sai (só ela, criada por este módulo) e o compactado é guardado. */
+  async function encerrar(rel) {
+    if (o.extraidos) await fs.promises.rm(path.join(o.origem, path.dirname(rel), '_extraindo ' + path.basename(rel).replace(COMPACTADO, '')), { recursive: true, force: true }).catch(e => o.log('compactado grande: sobrou a _extraindo no G::', e.message));
+    await guardar(rel);
+  }
   const ESTRAGADO = /truncat|damaged|corrupt|crc|checksum|unexpected|failed to open|password|encrypt|unsupported|unrecognized|no space/i;
 
   async function extrair(rel) {
@@ -102,16 +109,17 @@ function criar(o) {
     }
     const chave = rel + '|' + st.size + '|' + Math.round(st.mtimeMs);
     const e = estado[chave] || (estado[chave] = { tentativas: 0 });
-    if (e.feito) { await guardar(rel); delete estado[chave]; salvar(); return; }   // religou depois de extrair e antes de guardar
+    if (e.feito) { await encerrar(rel); delete estado[chave]; salvar(); return; }   // religou depois de extrair e antes de guardar
     if (e.desistiu) return;
     const nome = path.basename(rel);
     // o que pode se resolver (o espaço, a pasta de mesmo nome): avisa uma vez e olha de novo depois
     const avisarUmaVez = (texto, detalhe, tipo) => { if (e.aviso === tipo) return; e.aviso = tipo; salvar(); o.log('compactado grande: ' + texto + ': ' + detalhe); o.atividade(texto, detalhe, true); };
     if (/\.part\d+\.rar$/i.test(nome)) { avisarUmaVez('Não extraí ' + nome, 'o .rar veio dividido em partes: extraia à mão e ponha a pasta aqui', 'partes'); return; }
-    let pasta = abs.replace(COMPACTADO, '');
-    const tmp = path.join(path.dirname(abs), '_extraindo ' + path.basename(pasta));
+    const aoLado = abs.replace(COMPACTADO, '');
+    let pasta = path.join(destino, rel.replace(COMPACTADO, ''));
+    const tmp = path.join(path.dirname(pasta), '_extraindo ' + path.basename(pasta));
     if (!e.extraido) {
-      if (await existe(pasta)) { avisarUmaVez('Não extraí ' + nome, 'já existe a pasta "' + path.basename(pasta) + '" no mesmo lugar: alguém pode ter extraído à mão', 'pasta'); return; }
+      if (await existe(aoLado)) { avisarUmaVez('Não extraí ' + nome, 'já existe a pasta "' + path.basename(aoLado) + '" no mesmo lugar: alguém pode ter extraído à mão', 'pasta'); return; }
       if (e.tentativas >= MAX_TENTATIVAS) { e.desistiu = true; avisarUmaVez('Desisti de extrair ' + nome, 'falhou ' + MAX_TENTATIVAS + ' vezes: ' + e.erro, 'desistiu'); return; }
       o.fazendo('Extraindo ' + nome + ' (' + gb(st.size) + ')');
       o.log('compactado grande: extraindo ' + rel + ' (' + gb(st.size) + ')' + (e.tentativas ? ', depois de ' + e.tentativas + ' falha(s)' : ''));
@@ -159,8 +167,8 @@ function criar(o) {
     }
     e.feito = true; salvar();
     o.atividade('Extraiu ' + nome, e.extraido.toLocaleString('pt-BR') + ' arquivos entraram na fila. O original foi para "' + JA_EXTRAIDOS + '"');
-    o.aposExtrair(path.relative(o.origem, pasta));
-    await guardar(rel); delete estado[chave]; salvar();
+    o.aposExtrair(path.relative(destino, pasta));
+    await encerrar(rel); delete estado[chave]; salvar();
   }
 
   const ehGrande = (rel, tam) => COMPACTADO.test(rel) && tam >= grande;

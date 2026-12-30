@@ -7,7 +7,7 @@
 Com o mesmo usuário e senha do Entregas. Se a proteção do login estiver ligada, um computador novo precisa ser liberado por um administrador: você pede a liberação na tela de entrada e ele passa um código de 6 números.
 
 ### Onde ficam os módulos (Minhas empresas, Drive, Gmail…)?
-No ☰, no canto de cima à esquerda. Cada pessoa vê só os módulos do seu setor: o Drive é do Contábil; o Gmail é do Contábil e do Fiscal; o Fiscal (em desenvolvimento) é do Fiscal. A barra da esquerda mostra as páginas do módulo aberto.
+No ☰, no canto de cima à esquerda. Cada pessoa vê só os módulos do seu setor: Minhas empresas é do Contábil e do DP; o Drive é do Contábil; o Gmail é do Contábil e do Fiscal; o Fiscal (em desenvolvimento) é do Fiscal. A barra da esquerda mostra as páginas do módulo aberto.
 
 ### O que é a Minha página?
 A janela que abre no seu avatar (a foto ou as iniciais, no canto de cima à direita). Tem a Caixa de entrada, as Anotações, a sua conta, a aparência, a versão do sistema, estas perguntas frequentes e o chat com a IA.
@@ -31,6 +31,9 @@ Em Contábil › Paradas (para o Contábil e admin): a empresa, a etapa, o motiv
 
 ### Para que serve a página da empresa?
 Clicando numa empresa em Minhas empresas, abre o resumo dela: os números, as etapas, o histórico e os extratos da competência.
+
+### O júnior pode mudar algo no cadastro da empresa?
+Só nas empresas em que é responsável. Abra a empresa e clique no nome dela, no caminho do alto da tela. Dá para mudar o Contato e as Particularidades e usar o Consultar na Receita. A razão social, o CNPJ, os sócios e o regime quem muda é o pleno, o sênior ou o diretor.
 
 ## Drive
 

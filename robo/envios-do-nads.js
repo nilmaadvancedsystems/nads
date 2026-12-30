@@ -31,11 +31,22 @@ const driveArquivos = USAR_DRIVE_API ? require('./drive-arquivos.js') : null;
 const anexosDeNotificacao = USAR_DRIVE_API ? require('./anexos-de-notificacao.js') : null;
 
 const PASTA_SEM_CLIENTE = 'Enviados pelo nads';
-// 50 MB (30/12/2026, eram 25): o mesmo limite da regra do banco e da tela (MAX_ENVIO_SECRETARIO no core)
+// 50 MB (30/12/2026, eram 25): até aqui o envio é montado na memória. O mesmo limite vale para o anexo de notificação na regra do banco.
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_PARTES = 60;
 // a máquina da nuvem tem 1 GB de memória: arquivo a partir deste tamanho é tratado um de cada vez
 const GRANDE_BYTES = 10 * 1024 * 1024;
+// O arquivo de até 200 MB (30/12/2026, o Vitor: "para caber tbm uns 200mb"). Acima de 50 MB a máquina da nuvem não junta tudo
+// na memória: os pedaços são lidos do banco aos poucos e gravados num arquivo do disco, que sobe ao Drive em partes de 8 MB (o
+// envio retomável do backup) ou, no PC, é copiado para a pasta. Um de cada vez, na mesma fila dos de 10 MB para cima. Só o envio
+// comum ao Claudio Secretario: o anexo de notificação e o arquivo para o cliente continuam até 50 MB, e o Mandei, até 25.
+// Os mesmos números estão no core (MAX_ENVIO_SECRETARIO) e na regra do banco.
+const MAX_BYTES_GRANDE = 200 * 1024 * 1024;
+const MAX_PARTES_GRANDE = 240;
+const PARTES_POR_LEITURA = 8;
+const PASTA_DOS_GRANDES = process.env.ENVIOS_GRANDES_PASTA || path.join(require('os').tmpdir(), 'nads-envios-grandes');
+// o que tem de sobrar no disco depois de guardar o arquivo
+const FOLGA_NO_DISCO = 500 * 1024 * 1024;
 // envio que ficou pela metade (a pessoa fechou a tela no meio) e resposta velha: some do banco
 const ABANDONADO_MS = 2 * 36e5;
 // a resposta (sem os pedaços, que já foram apagados) fica 30 dias: a tela mostra onde o arquivo foi parar
@@ -65,6 +76,78 @@ async function montarEnvio(envio, pegar) {
   if (lidos !== tamanho) return { erro: 'o arquivo chegou incompleto' };
   const nome = String(envio.nome || '').split(/[\\/]/).pop().trim() || 'arquivo';
   return { buffer, nome, competencia: envio.competencia };
+}
+
+/** O envio passa de 50 MB (vai pelo disco)? */
+const envioGrande = envio => Number(envio && envio.tamanho) > MAX_BYTES;
+
+/** Confere o envio grande antes de ler os pedaços. Devolve { erro } ou { nome, competencia, partes, tamanho }. */
+function conferirEnvioGrande(envio) {
+  if (!envio || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(envio.competencia || '')) return { erro: 'competência inválida' };
+  const tamanho = Number(envio.tamanho);
+  if (!Number.isInteger(tamanho) || tamanho > MAX_BYTES_GRANDE) return { erro: 'passa de ' + MAX_BYTES_GRANDE / 1024 / 1024 + ' MB' };
+  // só o envio comum: os outros caminhos leem o arquivo inteiro (a guia, o anexo, a Área do Cliente)
+  if (envio.criadoPorUid === 'mandei' || envio.anexoDe || areaDoEnvioAoCliente(envio.cliente)) return { erro: 'passa de ' + MAX_BYTES / 1024 / 1024 + ' MB' };
+  const partes = Number(envio.partes);
+  if (!Number.isInteger(partes) || partes < 1 || partes > MAX_PARTES_GRANDE) return { erro: 'quantidade de partes inválida' };
+  const nome = String(envio.nome || '').split(/[\\/]/).pop().trim() || 'arquivo';
+  return { nome, competencia: envio.competencia, partes, tamanho };
+}
+
+/**
+ * Os pedaços do envio grande, do banco para um arquivo do disco, poucos de cada vez (a memória não cresce com o arquivo).
+ * ref: o documento do envio. Devolve { erro } ou { md5, bytes }.
+ */
+async function baixarEnvioParaODisco(ref, c, caminho) {
+  const crypto = require('crypto');
+  const hash = crypto.createHash('md5');
+  let bytes = 0;
+  const saida = fs.openSync(caminho, 'w');
+  try {
+    for (let i = 0; i < c.partes; i += PARTES_POR_LEITURA) {
+      const refs = [];
+      for (let n = i; n < Math.min(i + PARTES_POR_LEITURA, c.partes); n++) refs.push(ref.collection('partes').doc(String(n)));
+      const docs = await ref.firestore.getAll(...refs);
+      for (const d of docs) {
+        if (!d.exists) return { erro: 'faltam partes do arquivo' };
+        const pedaco = Buffer.from(d.get('dados') || []);
+        bytes += pedaco.length;
+        if (bytes > c.tamanho) return { erro: 'o arquivo chegou maior do que o anunciado' };
+        fs.writeSync(saida, pedaco);
+        hash.update(pedaco);
+      }
+    }
+  } finally { fs.closeSync(saida); }
+  if (bytes !== c.tamanho) return { erro: 'o arquivo chegou incompleto' };
+  return { md5: hash.digest('hex'), bytes };
+}
+
+/** O md5 de um arquivo do disco, lido aos poucos. */
+function md5DoDisco(caminho) {
+  const hash = require('crypto').createHash('md5');
+  const fd = fs.openSync(caminho, 'r');
+  try {
+    const buf = Buffer.alloc(4 * 1024 * 1024);
+    for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0;) hash.update(buf.subarray(0, n));
+  } finally { fs.closeSync(fd); }
+  return hash.digest('hex');
+}
+
+/** Copia o arquivo grande para a pasta do disco (o robô do PC), como o salvarArquivo: nunca sobrescreve. Devolve { nome, jaEstava }. */
+function copiarGrandeParaAPasta(pasta, nome, caminho, md5DoArquivo) {
+  const limpo = baixar.sanitizar(nome);
+  const ext = path.extname(limpo);
+  const base = path.basename(limpo, ext);
+  const tamanho = fs.statSync(caminho).size;
+  let candidato = limpo;
+  let n = 1;
+  while (fs.existsSync(path.join(pasta, candidato))) {
+    const la = path.join(pasta, candidato);
+    if (fs.statSync(la).size === tamanho && md5DoDisco(la) === md5DoArquivo) return { nome: candidato, jaEstava: true };
+    candidato = base + ' (' + (++n) + ')' + ext;
+  }
+  fs.copyFileSync(caminho, path.join(pasta, candidato));
+  return { nome: candidato, jaEstava: false };
 }
 
 // A pasta do cliente dentro do mês: o nome do cadastro (pelo código), o que veio, ou "Enviados pelo nads".
@@ -416,15 +499,78 @@ async function moverParaSubstituidos(drive, itens, clienteId, arquivoId, buffer)
   return 'movido';
 }
 
+// Apaga os pedaços do envio. Só os endereços (select() sem campo): apagar não pode trazer os pedaços do arquivo grande
+// para a memória.
+async function apagarPartes(ref) {
+  const partes = ref.collection('partes');
+  const ps = await (typeof partes.select === 'function' ? partes.select() : partes).get();
+  for (let i = 0; i < ps.docs.length; i += 50) await Promise.all(ps.docs.slice(i, i + 50).map(d => d.ref.delete()));
+}
+
+/**
+ * Grava no Claudio Secretario o envio de mais de 50 MB. o: { db, doc, envio, log, apagarPartes } e, só nos testes,
+ * { pastaDosGrandes, usarDriveApi, drive, enviarAoDrive, pastaDestino }. O erro do Drive (ou do G:) sobe para quem chamou:
+ * o envio fica 'gravando' e a limpeza o devolve à fila.
+ */
+async function gravarEnvioGrande(o) {
+  const { db, doc, envio, log, apagarPartes } = o;
+  const pastaDosGrandes = o.pastaDosGrandes || PASTA_DOS_GRANDES;
+  const usarDriveApi = o.usarDriveApi == null ? USAR_DRIVE_API : o.usarDriveApi;
+  const agora = () => new Date().toISOString();
+  const recusar = async erro => {
+    await apagarPartes(doc.ref);
+    await doc.ref.update({ status: 'erro', erro, prontoEm: agora() });
+    log('envio grande pelo nads recusado (' + erro + '):', envio.nome);
+    painel.erro('envios', 'Arquivo mandado pelo nads recusado: ' + (envio.nome || ''), erro);
+  };
+  const c = conferirEnvioGrande(envio);
+  if (c.erro) return recusar(c.erro);
+  fs.mkdirSync(pastaDosGrandes, { recursive: true });
+  // sem espaço: recusa antes de ler (um disco cheio derrubaria o robô inteiro)
+  try {
+    const d = fs.statfsSync(pastaDosGrandes);
+    if (Number(d.bavail) * Number(d.bsize) < c.tamanho + FOLGA_NO_DISCO) return recusar('o robô está sem espaço no disco para um arquivo desse tamanho');
+  } catch (e) { /* sem a medida (Node antigo): segue */ }
+  const caminho = path.join(pastaDosGrandes, doc.id + '.parcial');
+  const sessoes = caminho + '.sessoes.json';
+  await doc.ref.update({ status: 'gravando', gravandoEm: agora() });
+  painel.fazendo('envio-grande', 'Gravando no Drive o arquivo grande do nads: ' + c.nome);
+  try {
+    const lido = await baixarEnvioParaODisco(doc.ref, c, caminho);
+    if (lido.erro) return await recusar(lido.erro);
+    // a limpeza devolve à fila o 'gravando' de mais de 15 min: o envio ao Drive começa com o relógio novo
+    await doc.ref.update({ gravandoEm: agora() });
+    const cliente = nomeDaPastaDoCliente(envio, await clientesPorCodigo(db));
+    let r;
+    if (usarDriveApi) {
+      const drive = o.drive || driveArquivos.getDrive();
+      const da = driveArquivos || require('./drive-arquivos.js');
+      const pastaId = await da.pastaDoCliente(drive, c.competencia, cliente);
+      r = await da.salvarArquivoDoDisco(drive, pastaId, c.nome, caminho, lido.md5, { sessoesArquivo: sessoes, enviar: o.enviarAoDrive });
+    } else {
+      const pasta = path.join(o.pastaDestino || baixar.PASTA_DESTINO, c.competencia, baixar.sanitizar(cliente));
+      fs.mkdirSync(pasta, { recursive: true });           // G: fora do ar dá erro aqui e o envio espera
+      r = copiarGrandeParaAPasta(pasta, c.nome, caminho, lido.md5);
+    }
+    const pasta = c.competencia + '/' + baixar.sanitizar(cliente);
+    await apagarPartes(doc.ref);
+    await doc.ref.update({ status: 'pronto', pasta, nomeFinal: r.nome, jaEstava: r.jaEstava, prontoEm: agora() });
+    const mb = Math.round(lido.bytes / 1024 / 1024) + ' MB';
+    log('enviado pelo nads, arquivo grande de ' + mb + ' (' + (envio.criadoPor || '?') + '):', c.nome, '->', 'Claudio Secretario/' + pasta + (r.jaEstava ? ' (já estava lá)' : ''));
+    painel.atividade('envios', 'Gravou no Claudio Secretario: ' + c.nome + ' (' + mb + ')', pasta + (r.jaEstava ? ' (já estava lá)' : '') + (envio.criadoPor ? ' · de ' + envio.criadoPor : ''));
+  } finally {
+    painel.fazendo('envio-grande', null);
+    for (const f of [caminho, sessoes]) { try { fs.rmSync(f, { force: true }); } catch (e) { /* a partida seguinte limpa a pasta */ } }
+  }
+}
+
 function iniciarEnviosDoNads(db, log) {
   const envios = db.collection('enviosSecretario');
   const tratando = new Set();
 
-  async function apagarPartes(ref) {
-    // só os nomes dos pedaços, sem baixar o arquivo de novo para apagar
-    const ps = await ref.collection('partes').select().get();
-    await Promise.all(ps.docs.map(d => d.ref.delete()));
-  }
+  // o arquivo de mais de 50 MB vai pelo disco (ver MAX_BYTES_GRANDE); o que sobrou de uma queda no meio sai na partida
+  try { fs.rmSync(PASTA_DOS_GRANDES, { recursive: true, force: true }); } catch (e) { /* a próxima partida apaga */ }
+  const tratarGrande = (doc, envio) => gravarEnvioGrande({ db, doc, envio, log, apagarPartes });
 
   async function tratar(doc) {
     if (tratando.has(doc.id)) return;
@@ -444,6 +590,9 @@ function iniciarEnviosDoNads(db, log) {
       }
       // o anexo de notificação só a nuvem grava (pela API): o robô do PC deixa o envio na fila
       if (envio.anexoDe && !anexosDeNotificacao) return;
+      // o arquivo de mais de 50 MB (30/12/2026): pelo disco. Um de cada vez, pela fila do tratarNaVez; o erro do Drive cai no catch
+      // daqui e o envio espera
+      if (envioGrande(envio)) { await tratarGrande(doc, envio); return; }
       await doc.ref.update({ status: 'gravando', gravandoEm: new Date().toISOString() });
       const c = await montarEnvio(envio, async i => {
         const p = await doc.ref.collection('partes').doc(String(i)).get();
@@ -667,5 +816,5 @@ function iniciarDestinoDosEnvios(db, log) {
   }, log);
 }
 
-module.exports = { tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
+module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
   gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente };

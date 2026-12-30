@@ -19,6 +19,7 @@ import { guiasDoMomento } from '../dados/visaoGeral';
 import { bibliotecaDoCliente, pastaDoDocumento, PASTAS_DA_BIBLIOTECA } from '../dados/biblioteca';
 import { indiceDaBusca, type ItemDaBusca } from '../dados/busca';
 import { oculto } from '../dados/ocultos';
+import { pedidosFeitos } from '../dados/pedidosFeitos';
 import { acharParte, passosComDados, passosDaTela, passosDoTutorial, passosQueExistem, telasComTutorial, type PassoDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
@@ -29,7 +30,7 @@ import type { VeioParaAPorta } from './usePortaDaArea';
 
 const NO_APP = import.meta.env.VITE_APLICATIVO === 'app-cliente';
 
-export type IdAba = 'inicio' | 'documentos' | 'guias' | 'dp' | 'chamados' | 'faturamento' | 'empresa' | 'contato';
+export type IdAba = 'inicio' | 'documentos' | 'guias' | 'dp' | 'solicitacoes' | 'chamados' | 'faturamento' | 'empresa' | 'contato';
 /** As abas do menu; as do Administrativo (12/11/2026: o Faturamento, os Dados cadastrais e o Fale com o escritório, que
  *  eram janelas) vêm embaixo do título dele. */
 export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo?: boolean; /** está no cabeçalho: não repete no menu (29/12/2026: "documentos e guias pode tirar") */ noTopo?: boolean }[] = [
@@ -37,6 +38,8 @@ export const ABAS: { id: IdAba; rotulo: string; icone: NomeIcone; administrativo
   { id: 'inicio', rotulo: 'Início', icone: 'home' },
   { id: 'documentos', rotulo: 'Documentos', icone: 'pastaAberta', noTopo: true },
   { id: 'dp', rotulo: 'RH', icone: 'equipe' }, // (16/11/2026: "muda isso para RH") era Registro
+  // o histórico do RH e dos recálculos (30/12/2026: "pode colocar no menu superior"); 'chamados', a de antes, continua oculta
+  { id: 'solicitacoes', rotulo: 'Solicitações', icone: 'caixaEntrada' },
   { id: 'chamados', rotulo: 'Solicitações', icone: 'mensagem' },
   // com os impostos do ano dentro (23/11/2026: "impostos entram dentro do faturamento")
   { id: 'faturamento', rotulo: 'Faturamento e impostos', icone: 'barChart', administrativo: true },
@@ -89,7 +92,8 @@ export function useAreaCliente() {
   const abas = ABAS.filter(a => (a.id !== 'dp' || area.secoes.dp) && (a.id !== 'empresa' || !!area.ficha) && (a.id !== 'faturamento' || !oculto('faturamento.tela')) && (a.id !== 'chamados' || !oculto('chamados.tela')));
   const pedida: IdAba = ABAS.find(a => a.id === aba)?.id ?? APELIDOS[aba ?? ''] ?? 'inicio';
   // escondida: Solicitações abre o Fale com o escritório; o resto volta para o Início
-  const atual: IdAba = abas.some(a => a.id === pedida) ? pedida : pedida === 'chamados' ? 'contato' : 'inicio';
+  // o aviso do WhatsApp ("o escritório respondeu") abre /chamados: cai no histórico, quando ele tem algo
+  const atual: IdAba = abas.some(a => a.id === pedida) ? pedida : pedida === 'chamados' ? (pedidosFeitos(area.chamados).length ? 'solicitacoes' : 'contato') : 'inicio';
   // no celular o menu é uma gaveta (como no protótipo): abre pelo ☰ e fecha ao escolher uma aba
   const [menuAberto, setMenuAberto] = useState(false);
   // no PC a lateral recolhe só para os ícones, como a do app (Vitor, 17/10/2026: "coloca pra esconder a aba lateral assim

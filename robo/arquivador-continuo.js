@@ -323,10 +323,12 @@ function iniciar(opcoes) {
     if (removidas) { o.log('pastas vazias removidas da ' + nome + ': ' + removidas); atividade('Removeu ' + removidas + ' pasta(s) vazia(s) da ' + nome, 'só pastas sem nenhum arquivo, paradas há mais de 2 h'); }
     return removidas;
   }
+  // onde o compactado grande é aberto, no disco do robô: outra entrada local (só entra quando a pasta existe)
+  const EXTRAIDOS = path.join(pasta, 'extraidos');
   /** As origens: a do Drive e as locais do config (origensExtras: a entrada local; o resto igual, NÃO IDENTIFICADOS no G:). */
   function origensDe(cfg) {
     const out = [{ id: 'G:', raiz: o.origem, principal: true }];
-    for (const p of cfg.origensExtras || []) { const raiz = String(p || '').trim(); if (raiz && fs.existsSync(raiz) && path.resolve(raiz).toLowerCase() !== path.resolve(o.origem).toLowerCase()) out.push({ id: 'local:' + raiz, raiz, principal: false, nome: 'local' }); }
+    for (const p of [...(cfg.origensExtras || []), EXTRAIDOS]) { const raiz = String(p || '').trim(); if (raiz && fs.existsSync(raiz) && path.resolve(raiz).toLowerCase() !== path.resolve(o.origem).toLowerCase()) out.push({ id: 'local:' + raiz, raiz, principal: false, nome: 'local' }); }
     return out;
   }
   // a chave do "já decidido": a do G: igual à de antes (o estado.json que já existe continua valendo)
@@ -459,10 +461,11 @@ function iniciar(opcoes) {
   // a passada
   // ---------------------------------------------------------------------------------------------------------------------
   const mudados = new Set();
+  let chegouExtraido = false;    // extraiu um compactado grande: a passada recomeça para a pasta dele entrar no revezamento
   const compactados = require('./arquivador-compactado-grande').criar({
-    origem: o.origem, controle: pasta, log: o.log, atividade, grande: o.compactadoGrande,
+    origem: o.origem, controle: pasta, extraidos: EXTRAIDOS, log: o.log, atividade, grande: o.compactadoGrande,
     fazendo: t => { if (o.painel) o.painel.fazendo('arquivador-novo-extrair', t); },
-    aposExtrair: rel => { mudados.add(rel); },
+    aposExtrair: () => { chegouExtraido = true; },
   });
   let ultimaInteiraEm = 0;
   let modoDaInteira = '';        // 'P'/'S' da última passada inteira que chegou ao fim
@@ -584,6 +587,7 @@ function iniciar(opcoes) {
       const inteira = !observador || mudados.has('*') || Date.now() - ultimaInteiraEm >= PASSADA_INTEIRA_MS || !ultimaInteiraEm || modoDaInteira !== modoAgora || op.porPedido || o.umaVez;
       if (inteira) { mudados.clear(); ultimaInteiraEm = Date.now(); }
       const totais = estado.totais || {};
+      if (inteira) chegouExtraido = false;
       leitura = { inicio: Date.now(), inteira, porOrigem: Object.fromEntries(origens.map(g => [g.id, { lidos: 0, achados: 0, feitos: 0, total: inteira ? Math.max(totais[g.id] || 0, contados(g.id)) : 0 }])) };
       const estavelMs = op.porPedido ? Math.min(cfg.estavelMs, 10000) : cfg.estavelMs;
       const modoChave = cfg.emProducao ? 'P' : 'S';   // o que a simulação decidiu volta a ser avaliado em produção
@@ -662,6 +666,7 @@ function iniciar(opcoes) {
         while (prontos.length && prontos.length >= ate && !parado) {
           // o config relido antes de CADA lote: mudou o modo, os tipos em produção ou o mover dos não identificados, a
           // passada para aqui e a próxima começa com o config novo (23/10/2026)
+          if (chegouExtraido && inteira) { o.log('chegou um compactado extraído: recomeço a passada com a pasta dele junto'); return false; }
           const agoraCfg = lerConfig(CONFIG, configBanco);
           anunciarModo(agoraCfg);
           if (mudouOConfig(cfg, agoraCfg)) { o.log('o config mudou no meio da passada (' + resumoDoConfig(cfg) + ' → ' + resumoDoConfig(agoraCfg) + '): paro aqui; a próxima volta segue o config novo'); acomp.config(agoraCfg); resumo.esperando = 'o config mudou'; return false; }
@@ -733,7 +738,7 @@ function iniciar(opcoes) {
         try { await limparTentativas(origens); } catch (e) { o.log('não limpei as tentativas:', e.message); }
         salvar();
         // a passada inteira terminou: as pastas que ficaram vazias saem da Claudio Secretario (27/10/2026)
-        if (cfg.emProducao) { try { await limparPastasVazias(o.origem); } catch (e) { o.log('não limpei as pastas vazias:', e.message); } }
+        if (cfg.emProducao) { try { await limparPastasVazias(o.origem); if (fs.existsSync(EXTRAIDOS)) await limparPastasVazias(EXTRAIDOS, 'pasta dos extraídos'); } catch (e) { o.log('não limpei as pastas vazias:', e.message); } }
         // e as de dentro da NÃO IDENTIFICADOS, que esvaziam quando o reprocesso arquiva o que estava lá (29/10/2026, Vitor:
         // "ele ta removendo as pastas vazias?"); a pasta do dia fica, porque guarda o _nao_identificados.jsonl
         if (cfg.emProducao) { try { await limparPastasVazias(path.join(o.origem, 'NÃO IDENTIFICADOS'), 'NÃO IDENTIFICADOS'); } catch (e) { o.log('não limpei as pastas vazias da NÃO IDENTIFICADOS:', e.message); } }

@@ -37,6 +37,10 @@ const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
       x.m.pedir('PESSOA.zip'); await x.m.pedir('PESSOA.zip');
       igual('extrai para a pasta com o nome e guarda o original', [ls(x.origem), ls(path.join(x.origem, G.JA_EXTRAIDOS))], [['PESSOA', G.JA_EXTRAIDOS].sort(), ['PESSOA.zip']]);
       igual('os arquivos inteiros, com as subpastas', fs.readFileSync(path.join(x.origem, 'PESSOA', 'EMPRESA UM', 'NOTAS', 'a.txt'), 'utf8'), 'conteúdo a');
+      const loc = montar(), extraidos = path.join(sb, 'local');
+      fs.mkdirSync(path.join(loc.origem, '_extraindo PESSOA')); fs.writeFileSync(path.join(loc.origem, '_extraindo PESSOA', 'b.txt'), 'da versão antiga');
+      await G.criar({ ...loc.opc, extraidos }).pedir('PESSOA.zip');
+      igual('no disco do robô: nada extraído no G:, e a sobra da versão antiga sai', [ls(loc.origem), ls(extraidos), fs.readFileSync(path.join(extraidos, 'PESSOA', 'b.txt'), 'utf8')], [[G.JA_EXTRAIDOS], ['PESSOA'], 'b']);
       igual('avisa a pasta nova uma vez', x.prontos, ['PESSOA']);
       igual('a contagem no aviso', /^Extraindo PESSOA\.zip \| 2 arquivos/.test(x.avisos[0]), true);
       igual('nada fica no estado', x.m._estado(), {});
@@ -114,7 +118,13 @@ const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
       const velho = new Date(Date.now() - 3600e3); fs.utimesSync(path.join(x.origem, 'PESSOA.zip'), velho, velho);
       const v = C.iniciar({ origem: x.origem, controle: x.controle, controleAntigo: path.join(sb, 'sem'), clientes: path.join(sb, 'clientes'), cadastro: R.montarCadastro([], []), umaVez: true, compactadoGrande: 10, log: () => {}, painel: { atividade() {}, erro() {}, estado() {}, fazendo() {}, modulo() {} } });
       await v.ciclo(); await v.ciclo(); await v._compactados.pedir('nada.zip');
-      igual('no arquivador (' + modo + ')', [fs.existsSync(path.join(x.origem, 'PESSOA')), fs.existsSync(path.join(x.origem, 'PESSOA.zip'))], modo === 'producao' ? [true, false] : [false, true]);
+      const local = path.join(x.controle, 'continuo', 'extraidos', 'PESSOA');
+      igual('no arquivador (' + modo + ')', [fs.existsSync(path.join(local, 'b.txt')), fs.existsSync(path.join(x.origem, 'PESSOA')), fs.existsSync(path.join(x.origem, 'PESSOA.zip'))], modo === 'producao' ? [true, false, false] : [false, false, true]);
+      if (modo === 'producao') {
+        const antes = v._tentativas && fs.readdirSync(local).length;
+        await v.ciclo(); await v.ciclo();
+        igual('a passada seguinte lê a pasta do disco do robô', [antes, /PESSOA/.test(JSON.stringify(Object.keys(JSON.parse(fs.readFileSync(path.join(x.controle, 'continuo', 'estado.json'), 'utf8')).decididos || {}))) || !fs.existsSync(path.join(local, 'b.txt'))], [2, true]);
+      }
       v.parar();
     }
   } finally { fs.rmSync(sb, { recursive: true, force: true }); }

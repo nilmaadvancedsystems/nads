@@ -506,7 +506,7 @@ export function ultimaEmpresa(lista: readonly PerfilGuardado[]): string {
  * documentos ficam no cabeçalho (29/12/2026) e o resto no "Mais", que abre o menu inteiro.
  */
 export function abasDoCelular<T extends string>(abas: readonly T[]): T[] {
-  const fixas = ['inicio', 'dp'] as const;
+  const fixas = ['inicio', 'dp', 'solicitacoes'] as const; // as Solicitações, 30/12/2026
   return fixas.filter(f => abas.includes(f as T)) as T[];
 }
 

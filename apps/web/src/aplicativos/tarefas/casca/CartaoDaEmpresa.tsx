@@ -7,7 +7,7 @@ import { Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
 import { pedaco } from '../../../comum/pedaco';
-import { aplicacoesDe, caminhoDaPagina } from './navegacao';
+import { aplicacoesDe, caminhoDeVolta } from './navegacao';
 import { useOperador, type Operador } from './operador';
 import { useCartaoDaEmpresa } from './useCartaoDaEmpresa';
 
@@ -34,11 +34,11 @@ export function CartaoDaEmpresa({ empresa }: { empresa: { codigo: number | null;
   const navegar = useNavigate();
   const { search } = useLocation();
   // o nome da lista muda com o setor (Contábil ou Minhas empresas); a volta mantém o setor e a competência
-  const lista = aplicacoesDe(op).find(a => a.id === 'minhas-empresas')?.nome || 'Minhas empresas';
+  const lista = aplicacoesDe(op).find(a => a.id === 'minhas-empresas')?.nome || 'Início';
   const voltar = () => {
     const de = new URLSearchParams(search), n = new URLSearchParams();
     for (const k of ['dep', 'competencia']) { const v = de.get(k); if (v) n.set(k, v); }
-    navegar(caminhoDaPagina('minhas-empresas', 'empresas') + (n.toString() ? '?' + n : ''));
+    navegar(caminhoDeVolta(op) + (n.toString() ? '?' + n : ''));
   };
   return (
     <>

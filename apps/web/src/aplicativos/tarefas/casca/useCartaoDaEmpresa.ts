@@ -5,7 +5,8 @@
 import { tarefas } from '@nads/core';
 import { useState } from 'react';
 import { useCadastro, useDadosDaEmpresaNoEntregas } from '../dados/repo';
-import { podeMexerNoCadastro } from './navegacao';
+import { useEmpresasDaPessoa } from '../telas/empresas/andamento';
+import { podeAjustarAEmpresa, podeMexerNoCadastro } from './navegacao';
 import { useOperador } from './operador';
 
 export function useCartaoDaEmpresa(empresa: { codigo: number | null; nome: string; rota: string }) {
@@ -34,13 +35,16 @@ export function useCartaoDaEmpresa(empresa: { codigo: number | null; nome: strin
     { rotulo: 'Responsável no Contábil', valor: resp.contabil || '' },
     { rotulo: 'Responsável no Fiscal', valor: resp.fiscal || '' },
   ].filter(l => l.valor);
-  const pode = podeMexerNoCadastro(op);
+  // o júnior abre a janela só nas empresas em que é o responsável (30/12/2026); nas outras, os dados sem editar
+  const daPessoa = useEmpresasDaPessoa();
+  const dele = (['contabil', 'fiscal'] as const).some(dep => op?.departamento === dep && daPessoa.minha(empresa, dep));
+  const pode = podeMexerNoCadastro(op) || (podeAjustarAEmpresa(op) && daPessoa.carregada && dele);
   return {
     nome: empresa.nome,
     aba, abrir: () => setAba('empresa'), irPara: (id: string) => setAba(id), fechar: () => setAba(null),
     carregando: !c.carregada || !doEntregas.carregado,
     linhas,
-    /** a janela inteira do Cadastro, com todas as abas (só quem mexe nele) */
+    /** a janela do Cadastro, com as abas que a pessoa tem (abasDoCadastroDe): todas para quem mexe nele, as de ajuste para o júnior */
     podeEditar: pode,
   };
 }

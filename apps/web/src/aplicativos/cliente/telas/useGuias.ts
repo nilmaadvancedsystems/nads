@@ -70,7 +70,7 @@ export function useGuias(props: DaCasca) {
     try {
       if (await repoAreaCliente.abrirChamado(token, { tipo: 'documento', texto: textoDoRecalculo(itens) })) {
         setRecalculando(null);
-        toast('Pedido enviado. A guia nova aparece aqui quando o escritório mandar.');
+        toast('Pedido enviado. Acompanhe em Solicitações.');
       } else toast('Não deu para enviar o pedido. Fale com o escritório.');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Não deu para enviar o pedido. Tente de novo.');

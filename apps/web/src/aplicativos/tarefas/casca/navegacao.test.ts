@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aplicacoesDe, ehDiretor, ehDoPonto, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro, semMinhasEmpresas } from './navegacao';
+import { abasDoCadastroDe, aplicacoesDe, caminhoDeVolta, caminhoDoInicio, ehDiretor, iniciosDe, podeAjustarAEmpresa, ehDoPonto, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro, semMinhasEmpresas } from './navegacao';
 import type { Operador } from './operador';
 
 const op = (nivel: Operador['nivel'], admin = false): Operador => ({ nome: 'X', departamento: 'contabil', nivel, admin, desenvolvedor: false });
@@ -124,6 +124,32 @@ describe('o módulo Desenvolvedor', () => {
     comModoDev(true);
     expect(vê(op('diretor', true))).toBe(false);
     expect(vê(op('pleno'))).toBe(false);
+  });
+});
+
+describe('Minhas empresas fora do Fiscal, e o júnior ajusta a empresa dele (30/12/2026)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const doFiscal = (n: Operador['nivel'], admin = false): Operador => ({ ...op(n, admin), departamento: 'fiscal' });
+  const vê = (o: Operador) => aplicacoesDe(o).some(a => a.id === 'minhas-empresas');
+  it('o Fiscal não vê; o Contábil, o DP, o diretor e o admin veem', () => {
+    for (const n of ['senior', 'pleno', 'junior'] as const) expect(vê(doFiscal(n))).toBe(false);
+    expect([vê(doFiscal('diretor')), vê(doFiscal('senior', true)), vê(op('junior')), vê({ ...op('pleno'), departamento: 'dp' })]).toEqual([true, true, true, true]);
+  });
+  it('quem não tem volta para o Início, mesmo com Minhas empresas escolhida para abrir', () => {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'nads-tarefas-inicio' ? 'empresas' : null) });
+    expect(caminhoDeVolta(doFiscal('senior'))).toBe('/tarefas/inicio');
+    expect(caminhoDoInicio(doFiscal('senior'))).toBe('/tarefas/inicio');
+    expect(iniciosDe(doFiscal('senior')).map(i => i.valor)).not.toContain('empresas');
+    expect(caminhoDoInicio(op('junior'))).toBe('/tarefas/minhas-empresas/empresas');
+  });
+  it('o júnior: só os dados, as particularidades e o contato; o pleno, também as outras abas', () => {
+    expect(podeAjustarAEmpresa(op('junior'))).toBe(true);
+    expect(podeAjustarAEmpresa(op(null))).toBe(false);
+    expect(abasDoCadastroDe(op('junior')).map(a => a.id)).toEqual(['empresa', 'particularidades', 'contato']);
+    expect(abasDoCadastroDe(op('pleno')).map(a => a.id)).toEqual(expect.arrayContaining(['bancos', 'senhas', 'historico']));
+  });
+  it('as Ferramentas são de todos', () => {
+    for (const o of [op('junior'), doFiscal('junior')]) expect(aplicacoesDe(o).some(a => a.id === 'ferramentas')).toBe(true);
   });
 });
 

@@ -110,7 +110,7 @@ function Identificacao({ vm, daReceita, acaoDaReceita }: { vm: ReturnType<typeof
   return (
     <ConfigSecao titulo="Identificação" acao={editando
       ? <span className="cfg-razao"><button type="button" className="btn btn-sm" onClick={() => setEditando(false)}>Cancelar</button><button type="button" className="btn btn-primary btn-sm" onClick={salvar}>Salvar</button></span>
-      : <span className="cfg-razao">{acaoDaReceita}<button type="button" className="btn btn-ghost btn-sm" onClick={abrir} title="Digitar os dados da empresa à mão"><Icone nome="lapis" />Editar</button></span>}>
+      : <span className="cfg-razao">{acaoDaReceita}{vm.podeMexer && <button type="button" className="btn btn-ghost btn-sm" onClick={abrir} title="Digitar os dados da empresa à mão"><Icone nome="lapis" />Editar</button>}</span>}>
       <div className="cad-dados-grade">
         <DadoDaRazaoSocial vm={vm} />
         {editando ? (
@@ -274,7 +274,7 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
       {vm.consulta.aberta && createPortal(<JanelaDaReceita consulta={vm.consulta} />, document.body)}
 
       {/* os sócios, com o nome e o CPF (Vitor, 06/10/2026): o relatório da etapa Bancos mostra a transferência para eles */}
-      <ConfigSecao titulo={<span data-resumo="socios">Sócios</span>} acao={(
+      <ConfigSecao titulo={<span data-resumo="socios">Sócios</span>} acao={vm.podeMexer && (
         <>
           {vm.sociosDaReceita.length > 0 && (
             <button type="button" className="btn btn-ghost" onClick={() => vm.importarSociosDaReceita(vm.sociosDaReceita)} title={vm.sociosDaReceita.join(', ')}>
@@ -284,7 +284,7 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
           <button type="button" className="btn" disabled={novo} onClick={() => setNovo(true)}><Icone nome="plus" />Adicionar sócio</button>
         </>
       )}>
-        {!linhas.length ? <ConfigLinha titulo="Nenhum sócio" /> : linhas.map((so, i) => (
+        {!linhas.length ? <ConfigLinha titulo="Nenhum sócio" /> : !vm.podeMexer ? vm.socios.map((so, i) => <ConfigLinha key={i} titulo={so.nome || 'Sócio'}><Valor v={so.cpf} /></ConfigLinha>) : linhas.map((so, i) => (
           <div key={i} className="cfg-linha cfg-socio">
             <input key={'nome|' + so.nome} type="text" aria-label="Nome do sócio" defaultValue={so.nome} placeholder="Nome completo" autoFocus={i >= vm.socios.length}
               onBlur={e => { if (e.target.value.trim() !== so.nome) mudar(i, 'nome', e.target.value); }} onKeyDown={enter} />
@@ -504,16 +504,16 @@ export function ParametrosFiscais({ rota }: { rota: string }) {
       {/* o regime (13/10/2026: "no cadastro da empresa tenha os regimes, aí muda na rotina") */}
       <ConfigLinha titulo="Regime tributário"
         aviso={vm.receitaDiscorda ? 'Na Receita: ' + vm.receitaDiscorda + '. Confira.' : undefined}>
-        <MenuSuspenso rotulo={vm.regime ?? (vm.regimePadrao || 'Escolher')} className="btn btn-ghost" titulo="Regime tributário" direita largura={200}
-          itens={vm.regimes.map(r => ({ rotulo: r, marcado: (vm.regime ?? vm.regimePadrao) === r, onClick: () => { if (vm.regime !== r) vm.definirRegime(r); } }))} />
+        {!vm.podeMexer ? <Valor v={vm.regime ?? vm.regimePadrao} /> : <MenuSuspenso rotulo={vm.regime ?? (vm.regimePadrao || 'Escolher')} className="btn btn-ghost" titulo="Regime tributário" direita largura={200}
+          itens={vm.regimes.map(r => ({ rotulo: r, marcado: (vm.regime ?? vm.regimePadrao) === r, onClick: () => { if (vm.regime !== r) vm.definirRegime(r); } }))} />}
       </ConfigLinha>
-      {vm.regimeComData && (
+      {vm.regimeComData && vm.podeMexer && (
         <ConfigLinha titulo="A troca de regime vale a partir de" descricao="Os meses antes continuam com o regime anterior, na rotina e no Executor.">
           <MenuSuspenso rotulo={vm.opcoesRegimeDesde.find(o => o.valor === vm.regimeDesde)?.rotulo || vm.regimeDesde} className="btn btn-ghost" titulo="A partir de qual competência" direita largura={200}
             itens={vm.opcoesRegimeDesde.map(o => ({ rotulo: o.rotulo, marcado: o.valor === vm.regimeDesde, onClick: () => vm.setRegimeDesde(o.valor) }))} />
         </ConfigLinha>
       )}
-      {vm.regimeComData && vm.trocasDeRegime.length > 1 && (
+      {vm.regimeComData && vm.podeMexer && vm.trocasDeRegime.length > 1 && (
         <ConfigLinha titulo="Regimes por período" descricao={vm.trocasDeRegime.map(t => t.texto).join(' → ')}>
           <MenuSuspenso rotulo="Desfazer" className="btn btn-ghost" titulo="Desfazer uma troca de regime" direita largura={240}
             itens={vm.trocasDeRegime.filter(t => t.desde).map(t => ({ rotulo: 'Desfazer: ' + t.texto, onClick: () => vm.tirarTrocaDeRegime(t.desde) }))} />
