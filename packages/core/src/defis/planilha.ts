@@ -7,7 +7,7 @@ import type { Cell, Worksheet } from 'exceljs';
 import { calcularFormulas } from './calcular';
 import type { IrpjDaDefis } from './das';
 import { COLUNAS_DA_DRE, type ApuracaoDaDefis } from './apurar';
-import { ABA_DO_RESUMO, GRUPOS_DO_RESUMO, LINHA_DAS_CONTAS } from './modelo';
+import { ABA_DO_RESUMO } from './modelo';
 import { COLUNAS_DE_DUPLICATA, LINHAS_DAS_ENTRADAS, LINHAS_DAS_SAIDAS, type ApuracaoDoFiscal, type Entrada, type Saida } from './fiscal';
 
 const normal = (s: string) => s.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -75,8 +75,7 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(dre, 'D1', 'DRE - ' + dados.empresa + ' - Janeiro a dezembro de ' + ano);
   por(defis, 'G2', 'DEFIS / ' + ano);
   por(defis, 'G6', dados.empresa);
-  const resumo = wb.getWorksheet(ABA_DO_RESUMO);
-  por(resumo, 'F4', dados.empresa);
+  por(wb.getWorksheet(ABA_DO_RESUMO), 'F4', dados.empresa);
   por(lucro, 'G1', 'Distribuição de lucros do Simples Nacional - ' + ano);
   por(lucro, 'D8', dados.empresa);
   if (dados.cnpj || !manterSocios) por(lucro, 'D10', dados.cnpj ? 'CNPJ: ' + dados.cnpj : null);
@@ -169,40 +168,32 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
 
   // 4. a fórmula guarda o último resultado (do modelo): recalcular todos, e pedir o recálculo ao abrir
   calcularFormulas(wb);
-  // no resumo, a conta e o grupo sem nenhum valor no ano ficam ocultos
-  if (resumo) {
-    let l = LINHA_DAS_CONTAS;
-    for (const [, contas] of GRUPOS_DO_RESUMO) {
-      const vazias = linhas(l, l + contas.length).map(x => ({ x, vazia: 'CDEFGHIJKLMNO'.split('').every(c => !resumo.getCell(c + x).result) }));
-      const semConta = vazias.slice(1).every(v => v.vazia);
-      vazias.forEach((v, i) => { resumo.getRow(v.x).hidden = i ? v.vazia : semConta; });
-      l += contas.length + 1;
-    }
-  }
   wb.calcProperties.fullCalcOnLoad = true;
 
   return new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);
 }
 
 /**
- * O arquivo que se entrega ao cliente (29/12/2026): a mesma planilha, com os mesmos números e fórmulas, sem o que é da
- * equipe (o laranja e o azul, que na tela dizem de onde veio o valor) e sem o que ficou vazio (as colunas da DRE sem valor no
- * ano e os sócios que não existem ficam ocultos, não apagados: a fórmula que passa por eles continua certa).
+ * O arquivo que se entrega ao cliente (29/12/2026: "q tanto de informacao"): só duas páginas, o Resumo e a Distribuição de
+ * Lucro, com os mesmos números. Vão os valores, sem as fórmulas: a DRE e a DEFIS, de onde eles vêm, ficam com a equipe. Sai
+ * também o que é da equipe (o laranja e o azul) e o que ficou vazio (os sócios que não existem).
  */
 export async function defisParaOCliente(bytes: Uint8Array, logo?: { jpgEmBase64: string; proporcao: number }): Promise<Uint8Array<ArrayBuffer>> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes as unknown as ArrayBuffer);
+  for (const nome of ['DRE', 'DEFIS']) { const aba = wb.getWorksheet(nome); if (aba) wb.removeWorksheet(aba.id); }
   wb.eachSheet(aba => aba.eachRow(l => l.eachCell(c => {
+    if (temFormula(c) && (!c.isMerged || c.master === c)) c.value = typeof c.result === 'number' ? c.result : null;
     const cor = c.style.font?.color?.argb;
-    if (cor === LARANJA || cor === AZUL) c.style = { ...c.style, font: { ...c.style.font, color: { argb: aba.name === 'DRE' && c.address.startsWith('P') ? 'FF6B6B73' : 'FF26262B' } } }; // o IRPJ da DRE é apagado
+    if (cor === LARANJA || cor === AZUL) c.style = { ...c.style, font: { ...c.style.font, color: { argb: 'FF26262B' } } }; // o grafite dos números
   })));
 
   // a logo entra no lugar do nome do escritório, no alto da folha (a tela não desenha imagem: lá fica o nome)
   if (logo) {
     const imagem = wb.addImage({ base64: logo.jpgEmBase64, extension: 'jpeg' });
-    for (const [nome, celula, altura] of [[ABA_DO_RESUMO, 'B2', 62], [ABA_DO_LUCRO, 'B1', 62], ['DEFIS', 'B2', 84]] as const) {
+    for (const [nome, celula, altura] of [[ABA_DO_RESUMO, 'B2', 62], [ABA_DO_LUCRO, 'B1', 62]] as const) {
       const c = wb.getWorksheet(nome)?.getCell(celula);
       if (!c) continue;
       c.value = null;
@@ -210,15 +201,10 @@ export async function defisParaOCliente(bytes: Uint8Array, logo?: { jpgEmBase64:
     }
   }
 
-  const dre = wb.getWorksheet('DRE');
-  if (dre) {
-    // até a L não: embaixo dessas colunas está o quadro da margem
-    for (const { letra } of COLUNAS_DA_DRE.slice(COLUNAS_DA_DRE.findIndex(c => c.letra === 'L') + 1)) {
-      if (linhas(3, 14).every(l => !dre.getCell(letra + l).value)) dre.getColumn(letra).hidden = true;
-    }
-  }
   const lucro = wb.getWorksheet(ABA_DO_LUCRO);
   if (lucro) {
+    // o lucro dos dois quadros somado por mês já aparece por sócio, embaixo
+    linhas(30, 32).forEach(l => { lucro.getRow(l).hidden = true; });
     const temSocio = PARTES_DOS_SOCIOS.map(c => !!lucro.getCell(c).value);
     const esvaziar = (l: number, de: number, ate: number) => { for (let c = de; c <= ate; c++) { const x = lucro.getRow(l).getCell(c); if (!x.isMerged || x.master === x) x.value = null; x.style = {}; } };
     temSocio.forEach((tem, k) => {
@@ -234,6 +220,5 @@ export async function defisParaOCliente(bytes: Uint8Array, logo?: { jpgEmBase64:
     });
     if (!temSocio.includes(true)) linhas(33, 38).forEach(l => { lucro.getRow(l).hidden = true; });
   }
-  wb.calcProperties.fullCalcOnLoad = true;
   return new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);
 }

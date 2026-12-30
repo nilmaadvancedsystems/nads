@@ -17,6 +17,8 @@ const BRANCO = 'FFFFFFFF';
 const TEXTO_FRACO = 'FF6B6B73';
 const FUNDO = 'FFF3F3F5';
 const LINHA = 'FFD9D9DE';
+/** o cabeçalho das colunas e o total: um cinza que se vê de longe */
+const CINZA = 'FFDCDCE1';
 const ESCRITORIO = 'Nilma Contabilidade';
 /** as larguras das colunas da aba DRE, de A a AL */
 const LARGURAS_DA_DRE = [18.7, 18.7, 18.7, 13.3, 15, 15.9, 15.3, 14.3, 13.9, 15.3, 15.3, 15.3, 13.9, 15.7, 15.3, 12.7, 15, 11.7, 13.9, 12.7, 12.7, 15, 15, 15.6, 15.6, 12.7, 13.9, 13, 12.7, 15, 17.3, 11.4, 13, 13, 12.7, 12.7, 13.9, 16.7];
@@ -53,14 +55,14 @@ function faixa(aba: Worksheet, linha: number, de: string, ate: string, e: Estilo
   for (let c = aba.getColumn(de).number; c <= aba.getColumn(ate).number; c++) estilo(aba.getRow(linha).getCell(c), e);
 }
 /** o cabeçalho de uma tabela e a linha do total */
-const CABECA: Estilo = { negrito: true, fundo: GRAFITE, cor: BRANCO, onde: 'right', tamanho: 10, borda: {} };
-const TOTAL: Estilo = { negrito: true, fundo: FUNDO, borda: DE_TOTAL };
+const CABECA: Estilo = { negrito: true, fundo: CINZA, onde: 'right', tamanho: 10, borda: {} };
+const TOTAL: Estilo = { negrito: true, fundo: CINZA, borda: DE_TOTAL };
 /** o que é mês a mês sai sem o R$ (são centenas de células); ele fica nos totais */
 const NUMERO = '#,##0.00;-#,##0.00;"–"';
 /** no resumo, nem os centavos: cabe numa página */
 const INTEIRO = '#,##0;-#,##0;"–"';
-/** o título de um bloco: na cor da marca, com o traço embaixo */
-const BLOCO: Estilo = { negrito: true, cor: MARCA, tamanho: 13, borda: { bottom: traco(MARCA, 'medium') } };
+/** o título de um bloco: a faixa na cor da marca, para se ver onde cada parte começa (30/12/2026: "nao da pra identificar mto bem") */
+const BLOCO: Estilo = { negrito: true, cor: BRANCO, fundo: MARCA, tamanho: 13, borda: {} };
 const f = (formula: string) => ({ formula });
 const titulo = (aba: Worksheet, de: string, ate: string, texto: string, e: Estilo = {}) => {
   por(aba, de, texto, { negrito: true, tamanho: 12, borda: {}, ...e });
@@ -116,7 +118,7 @@ function abaDre(wb: Workbook, ano: number) {
   por(aba, 'D2', 'Período', { ...CABECA, onde: 'left', recuo: 2, borda: vao });
   /** onde muda o assunto (encargos, outros, impostos, compras, contas do mês), um fio de cima a baixo */
   const fio = (letra: string, borda: Partial<Borders>) => (['K', 'O', 'P', 'V', 'AD'].includes(letra) ? { ...borda, left: traco('FFBFBFC6') } : borda);
-  for (const c of COLUNAS_DA_DRE) por(aba, c.letra + '2', ROTULOS_DA_DRE[c.id] ?? c.rotulo, c.id === 'irpj' ? { ...CABECA, cor: LINHA, negrito: false } : CABECA);
+  for (const c of COLUNAS_DA_DRE) por(aba, c.letra + '2', ROTULOS_DA_DRE[c.id] ?? c.rotulo, c.id === 'irpj' ? { ...CABECA, cor: TEXTO_FRACO, negrito: false } : CABECA);
   por(aba, 'AL2', 'Total', CABECA);
   aba.getRow(2).height = 32;
   linhas(3, 31).forEach(l => { aba.getRow(l).height = [10, 16, 18].includes(l) ? 20 : 16; });
@@ -168,7 +170,7 @@ function abaLucro(wb: Workbook, ano: number) {
   titulo(aba, 'B8', 'X8', '', { tamanho: 14 });
   // o CNPJ vai na D10, como no modelo do escritório
   titulo(aba, 'B10', 'X10', '', { negrito: false, cor: TEXTO_FRACO });
-  for (const l of [9, 11, 13, 15, 28, 33, 35]) aba.getRow(l).height = 9;
+  for (const l of [9, 11, 13, 15, 28, 33, 35]) aba.getRow(l).height = l === 33 ? 16 : 9;
   aba.getRow(12).height = 24;
   aba.getRow(14).height = 22;
   const lados = [{ nome: 'Comércio e indústria', cols: ['B', 'D', 'F', 'H', 'J', 'L'], pct: 0.08 }, { nome: 'Serviço', cols: ['N', 'P', 'R', 'T', 'V', 'X'], pct: 0.32 }];
@@ -211,9 +213,9 @@ function abaLucro(wb: Workbook, ano: number) {
   aba.getRow(34).height = 24;
   aba.getCell('B34').value = 'Distribuição por sócio';
   aba.mergeCells('B34:O34');
-  por(aba, 'R34', 'Total', { ...BLOCO, tamanho: 11, cor: GRAFITE, onde: 'right' });
-  por(aba, 'T34', f('D36+H36+L36+P36+T36+X36'), { ...BLOCO, tamanho: 11, cor: GRAFITE, formato: '0.00%' });
-  por(aba, 'V34', f('L29+X29'), { ...BLOCO, cor: GRAFITE, formato: REAIS });
+  por(aba, 'R34', 'Total', { ...BLOCO, tamanho: 11, onde: 'right' });
+  por(aba, 'T34', f('D36+H36+L36+P36+T36+X36'), { ...BLOCO, tamanho: 11, formato: '0.00%' });
+  por(aba, 'V34', f('L29+X29'), { ...BLOCO, formato: REAIS });
   aba.getRow(36).height = 32;
   for (const l of [37, 38]) aba.getRow(l).height = 6;
   const socios = [['B', 'D'], ['F', 'H'], ['J', 'L'], ['N', 'P'], ['R', 'T'], ['V', 'X']];
@@ -224,9 +226,9 @@ function abaLucro(wb: Workbook, ano: number) {
     const base = 39 + 7 * Math.floor(k / 2);
     const cols = DE_DOIS_EM_DOIS.slice(k % 2 ? 6 : 0, k % 2 ? 12 : 6);
     // o nome ocupa a linha do quadro até a coluna do total
-    faixa(aba, base, cols[0], cols[5], { fundo: FUNDO, borda: DE_TOTAL });
-    aba.getRow(base).height = 22;
-    por(aba, cols[0] + base, 'Sócio ' + (k + 1), { ...TOTAL, onde: 'left' });
+    faixa(aba, base, cols[0], cols[5], { ...TOTAL, tamanho: 12 });
+    aba.getRow(base).height = 24;
+    por(aba, cols[0] + base, 'Sócio ' + (k + 1), { ...TOTAL, tamanho: 12, onde: 'left' });
     aba.mergeCells(cols[0] + base + ':' + cols[4] + base);
     const valores: string[] = [];
     for (const metade of [0, 1]) {
@@ -241,7 +243,7 @@ function abaLucro(wb: Workbook, ano: number) {
         valores.push(c + (linha + 1));
       });
     }
-    por(aba, cols[5] + base, f(valores.join('+')), { ...TOTAL, formato: REAIS });
+    por(aba, cols[5] + base, f(valores.join('+')), { ...TOTAL, tamanho: 12, formato: REAIS });
   });
 }
 
@@ -299,69 +301,71 @@ function abaDefis(wb: Workbook, ano: number) {
 }
 
 /** as contas da DRE por assunto, na ordem do resumo; o IRPJ fica fora porque já está dentro do DAS */
-export const GRUPOS_DO_RESUMO: readonly (readonly [string, readonly (readonly [string, string])[]])[] = [
-  ['Pessoal', [['salario', 'Salários'], ['decimo13', '13º salário'], ['ferias', 'Férias'], ['rescisao', 'Rescisões'], ['prolabore', 'Pró-labore'], ['autonomo', 'Autônomos']]],
-  ['Encargos da folha', [['gps', 'GPS (INSS)'], ['fgts', 'FGTS'], ['irrf', 'IRRF']]],
-  ['Impostos', [['das', 'DAS (Simples Nacional)'], ['icmsAntecipado', 'ICMS antecipado'], ['icmsSt', 'ICMS-ST'], ['difal', 'Diferença de alíquota'], ['parcelamento', 'Parcelamentos']]],
-  ['Compras e fretes', [['dupComercioPrazo', 'Mercadorias a prazo'], ['dupComercioVista', 'Mercadorias à vista'], ['dupUsoPrazo', 'Uso e consumo a prazo'], ['dupUsoVista', 'Uso e consumo à vista'], ['dupFretePrazo', 'Fretes a prazo'], ['dupFreteVista', 'Fretes à vista'], ['dupAtivoPrazo', 'Bens do ativo a prazo'], ['dupAtivoVista', 'Bens do ativo à vista']]],
-  ['Contas do mês', [['aluguel', 'Aluguel'], ['energia', 'Energia'], ['agua', 'Água'], ['telefone', 'Telefone'], ['internet', 'Internet'], ['servicosTomados', 'Serviços tomados'], ['honorarios', 'Honorários']]],
-  ['Bancos e outras', [['tarifa', 'Tarifas bancárias'], ['juros', 'Juros'], ['outros', 'Outras despesas']]],
+export const GRUPOS_DO_RESUMO: readonly (readonly [string, readonly string[]])[] = [
+  ['Pessoal', ['salario', 'decimo13', 'ferias', 'rescisao', 'prolabore', 'autonomo']],
+  ['Encargos da folha', ['gps', 'fgts', 'irrf']],
+  ['Impostos', ['das', 'icmsAntecipado', 'icmsSt', 'difal', 'parcelamento']],
+  ['Compras e fretes', ['dupComercioPrazo', 'dupComercioVista', 'dupUsoPrazo', 'dupUsoVista', 'dupFretePrazo', 'dupFreteVista', 'dupAtivoPrazo', 'dupAtivoVista']],
+  ['Contas do mês e serviços', ['aluguel', 'energia', 'agua', 'telefone', 'internet', 'servicosTomados', 'honorarios']],
+  ['Bancos e outras', ['tarifa', 'juros', 'outros']],
 ];
 export const ABA_DO_RESUMO = 'Resumo';
-/** a primeira linha das contas no resumo; quem preenche oculta, daí para baixo, as que ficaram sem valor no ano */
-export const LINHA_DAS_CONTAS = 15;
+/** a linha do primeiro grupo no resumo */
+export const LINHA_DOS_GRUPOS = 15;
 
 /**
- * A primeira aba (29/12/2026): o ano numa página, com os meses para o lado e as contas para baixo, por assunto. Só fórmulas
- * das outras abas: nada se digita aqui.
+ * A primeira aba (29/12/2026): o ano numa página, com os meses para o lado e os seis assuntos para baixo (as contas
+ * uma a uma ficam na DRE: "q tanto de informacao"). Só fórmulas das outras abas: nada se digita aqui.
  */
 function abaResumo(wb: Workbook, ano: number) {
   const aba = wb.addWorksheet(ABA_DO_RESUMO, { views: [{ showGridLines: false }], ...paraImprimir(1) });
-  [2, 27, ...Array<number>(12).fill(10), 13, 9, 2].forEach((w, i) => { aba.getColumn(i + 1).width = larguraDoExcel(w); });
+  [2, 29, ...Array<number>(12).fill(11), 14, 10, 2].forEach((w, i) => { aba.getColumn(i + 1).width = larguraDoExcel(w); });
   aba.getRow(1).height = 8;
   titulo(aba, 'B2', 'E4', ESCRITORIO, { tamanho: 18, cor: MARCA });
   titulo(aba, 'F2', 'P3', 'Resumo do ano de ' + ano, { tamanho: 20, onde: 'right' });
   titulo(aba, 'F4', 'P4', '', { onde: 'right' });
   [2, 3, 4].forEach(l => { aba.getRow(l).height = 18; });
-  faixa(aba, 5, 'B', 'P', { borda: { bottom: traco(MARCA, 'medium') } });
-  aba.getRow(5).height = 6;
-  aba.getRow(6).height = 10;
+  aba.getRow(5).height = 12;
+  aba.getRow(6).height = 25;
 
   const quadros = [
-    { de: 'B', ate: 'B', valor: ['C', 'D'], itens: [['Receitas', 'DRE!C21'], ['Despesas e compras', 'DRE!C22'], ['Receitas menos despesas', 'C7-C8']] },
-    { de: 'F', ate: 'H', valor: ['I', 'J'], itens: [['Caixa e bancos no começo do ano', 'DRE!C17+DRE!C19'], ['Capital e empréstimos recebidos', 'DRE!C18+DRE!C20'], ['Saldo antes de distribuir os lucros', 'DRE!C23']] },
-    { de: 'L', ate: 'N', valor: ['O', 'P'], itens: [['Lucro do comércio (8%)', "'Distribuição de Lucro'!L29"], ['Lucro do serviço (32%)', "'Distribuição de Lucro'!X29"], ['Lucro a distribuir', "'Distribuição de Lucro'!V34"]] },
+    { nome: 'Resultado do ano', de: 'B', ate: 'B', valor: ['C', 'D'], itens: [['Receitas', 'DRE!C21'], ['Despesas e compras', 'DRE!C22'], ['Receitas menos despesas', 'C7-C8']] },
+    { nome: 'Lucro dos sócios', de: 'L', ate: 'N', valor: ['O', 'P'], itens: [['Lucro do comércio (8%)', "'Distribuição de Lucro'!L29"], ['Lucro do serviço (32%)', "'Distribuição de Lucro'!X29"], ['Lucro a distribuir', "'Distribuição de Lucro'!V34"]] },
   ] as const;
-  for (const { de, ate, valor, itens } of quadros) {
+  for (const { nome, de, ate, valor, itens } of quadros) {
+    faixa(aba, 6, de, valor[1], BLOCO);
+    aba.getCell(de + '6').value = nome;
+    aba.mergeCells(de + '6:' + valor[1] + '6');
     itens.forEach(([texto, formula], i) => {
-      const l = 7 + i, e = i === 2 ? TOTAL : {};
+      const l = 7 + i, e: Estilo = { ...(i === 2 ? TOTAL : {}), tamanho: i === 2 ? 13 : 12 };
       faixa(aba, l, de, valor[1], e);
       aba.getCell(de + l).value = texto;
       if (ate !== de) aba.mergeCells(de + l + ':' + ate + l);
       por(aba, valor[0] + l, f(formula), { ...e, formato: REAIS });
       aba.mergeCells(valor[0] + l + ':' + valor[1] + l);
-      aba.getRow(l).height = 19;
+      aba.getRow(l).height = i === 2 ? 26 : 22;
     });
   }
 
-  aba.getRow(10).height = 14;
+  aba.getRow(10).height = 20;
   faixa(aba, 11, 'B', 'P', BLOCO);
   aba.getCell('B11').value = 'Despesas e compras, mês a mês';
   aba.mergeCells('B11:H11');
-  por(aba, 'I11', 'Em reais, sem os centavos', { ...BLOCO, negrito: false, cor: TEXTO_FRACO, tamanho: 10, onde: 'right' });
+  por(aba, 'I11', 'Em reais, sem os centavos', { ...BLOCO, negrito: false, tamanho: 11, onde: 'right' });
   aba.mergeCells('I11:P11');
-  aba.getRow(11).height = 24;
-  aba.getRow(12).height = 5;
+  aba.getRow(11).height = 25;
+  aba.getRow(12).height = 2;
   const doMes = linhas(0, 11).map(i => 'CDEFGHIJKLMN'[i]);
-  faixa(aba, 13, 'B', 'P', CABECA);
-  por(aba, 'B13', 'Conta', { ...CABECA, onde: 'left' });
+  faixa(aba, 13, 'B', 'P', { ...CABECA, tamanho: 12 });
+  aba.getCell('B13').value = 'Gasto com';
+  estilo(aba.getCell('B13'), { ...CABECA, tamanho: 12, onde: 'left' });
   doMes.forEach((c, i) => { aba.getCell(c + '13').value = MES[i]; });
   aba.getCell('O13').value = 'Total';
   aba.getCell('P13').value = '%';
-  aba.getRow(13).height = 20;
-  aba.getRow(14).height = 4;
+  aba.getRow(13).height = 23;
+  aba.getRow(14).height = 2;
 
-  const fim = LINHA_DAS_CONTAS + GRUPOS_DO_RESUMO.reduce((n, [, contas]) => n + 1 + contas.length, 0);
+  const fim = LINHA_DOS_GRUPOS + GRUPOS_DO_RESUMO.length;
   const letraDe = (id: string) => COLUNAS_DA_DRE.find(c => c.id === id)!.letra;
   /** uma linha: os doze meses, o total e quanto ele é do total geral */
   const linha = (l: number, nome: string, formula: (coluna: string, mes: number) => string, total: string, e: Estilo) => {
@@ -370,17 +374,14 @@ function abaResumo(wb: Workbook, ano: number) {
     doMes.forEach((c, i) => por(aba, c + l, f(formula(c, i)), n));
     por(aba, 'O' + l, f(total), { ...n, negrito: true });
     por(aba, 'P' + l, f('IF(O' + fim + '=0,0,O' + l + '/O' + fim + ')'), { ...n, formato: '0.0%', ...(e.negrito ? {} : { cor: TEXTO_FRACO }) });
-    aba.getRow(l).height = 17;
+    aba.getRow(l).height = 22;
   };
-  let l = LINHA_DAS_CONTAS;
-  for (const [grupo, contas] of GRUPOS_DO_RESUMO) {
-    const de = l + 1, ate = l + contas.length;
-    linha(l, grupo, c => 'SUM(' + c + de + ':' + c + ate + ')', 'SUM(O' + de + ':O' + ate + ')', { negrito: true, fundo: FUNDO });
-    contas.forEach(([id, nome], k) => linha(de + k, nome, (_, i) => 'DRE!' + letraDe(id) + (3 + i), 'DRE!' + letraDe(id) + '15', { recuo: 1 }));
-    l = ate + 1;
-  }
-  linha(fim, 'Total', (_, i) => 'DRE!AL' + (3 + i), 'DRE!AL15', { negrito: true, borda: { top: traco(GRAFITE, 'medium'), bottom: traco(GRAFITE) } });
-  aba.getRow(fim).height = 20;
+  GRUPOS_DO_RESUMO.forEach(([grupo, contas], k) => {
+    const soma = (l: number) => contas.map(id => 'DRE!' + letraDe(id) + l).join('+');
+    linha(LINHA_DOS_GRUPOS + k, grupo, (_, i) => soma(3 + i), soma(15), { tamanho: 12, ...(k % 2 ? { fundo: FUNDO } : {}) });
+  });
+  linha(fim, 'Total', (_, i) => 'DRE!AL' + (3 + i), 'DRE!AL15', { ...TOTAL, tamanho: 13 });
+  aba.getRow(fim).height = 27;
 }
 
 /** "Jan/26" (i = -1 é dezembro do ano anterior); escrito, para sair em português em qualquer programa */

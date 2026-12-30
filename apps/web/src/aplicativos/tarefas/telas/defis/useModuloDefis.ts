@@ -16,7 +16,7 @@ import { valorDigitado } from '../financeiro/formatosDaNota';
 export function notaDaDefis(comProblema: readonly string[], comFiscal: boolean, empregados: { inicio: number; fim: number } | null = null): string {
   return (empregados ? 'Empregados: ' + empregados.inicio + ' no começo do ano, ' + empregados.fim + ' no fim. ' : '')
     + (comFiscal ? 'Compras, vendas e duplicatas pelo Fiscal; o resto pelo Alterdata.' : 'Pelo contábil do Alterdata.')
-    + ' Clique na célula para corrigir. Laranja: sem pagamento lançado; azul: digitado (no Excel saem sem essas cores).'
+    + ' Clique na célula para corrigir. Laranja: sem pagamento lançado; azul: digitado.'
     + (comProblema.length ? ' Atenção: o Alterdata tem diferença em ' + comProblema.map(c => c.slice(5) + '/' + c.slice(0, 4)).join(', ') + '.' : '');
 }
 
@@ -145,9 +145,16 @@ export function useModuloDefis() {
     sairDaCheia: () => setCheia(false),
     /** só a planilha já remontada: o Excel não sai sem a última digitação */
     podeBaixar: !!pronta?.bytes,
-    async baixar() {
+    /** a planilha inteira, como na tela, para a equipe */
+    baixar() {
       if (!pronta?.bytes) return;
       const arquivo = 'DEFIS ' + ano + ' - ' + base.codigo + '.xlsx';
+      baixarBytes(pronta.bytes, arquivo, tipoDoArquivo(arquivo));
+    },
+    /** as duas páginas do cliente, com a logo */
+    async baixarParaOCliente() {
+      if (!pronta?.bytes) return;
+      const arquivo = 'Resumo do ano ' + ano + ' - ' + base.codigo + '.xlsx';
       try {
         const { LOGO_NILMA_JPG_BASE64, LOGO_NILMA_PROPORCAO } = await import('../fiscal/partes/relatorioPgdasLogo');
         baixarBytes(await defis.defisParaOCliente(pronta.bytes, { jpgEmBase64: LOGO_NILMA_JPG_BASE64, proporcao: LOGO_NILMA_PROPORCAO }), arquivo, tipoDoArquivo(arquivo));
