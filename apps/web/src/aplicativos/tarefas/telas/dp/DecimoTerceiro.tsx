@@ -2,6 +2,7 @@
 // dezembro… muda a lista como um on/off"): com o interruptor ligado, esta lista entra no lugar da do mês — novembro
 // mostra a 1ª parcela (recibos e folha), dezembro a 2ª (recibos, folha, S-1200, S-1210, S-1299, DCTFWeb e DARF), com
 // os filtros das Obrigações. A bolinha marca a etapa como feita (quem e quando); clicar de novo desfaz.
+import { empresas } from '@nads/core';
 import { baixarBytes, Esqueleto, Icone, Interruptor, useEntradaAnimada } from '@nads/ui';
 import { useDecimoTerceiro, type DeFora, type EstadoDoDecimo } from './useDecimoTerceiro';
 
@@ -46,7 +47,7 @@ export function DecimoNaLista({ desligar, ...fora }: DeFora & { desligar: () => 
                 return (
                   <tr key={c.codigo} className={'dp-linha' + (pronta ? ' feita' : '')}>
                     <td className="num fraco">{c.codigo}</td>
-                    <td className="dp-cliente"><span className="dp-cliente-nome" title={c.nome}>{c.nome}</span></td>
+                    <td className="dp-cliente"><span className="dp-cliente-nome" title={empresas.nomeParaMostrar(c.nome)}>{empresas.nomeParaMostrar(c.nome)}</span></td>
                     <td>{c.temResponsavel ? c.responsavelNome : <span className="fraco">—</span>}</td>
                     {c.marcas.map(m => (
                       <td key={m.chave} className={'dp-ob' + (vm.primeiras.has(m.chave) ? ' dp-ob-primeira' : '')}>

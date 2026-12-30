@@ -130,6 +130,23 @@ export async function ativarNoEntregas(codigo: number, ativo: boolean): Promise<
   return docs.length;
 }
 
+/**
+ * A razão social trocada no Cadastro vai para o nome do cliente no Entregas (clientes/{id}.nome, pelo código do ERP;
+ * 30/12/2026: "quando atualiza as info do cadastro o entregas e o dp fica atrasado… razao social dela"): é o nome que o
+ * Entregas mostra e que os robôs escrevem ao cliente. Devolve quantos clientes mudaram.
+ */
+export async function nomearNoEntregas(codigo: number, nome: string): Promise<number> {
+  const novo = nome.trim();
+  if (!novo) return 0;
+  const db = bancoDoEntregas();
+  const docs = (await getDocs(query(collection(db, 'clientes'), where('codigoOrigem', '==', String(codigo))))).docs.filter(d => d.data().nome !== novo);
+  if (!docs.length) return 0;
+  const lote = guardarLote(writeBatchBruto(db));
+  for (const d of docs) lote.update(d.ref, { nome: novo });
+  await lote.commit();
+  return docs.length;
+}
+
 /** O robô lê a agência e a conta dos extratos? (config/indiceDrive.contas; sem o campo = ligado) */
 export function ouvirLeituraDeContas(aoMudar: (ligado: boolean) => void, aoFalhar: (err: Error) => void): () => void {
   return onSnapshot(doc(bancoDoEntregas(), 'config', 'indiceDrive'), s => aoMudar((s.data() || {}).contas !== false), aoFalhar);

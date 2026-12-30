@@ -103,7 +103,7 @@ import { criarSaudeMemoria, type RepoSaude } from './saude';
 import { criarSaudeFirestore } from './saude.firestore';
 import { criarPainelRoboMemoria, type RepoPainelRobo } from './painelRobo';
 import { criarPainelRoboFirestore } from './painelRobo.firestore';
-import { ativarNoEntregas, balanceteNoEntregas, bytesDoCcmeiNoBanco, ccmeiNoBanco, clientesNoEntregas, conferenciaNoBanco, gravarLeituraDeContas, guardarCcmeiNoBanco, ouvirLeituraDeContas, portaCadastroFirestore, type CcmeiNoBanco } from './cadastro.firestore';
+import { ativarNoEntregas, nomearNoEntregas, balanceteNoEntregas, bytesDoCcmeiNoBanco, ccmeiNoBanco, clientesNoEntregas, conferenciaNoBanco, gravarLeituraDeContas, guardarCcmeiNoBanco, ouvirLeituraDeContas, portaCadastroFirestore, type CcmeiNoBanco } from './cadastro.firestore';
 import { criarRepoTarefasFirestore, extratorNoBanco, type RepoTarefasFirestore } from './tarefas.firestore';
 import { ligadoAoBanco } from '../../../comum/modoDesenvolvedor';
 import { definirEmpresasExtras } from '../../../comum/empresaDaRota';
@@ -310,6 +310,11 @@ export function dadosDaEmpresaNoEntregas(): Promise<Map<number, empresas.cadastr
 }
 
 /** Liga ou desliga a empresa no Entregas pelo código (o Desativar do Cadastro, 02/12/2026); nos exemplos, nada muda. */
+/** A razão social trocada no Cadastro vira o nome do cliente no Entregas. Nos exemplos, nada. */
+export function nomearEmpresaNoEntregas(codigo: number, nome: string): Promise<number> {
+  return noBanco ? nomearNoEntregas(codigo, nome) : Promise.resolve(0);
+}
+
 export function ativarEmpresaNoEntregas(codigo: number, ativo: boolean): Promise<number> {
   return noBanco ? ativarNoEntregas(codigo, ativo) : Promise.resolve(0);
 }

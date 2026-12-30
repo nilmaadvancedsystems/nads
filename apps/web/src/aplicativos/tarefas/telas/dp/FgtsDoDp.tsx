@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { JanelaLateral } from '../janela/JanelaLateral';
 import { MenuDeFiltro } from './MenuDeFiltro';
 import { useFgtsDoDp, type FiltroFgts, type SituacaoFgts } from './useFgtsDoDp';
-import { formatos } from '@nads/core';
+import { empresas, formatos } from '@nads/core';
 
 const cnpjFormatado = (d: string) => (formatos.ehCnpj(d) || d.length === 11 ? formatos.documentoComPontuacao(d) : d);
 const data = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
@@ -133,7 +133,7 @@ export function FgtsDoDp() {
           {agora ? (
             <>
               <span className="num fraco">{agora.codigo}</span>
-              <b>{agora.nome}</b>
+              <b>{empresas.nomeParaMostrar(agora.nome)}</b>
               <span className={SELO[agora.situacao].classe}>{SELO[agora.situacao].rotulo}</span>
               <span className="fraco">{agora.passo} · {hora(agora.quando)}</span>
               <span className="tarefas-barra-espaco" />
@@ -199,7 +199,7 @@ export function FgtsDoDp() {
                         <input type="checkbox" checked={vm.marcada(l.codigo)} disabled={!l.podeMarcar} onChange={() => vm.alternarMarca(l.codigo)} aria-label={'Marcar ' + l.nome} />
                       </td>
                       <td className="num fraco">{l.codigo}</td>
-                      <td className="dp-cliente"><span className="dp-cliente-nome" title={l.nome}>{l.nome}</span></td>
+                      <td className="dp-cliente"><span className="dp-cliente-nome" title={empresas.nomeParaMostrar(l.nome)}>{empresas.nomeParaMostrar(l.nome)}</span></td>
                       <td className="num fraco fgts-cnpj">{l.cnpj ? cnpjFormatado(l.cnpj) : '—'}</td>
                       <td>{l.responsavel || <span className="fraco">—</span>}</td>
                       <td>
@@ -234,8 +234,8 @@ export function FgtsDoDp() {
       </section>
 
       {aberto && pedidoAberto && (
-        <JanelaLateral rotulo={aberto.nome} topicos={[{ id: 'passos', rotulo: 'Passos do robô', icone: 'list' }]} topico="passos" mudar={() => undefined} fechar={vm.fechar} classe="fgts-janela" resumo={(
-          <div className="usuario-quem"><span className="emp-cod">{aberto.codigo}</span><b>{aberto.nome}</b></div>
+        <JanelaLateral rotulo={empresas.nomeParaMostrar(aberto.nome)} topicos={[{ id: 'passos', rotulo: 'Passos do robô', icone: 'list' }]} topico="passos" mudar={() => undefined} fechar={vm.fechar} classe="fgts-janela" resumo={(
+          <div className="usuario-quem"><span className="emp-cod">{aberto.codigo}</span><b>{empresas.nomeParaMostrar(aberto.nome)}</b></div>
         )}>
           {aberto.situacao === 'verificacao' && <TelaAoVivo id={pedidoAberto.id} vm={vm} />}
           <div className="card">
