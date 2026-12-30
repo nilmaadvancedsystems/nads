@@ -28,10 +28,13 @@ export function lerTotaisDoDp(json: string): TotaisDoDp {
 export function comODp(a: ApuracaoDaDefis, dp: TotaisDoDp): ApuracaoDaDefis {
   const doAno = dp.folha.filter(([mes]) => mes.startsWith(a.ano + '-'));
   const tem = new Set<string>(doAno.filter(([, , v]) => v).map(([, tipo]) => tipo));
+  // o mês que o contábil ainda não lançou fica fora da comparação: o DP do ano inteiro passava do contábil de meio ano
+  const semGps = (i: number) => !a.meses[i].gps && a.mesesSemLancamento.includes(a.ano + '-' + String(i + 1).padStart(2, '0'));
+  const doDp = doAno.reduce((s, [mes, tipo, v]) => s + (tipo === 'gps' && !semGps(Number(mes.slice(5)) - 1) ? v : 0), 0);
   // o GPS do DP não tem a parte da empresa (Anexo IV e fora do Simples): se o contábil do ano é maior, vale o contábil
-  if (doAno.reduce((s, [, tipo, v]) => s + (tipo === 'gps' ? v : 0), 0) < a.meses.reduce((s, m) => s + m.gps, 0)) tem.delete('gps');
+  if (doDp < a.meses.reduce((s, m) => s + m.gps, 0)) tem.delete('gps');
   // …mas nos meses que ele ainda não lançou, o do DP é melhor que nada (30/12/2026)
-  const gpsQueFalta = (i: number) => !tem.has('gps') && !a.meses[i].gps && a.mesesSemLancamento.includes(a.ano + '-' + String(i + 1).padStart(2, '0'));
+  const gpsQueFalta = (i: number) => !tem.has('gps') && semGps(i);
   if (!tem.size && !doAno.some(([mes, tipo]) => tipo === 'gps' && gpsQueFalta(Number(mes.slice(5)) - 1))) return a;
   const meses = a.meses.map((m, i) => {
     const novo = { ...m };

@@ -168,6 +168,9 @@ const GRUPO_DE_VENDA = /RECEITA BRUTA|RECEITAS? (DE|COM) VENDAS|RECEITAS? OPERAC
 const NOME_DE_VENDA = /^(RE)?VENDAS?\b|^PRESTACAO DE SERVICO|^SERVICOS? PRESTADOS?\b|^RECEITAS? (DE|COM) (VENDA|SERVICO)|^MENSALIDADE/;
 const NAO_E_VENDA = /DEVOLUC|DEDUC|^\(-\)|^\( - \)|IMOBILIZADO|FINANCEIR|RENDIMENTO|CAMBIAL|DESCONTO/;
 
+/** despesa que só existe na contabilidade: ninguém paga */
+const SEM_DINHEIRO = /DEPRECIA|AMORTIZACAO|EXAUSTAO/;
+
 /** As regras pelo nome da conta; a primeira que casa vale. */
 const REGRAS: readonly [ColunaDaDre, RegExp][] = [
   ['parcelamento', /PARCELAMENTO/],
@@ -176,7 +179,7 @@ const REGRAS: readonly [ColunaDaDre, RegExp][] = [
   ['juros', /\bJUROS\b|\bMULTAS?\b|\bMORA\b/],
   ['irrf', /\bIRRF\b|IMPOSTO DE RENDA (RETIDO|NA FONTE)|\bIR (RETIDO|NA FONTE)/],
   ['gps', /\bGPS\b|\bINSS\b|PREVIDENCIA SOCIAL/],
-  ['decimo13', /\b13 ?[O°.]? ?(SALARIO|SAL\b)|DECIMO TERCEIRO/],
+  ['decimo13', /\b13 ?[O°.]? ?(SALARIO|SAL\b|A PAGAR)|DECIMO TERCEIRO/],
   ['ferias', /\bFERIAS\b/],
   ['rescisao', /RESCIS|AVISO PREVIO/],
   ['prolabore', /PRO ?-? ?LABORE/],
@@ -191,7 +194,7 @@ const REGRAS: readonly [ColunaDaDre, RegExp][] = [
   ['aluguel', /\bALUGUEL\b|\bALUGUEIS\b/],
   ['internet', /\bINTERNET\b|PROVEDOR/],
   ['telefone', /TELEFON|\bCELULAR\b/],
-  ['energia', /ENERGIA|FORCA E LUZ|CONSUMO DE LUZ/],
+  ['energia', /ENERGIA|FORCA E LUZ|CONSUMO DE LUZ|AGUA E LUZ|LUZ E AGUA/],
   ['agua', /\bAGUA\b|SANEAMENTO|ESGOTO/],
   ['servicosTomados', SERVICO_TOMADO],
 ];
@@ -256,6 +259,9 @@ function destinoPeloNome(plano: ReturnType<typeof planoDe>, c: LadoDaDefis): Des
   if (c.classificador.startsWith('2') && plano.doGrupo(c, EMPRESTIMO)) return 'emprestimo';
   // frete: o do custo é o CT-e das compras; o da despesa com vendas fica sem coluna
   if (/FRETE|CARRETO/.test(nome)) return !resultado(c) || plano.ehCusto(c) ? 'dupFreteVista' : null;
+  // a depreciação (da rede de esgoto, da telefonia) não é gasto do mês; o IRPF descontado na folha é o IRRF
+  if (resultado(c) && SEM_DINHEIRO.test(nome)) return null;
+  if (c.classificador.startsWith('2') && /\bIRPF\b/.test(nome) && grupos.some(n => /TRABALH/.test(n))) return 'irrf';
   return REGRAS.find(([, re]) => re.test(nome))?.[0] ?? null;
 }
 
@@ -288,7 +294,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   };
   /** entrou no caixa ou no banco, vindo desta conta */
   const entrar = (lado: LadoDaDefis, mes: number, valor: number) => {
-    if (lado.classificador.startsWith('2') && plano.doGrupo(lado, /CAPITAL (SOCIAL|SUBSCRITO|INTEGRALIZADO|A INTEGRALIZAR)/)) capital += valor;
+    if (lado.classificador.startsWith('2') && plano.doGrupo(lado, /CAPITAL (SOCIAL|SUBSCRITO|INTEGRALIZADO|REALIZADO|A (INTEGRALIZAR|REALIZAR))|AUMENTOS? DE CAPITAL/)) capital += valor;
     else if (lado.classificador.startsWith('2') && plano.doGrupo(lado, EMPRESTIMO)) emprestimos += valor;
     else estornos.push({ lado, mes, valor });
   };
@@ -299,6 +305,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
       if (/DEVOLUC.*VENDA/.test(nome)) return 'devolucaoVenda';
       // a baixa do estoque para a despesa: a compra já contou quando entrou no estoque
       if (c && c.classificador.startsWith('1') && plano.doGrupo(c, /\bESTOQUES?\b|\bINSUMOS?\b/)) return null;
+      if (SEM_DINHEIRO.test(nome)) return null;
       if (PARA_USAR.test(nome)) return 'usoConsumo';
       if (/FRETE|CARRETO/.test(nome)) return plano.ehCusto(d) ? 'cte' : null;
       if (SERVICO_TOMADO.test(nome)) return 'servico';
@@ -346,7 +353,14 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
       if (soma(deb) !== soma(cred)) { naoRepartido[mes] += noDisponivel; continue; }
       // o que saiu de verdade: o crédito no caixa e no banco menos o que entrou neles (transferência)
       const saiu = noDisponivel + doAdiantamento - (soma(deb) - soma(debFora));
-      if (saiu > 0) debFora.forEach(x => pagar(x.lado, mes, Math.round(x.valor * saiu / soma(debFora))));
+      const ratear = (l: typeof debFora, total: number) => { if (total) l.forEach(x => pagar(x.lado, mes, Math.round(x.valor * total / soma(l)))); };
+      if (saiu > 0) {
+        // o adiantamento é de quem trabalhou ou vendeu: não paga a guia que está na mesma partida
+        const daBaixa = Math.min(doAdiantamento, saiu);
+        const semGuias = debFora.filter(x => !['fgts', 'gps', 'irrf'].includes(destinoPeloNome(plano, x.lado) ?? ''));
+        ratear(debFora, saiu - daBaixa);
+        ratear(semGuias.length ? semGuias : debFora, daBaixa);
+      }
       else if (saiu < 0) credFora.forEach(x => entrar(x.lado, mes, Math.round(x.valor * -saiu / soma(credFora))));
     }
   });
@@ -360,6 +374,8 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   // conta de serviços tomados fica à parte, com o código reduzido negativo
   const lancados = new Map<number, { lado: LadoDaDefis; destino: ColunaDaDre; meses: number[] }>();
   const consignado = doze();
+  /** o que entrou em cada conta a pagar vindo de despesa que já conta pelo lançamento */
+  const jaLancado = new Map<number, number>();
   const entradas = { compra: 0, usoConsumo: 0, cte: 0, servico: 0, ativo: 0, devolucaoVenda: 0, transferencia: 0 } as Record<Entrada, number>;
   const saidas = { venda: 0, servico: 0, devolucaoCompra: 0, transferencia: 0 } as Record<Saida, number>;
   const dup = Array.from({ length: 12 }, () => ({ dupComercioPrazo: 0, dupComercioVista: 0, dupUsoPrazo: 0, dupUsoVista: 0, dupFretePrazo: 0, dupFreteVista: 0, dupAtivoPrazo: 0, dupAtivoVista: 0 }) as Record<ColunaDeDuplicata, number>);
@@ -381,6 +397,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
           let x = lancados.get(chave);
           if (!x) lancados.set(chave, x = { lado: d, destino: honorario ? 'honorarios' : destino as ColunaDaDre, meses: doze() });
           x.meses[mes] += valor;
+          if (c?.classificador.startsWith('2')) jaLancado.set(c.reduzida, (jaLancado.get(c.reduzida) ?? 0) + valor);
         }
         const tipo = compraDe(d, c);
         if (tipo && !honorario) {
@@ -390,6 +407,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
         }
         if (c && /CONSIGNADO/.test(normal(d.descricao)) && destinoPeloNome(plano, c) === 'fgts') consignado[mes] += valor;
       }
+      if (d && c?.classificador.startsWith('1') && plano.ehFornecedor(d) && plano.doGrupo(c, /\bESTOQUES?\b|\bINSUMOS?\b/)) saidas.devolucaoCompra += valor;
       if (c && resultado(c)) {
         const nome = normal(c.descricao);
         if (/DEVOLUC.*COMPRA/.test(nome)) saidas.devolucaoCompra += valor;
@@ -427,7 +445,10 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     const peloNome = destinoPeloNome(plano, p.lado);
     // o que já conta pelo lançamento, e o adiantamento (conta na baixa), não contam de novo no pagamento
     // a compra paga na hora e a devolução de venda já estão no quadro (e, a compra, nas duplicatas)
-    const jaContado = (peloNome && pelaDespesa(peloNome)) || plano.ehAdiantamento(p.lado) || (!peloNome && (resultado(p.lado) || plano.doGrupo(p.lado, BEM) || plano.doGrupo(p.lado, /\bESTOQUES?\b|\bINSUMOS?\b/)) && !!compraDe(p.lado, DO_CAIXA));
+    // a conta a pagar com outro nome (a "Água e Luz" paga em "Energia a pagar") contava duas vezes (30/12/2026)
+    const pagoAqui = p.meses.reduce((s, v) => s + v, 0);
+    const veioDaDespesa = pagoAqui > 0 && !PREVISTAS.has(peloNome ?? '') && (jaLancado.get(p.lado.reduzida) ?? 0) >= pagoAqui / 2;
+    const jaContado = (peloNome && pelaDespesa(peloNome)) || veioDaDespesa || plano.ehAdiantamento(p.lado) || (!peloNome && (resultado(p.lado) || plano.doGrupo(p.lado, BEM) || plano.doGrupo(p.lado, /\bESTOQUES?\b|\bINSUMOS?\b/)) && !!compraDe(p.lado, DO_CAIXA));
     const destino = ajustes[p.lado.reduzida] ?? (jaContado ? 'fora' : peloNome ?? destinoDoResto(plano, p.lado));
     p.meses.forEach((v, i) => {
       if (destino === 'fornecedores') fornecedores[i] += v;
@@ -439,7 +460,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   // o apurado sem pagamento: em cada conta a pagar, o que entrou no mês (menos o que saiu sem ser pagamento) vence depois
   const apurado = new Map<number, { destino: ColunaDaDre; meses: number[] }>();
   /** a provisão de férias e de 13º não vence no mês seguinte: só conta quando é paga ou passa para a conta a pagar */
-  const ehProvisao = (c: LadoDaDefis) => /\bFERIAS\b|\b13\b|DECIMO TERCEIRO/.test(normal(c.descricao)) && (/PROVIS/.test(normal(c.descricao)) || plano.acima(c.classificador).some(n => /^PROVIS/.test(n)));
+  const ehProvisao = (c: LadoDaDefis) => /\bFERIAS\b|\b13(O|°)?(?=\W|$)|DECIMO TERCEIRO/.test(normal(c.descricao)) && (/PROVIS/.test(normal(c.descricao)) || plano.acima(c.classificador).some(n => /^PROVIS/.test(n)));
   const mexer = (lado: LadoDaDefis | null, outro: LadoDaDefis | null, mes: number, valor: number) => {
     if (!lado || !lado.classificador.startsWith('2') || (outro && (plano.ehDisponivel(outro) || plano.ehAdiantamento(outro)))) return;
     const destino = ajustes[lado.reduzida] ?? destinoPeloNome(plano, lado);

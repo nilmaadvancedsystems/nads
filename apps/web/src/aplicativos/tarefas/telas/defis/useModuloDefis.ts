@@ -6,6 +6,7 @@ import { defis, entregas, formatos, tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { baixarBytes } from '@nads/ui';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { tipoDoArquivo } from '../../dados/alterdata';
 import { useAlterdata, useRegimesDoEntregas, useRepo } from '../../dados/repo';
 import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
@@ -66,14 +67,25 @@ const SEM_VALORES: Aberta['doAlterdata'] = { aluguel: [], parcelamento: [] };
 /** a empresa que entrega a DEFIS (07/12/2026: "Sim, só Simples"); sem regime no cadastro, aparece, para não sumir por engano */
 export const entregaDefis = (regime: string) => !regime || regime === 'Simples';
 
+/** A empresa aparece se é do Simples hoje ou foi em algum mês do ano passado: quem saiu em janeiro ainda entrega a dele. */
+export const apareceNaDefis = (regimeEm: (competencia?: string) => string, esteAno: number) =>
+  entregaDefis(regimeEm()) || MESES.some(m => regimeEm(esteAno - 1 + '-' + m) === 'Simples');
+
+/** O ano em que a tela abre: até março, o ano passado, que é o que se entrega; o do endereço, se vier, vale. */
+export function anoDeAbertura(hoje: Date, doEndereco: string | null): number {
+  const este = hoje.getFullYear(), pedido = Number(/^(\d{4})-\d{2}$/.exec(doEndereco ?? '')?.[1]);
+  return pedido === este || pedido === este - 1 ? pedido : hoje.getMonth() < 3 ? este - 1 : este;
+}
+
 export function useModuloDefis() {
   useRegimesDoEntregas(); // o regime do Entregas, quando chega
-  const base = useModuloAlterdata(e => entregaDefis(tarefas.regimeDaEmpresa(e.codigo) || e.regime));
+  const esteAno = new Date().getFullYear();
+  const [params] = useSearchParams();
+  const base = useModuloAlterdata(e => apareceNaDefis(c => tarefas.regimeDaEmpresa(e.codigo, c) || e.regime, esteAno));
   const repo = useRepo();
   const { aviso } = useRetorno();
   const alterdata = useAlterdata();
-  const esteAno = new Date().getFullYear();
-  const [ano, setAno] = useState(() => Number(base.competencia.slice(0, 4)));
+  const [ano, setAno] = useState(() => anoDeAbertura(new Date(), params.get('c')));
   const [aba, setAba] = useState('DEFIS');
   // a planilha por cima de tudo (07/12/2026: "coloca um botao de tela cheia")
   const [cheia, setCheia] = useState(false);
