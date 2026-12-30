@@ -545,6 +545,8 @@ function iniciarAlterdata(db, log) {
       }).then(p => { if (p) { rodando = { id, nome: nomeDoPedido(p), desde: Date.now() }; if (emCurso.size > 20) emCurso.clear(); emCurso.set(id, rodando); etapaAgora = ''; andou(); paradoMs = 0; } return p; });
     },
     atualizar: (id, campos) => pedidos.doc(id).update(campos),
+    // o Cancelar do nads: o banco avisa quando o pedido muda (30/12/2026; antes, uma leitura a cada 2 s)
+    ouvirPedido: (id, chegou, falhou) => pedidos.doc(id).onSnapshot(s => chegou(s.exists ? s.data() : null), falhou),
     async gravarArquivo(id, rel, buf, nome, tipo) {
       const ref = pedidos.doc(id);
       if (tipo === 'balancete') {   // o da Conferência, como sempre foi
@@ -579,11 +581,13 @@ function iniciarAlterdata(db, log) {
     },
     // a mesma planilha (sha256) já importada nesta empresa: não importa de novo (06/11/2026)
     async importadoIgual(id, codigo, sha256) {
-      const s = await pedidos.where('codigo', '==', codigo).get();
+      // só as importações da empresa, e sem a planilha (30/12/2026: vinham todos os pedidos dela, centenas, a cada importação)
+      const s = await pedidos.where('codigo', '==', codigo).where('tipo', '==', 'importar')
+        .select('tipo', 'sha256', 'status', 'lote', 'podeTerImportado', 'fimEm').get();
       return igualJaImportado(s.docs.map(d => ({ ...d.data(), id: d.id })), id, sha256);
     },
     async prontoIgual(id, p) {
-      const s = await pedidos.where('codigo', '==', Number(p.codigo)).get();
+      const s = await pedidos.where('codigo', '==', Number(p.codigo)).where('tipo', '==', 'mensal').where('competencia', '==', p.competencia).get();
       const igual = s.docs.find(d => {
         const o = d.data();
         return d.id !== id && o.tipo === 'mensal' && o.competencia === p.competencia && o.status === 'pronto' && !o.mesmoQue && String(o.fimEm || '') >= String(p.criadoEm || '');

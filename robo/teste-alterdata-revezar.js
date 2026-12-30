@@ -98,7 +98,7 @@ const antes = (linha, a, b) => { const i = linha.indexOf(a), j = linha.indexOf(b
   p.jeito.set('integracaoContabil 429', { usa: 10, solta: 5000 });
   p.jeito.set('substituirContas 450', { usa: 5000 });
   const e = p.exportar(429), f = p.contabil(450);
-  await espera(80);
+  for (let i = 0; i < 100 && p.juntos() < 2; i++) await espera(10);   // até 1 s: no PC lento, 80 ms não bastavam
   assert.strictEqual(p.juntos(), 2);
   assert.ok(p.fila.podeParar() && p.fila.ocupado());
   assert.ok(await p.fila.pararAtual());

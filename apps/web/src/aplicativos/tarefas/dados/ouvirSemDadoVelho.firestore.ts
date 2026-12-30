@@ -17,7 +17,7 @@
 // de recarregar), o banco cobra só o que mudou. Mais de 30 min: a consulta inteira, como antes.
 /* eslint-disable @typescript-eslint/no-explicit-any -- embrulho genérico das assinaturas de onSnapshot */
 export * from '@firebase/firestore';
-import { getDoc as getDocBruto, getDocFromCache, getDocsFromCache, getDocs as getDocsBruto, onSnapshot as onSnapshotBruto, queryEqual, refEqual } from '@firebase/firestore';
+import { getDoc as getDocBruto, getDocFromCache, getDocsFromCache, getDocs as getDocsBruto, getDocFromServer as getDocFromServerBruto, getDocsFromServer as getDocsFromServerBruto, onSnapshot as onSnapshotBruto, queryEqual, refEqual } from '@firebase/firestore';
 
 const ESPERA_SEM_SERVIDOR_MS = 10 * 1000;
 
@@ -342,3 +342,16 @@ function lerDocumento(ref: any): Promise<any> {
 }
 
 export const getDoc = lerDocumento as unknown as typeof getDocBruto;
+
+// as leituras direto do servidor também entram no medidor (30/12/2026): passavam por fora, e as Tarefas reliam a lista inteira a cada
+// gravação sem ninguém ver
+export const getDocFromServer = ((ref: any) => {
+  const p = getDocFromServerBruto(ref);
+  if (ref?.firestore?.app?.name === 'entregas' && medindo) p.then(() => contar(ref, 1, true), () => {});
+  return p;
+}) as unknown as typeof getDocFromServerBruto;
+export const getDocsFromServer = ((q: any) => {
+  const p = getDocsFromServerBruto(q);
+  if (q?.firestore?.app?.name === 'entregas' && medindo) p.then(s => contar(q, Math.max(1, s.size), true, true), () => {});
+  return p;
+}) as unknown as typeof getDocsFromServerBruto;
