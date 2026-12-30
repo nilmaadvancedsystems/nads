@@ -319,6 +319,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...contasDeVendasDoDocumento(doc.contasDeVendas),
     ...(Array.isArray(doc.relacaoDesmarcados) && doc.relacaoDesmarcados.length ? { relacaoDesmarcados: doc.relacaoDesmarcados.map(texto).filter(Boolean) } : {}),
     ...(Array.isArray(doc.relacaoExtras) && doc.relacaoExtras.length ? { relacaoExtras: doc.relacaoExtras.map(texto).filter(Boolean) } : {}),
+    ...(Array.isArray(doc.relacaoNomes) && doc.relacaoNomes.length ? { relacaoNomes: (doc.relacaoNomes as Record<string, unknown>[]).map(n => ({ id: texto(n?.id), nome: texto(n?.nome) })).filter(n => n.id && n.nome) } : {}),
     ...(Array.isArray(doc.relacaoConferidos) && doc.relacaoConferidos.length ? { relacaoConferidos: doc.relacaoConferidos.map(texto).filter(Boolean) } : {}),
     ...(typeof doc.relacaoNaArea === 'boolean' ? { relacaoNaArea: doc.relacaoNaArea } : {}),
     ...contasDoCartaoDoDocumento(doc.contasDoCartao),
@@ -364,6 +365,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.contasDeVendas ? { contasDeVendas: c.contasDeVendas } : {}),
     ...(c.relacaoDesmarcados ? { relacaoDesmarcados: c.relacaoDesmarcados } : {}),
     ...(c.relacaoExtras ? { relacaoExtras: c.relacaoExtras } : {}),
+    ...(c.relacaoNomes ? { relacaoNomes: c.relacaoNomes } : {}),
     ...(c.relacaoConferidos ? { relacaoConferidos: c.relacaoConferidos } : {}),
     ...(typeof c.relacaoNaArea === 'boolean' ? { relacaoNaArea: c.relacaoNaArea } : {}),
     ...(c.contasDoCartao ? { contasDoCartao: c.contasDoCartao } : {}),
@@ -1281,6 +1283,24 @@ export function marcarExtraNaRelacao(c: CadastroDaEmpresa, item: { id: string; r
   if (antes.includes(item.id) === marcado) return c;
   const novos = marcado ? [...antes, item.id] : antes.filter(x => x !== item.id);
   return registrar({ ...c, relacaoExtras: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
+}
+
+/** Troca o nome de um documento na lista desta empresa ('' = volta ao nome de sempre). Registra no histórico. */
+export function renomearNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotulo: string }, nome: string, por: string, agora: Date): CadastroDaEmpresa {
+  const antes = c.relacaoNomes || [], limpo = nome.trim();
+  if ((antes.find(n => n.id === item.id)?.nome || '') === limpo) return c;
+  const novos = [...antes.filter(n => n.id !== item.id), ...(limpo ? [{ id: item.id, nome: limpo }] : [])];
+  return registrar({ ...c, relacaoNomes: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (limpo ? 'agora se chama ' + limpo : 'voltou ao nome de sempre'));
+}
+
+/** O que a configuração em bloco muda numa empresa; o campo que não vem fica como está. */
+export interface RelacaoEmBloco { ligada?: boolean; desmarcados?: string[]; extras?: string[] }
+/** A mesma configuração em várias empresas (30/12/2026: "configuracao em bloco"): uma linha só no histórico de cada uma. */
+export function mudarRelacaoEmBloco(c: CadastroDaEmpresa, m: RelacaoEmBloco, por: string, agora: Date, detalhe: string): CadastroDaEmpresa {
+  const igual = (a: readonly string[] | undefined, b: readonly string[] | undefined) => !b || [...(a || [])].sort().join('\n') === [...b].sort().join('\n');
+  const liga = m.ligada !== undefined && m.ligada !== relacaoLigada(c);
+  if (!liga && igual(c.relacaoDesmarcados, m.desmarcados) && igual(c.relacaoExtras, m.extras)) return c;
+  return registrar({ ...c, ...(liga ? { relacaoNaArea: m.ligada } : {}), ...(m.desmarcados ? { relacaoDesmarcados: m.desmarcados } : {}), ...(m.extras ? { relacaoExtras: m.extras } : {}) }, por, agora, 'Relação de documentos', detalhe);
 }
 
 /** O visto da equipe num item da relação, no mês (29/12/2026: "checar esses itens no nads"). */

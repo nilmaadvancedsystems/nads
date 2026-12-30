@@ -1,12 +1,13 @@
 // A relação de documentos do cadastro do nads até a tela do cliente (29/12/2026): o que o robô grava no espelho e o que a tela
 // lê de lá, com as duas pontas vendo a mesma lista.
 import { describe, expect, it } from 'vitest';
-import { cadastroDoDocumento, cadastroVazio, conferirNaRelacao, documentoDoCadastro, gravacaoDoCadastro, ligarRelacaoNaArea, marcarNaRelacao } from '../empresas/cadastro/regras';
+import { cadastroDoDocumento, cadastroVazio, conferirNaRelacao, documentoDoCadastro, gravacaoDoCadastro, ligarRelacaoNaArea, marcarExtraNaRelacao, marcarNaRelacao, mudarRelacaoEmBloco, renomearNaRelacao } from '../empresas/cadastro/regras';
 import type { CadastroDaEmpresa, ContaBancaria } from '../empresas/cadastro/tipos';
 import { parametrosFiscaisQueValem } from '../empresas/fiscal';
 import { guiaDoComprovante } from './comprovanteDaGuia';
 import { competenciaDoEnvio, documentoDoEnvio } from './pendencias';
-import { andamentoDaRelacao, prefixoDaRelacao, relacaoDaEmpresa, situacaoDoItem } from './relacaoDeDocumentos';
+import { arquivoDaRelacao } from './chegada';
+import { andamentoDaRelacao, aplicarEscolhas, documentoProprio, documentosEmBloco, ehExtraDaRelacao, escolhasDaEmpresa, opcoesDaRelacao, prefixoDaRelacao, relacaoDaEmpresa, situacaoDoItem } from './relacaoDeDocumentos';
 import { lerRelacaoDoEspelho, relacaoDoCadastro, relacaoDoDocumentoDoCadastro } from './relacaoNoEspelho';
 
 const HOJE = new Date(2026, 11, 29);
@@ -140,5 +141,50 @@ describe('o arquivo do checklist no caminho que o robô já faz', () => {
   });
   it('o comprovante do checklist não é tomado por comprovante de guia', () => {
     expect(guiaDoComprovante(prefixoDaRelacao('comprovantes-sicoob-0001-123456', '2026-11') + 'pix.pdf')).toBeNull();
+  });
+});
+
+// 30/12/2026: "to achando falta de personalizacao nessa tela de Gestão de documentos, deixa ela configuravel" e "configuracao em bloco"
+describe('a lista personalizada', () => {
+  const base = () => ({ ...cadastroVazio('X', 999999), bancos: [{ id: 'sicoob-1', nome: 'Sicoob', marca: 'sicoob' }, { id: 'bb-1', nome: 'Banco do Brasil', marca: 'banco-do-brasil' }] });
+  const opcoesDe = (c: ReturnType<typeof base> & { relacaoExtras?: string[]; relacaoDesmarcados?: string[] }) => opcoesDaRelacao({ segmentos: ['comercio'], bancos: c.bancos, extras: c.relacaoExtras }, c.relacaoDesmarcados || [], '2026-11');
+
+  it('o documento próprio e o nome trocado chegam ao cliente pelo caminho do robô', () => {
+    let c = marcarExtraNaRelacao(base(), documentoProprio('  Contrato / de - frete ')!, true, 'Fulano', new Date());
+    c = renomearNaRelacao(c, { id: 'entradas', rotulo: 'Notas de entrada' }, 'Notas de compra', 'Fulano', new Date());
+    expect(c.relacaoExtras).toEqual(['proprio-Contrato de frete']);
+    const lido = lerRelacaoDoEspelho(JSON.parse(JSON.stringify(relacaoDoDocumentoDoCadastro(999999, documentoDoCadastro(c), new Date(2026, 11, 30)))))!;
+    const itens = relacaoDaEmpresa(lido, lido.desmarcados, '2026-11');
+    expect(itens.find(i => i.id === 'entradas')).toMatchObject({ rotulo: 'Notas de compra', curto: 'Notas de compra' });
+    expect(itens.at(-1)).toMatchObject({ id: 'proprio-Contrato de frete', rotulo: 'Contrato de frete', grupo: { nome: 'Outros documentos' } });
+    // e o arquivo volta para a equipe com o nome dele
+    const nome = prefixoDaRelacao('proprio-Contrato de frete', '2026-11') + 'nota - 1.pdf';
+    expect(arquivoDaRelacao(nome)).toMatchObject({ item: 'proprio-Contrato de frete', documento: 'Contrato de frete', banco: '', arquivo: 'nota - 1.pdf' });
+    // vazio volta ao nome de sempre
+    expect(renomearNaRelacao(c, { id: 'entradas', rotulo: 'x' }, '', 'Fulano', new Date()).relacaoNomes).toEqual([]);
+  });
+
+  it('nome sem nada que preste não vira documento, e o torto do banco fica de fora', () => {
+    expect(documentoProprio(' / - ')).toBeNull();
+    expect(ehExtraDaRelacao('proprio-')).toBe(false);
+    expect(ehExtraDaRelacao('proprio-a - b')).toBe(false);
+    expect(ehExtraDaRelacao('proprio-CT-e avulso')).toBe(true);
+  });
+
+  it('em bloco: o Extrato é o de todos os bancos, e o que não foi escolhido fica como está', () => {
+    const c = { ...base(), relacaoDesmarcados: ['saidas'], relacaoExtras: ['agua'] };
+    const r = aplicarEscolhas(opcoesDe(c), { desmarcados: c.relacaoDesmarcados, extras: c.relacaoExtras }, { extrato: false, energia: true, 'proprio-Frete': true });
+    expect(r).toEqual({ desmarcados: ['saidas', 'extrato-sicoob-1', 'extrato-bb-1'], extras: ['agua', 'energia', 'proprio-Frete'] });
+    const d = mudarRelacaoEmBloco(c, r, 'Fulano', new Date(), 'Em bloco');
+    expect(d.historico.length).toBe(1);
+    // de novo não muda nada, e desfazer volta ao que era
+    expect(mudarRelacaoEmBloco(d, r, 'Fulano', new Date(), 'x')).toBe(d);
+    expect(mudarRelacaoEmBloco(d, { ligada: true, desmarcados: ['saidas'], extras: ['agua'] }, 'Fulano', new Date(), 'Desfez')).toMatchObject({ relacaoDesmarcados: ['saidas'], relacaoExtras: ['agua'] });
+  });
+
+  it('começar igual a uma empresa leva a lista dela na língua do bloco', () => {
+    const c = { ...base(), relacaoDesmarcados: ['saidas', 'extrato-bb-1'], relacaoExtras: ['proprio-Frete'] };
+    const e = escolhasDaEmpresa(opcoesDe(c), documentosEmBloco(c.relacaoExtras));
+    expect(e).toMatchObject({ entradas: true, saidas: false, extrato: true, comprovantes: true, distribuicao: true, energia: false, 'proprio-Frete': true });
   });
 });

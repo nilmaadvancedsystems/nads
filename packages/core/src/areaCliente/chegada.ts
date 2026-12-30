@@ -4,7 +4,7 @@
 // volta: o mês, o documento e o banco de cada arquivo da relação; os campos do pedido do RH; as guias do recálculo; e o ponto
 // em que o cliente vê o pedido. Só a regra (sem tela e sem banco).
 import { passosDoTipo, type SituacaoDoChamado } from './chamados';
-import { ESPECIAIS_DA_RELACAO, EXTRAS_DA_RELACAO, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, prefixoDaRelacao, type ItemDaRelacao } from './relacaoDeDocumentos';
+import { ESPECIAIS_DA_RELACAO, EXTRAS_DA_RELACAO, ehProprioDaRelacao, nomeNaListaDaRelacao, nomeSemPrefixoDaRelacao, prefixoDaRelacao, type ItemDaRelacao } from './relacaoDeDocumentos';
 
 // ---------- o arquivo da relação de documentos ----------
 
@@ -44,6 +44,8 @@ export function arquivoDaRelacao(nome: string): ArquivoDaRelacao | null {
   // a situação especial (o id pode ter hífen, como 'conta-nova': não é banco)
   const especial = ESPECIAIS_DA_RELACAO.find(i => i.id === item);
   if (especial) return { competencia: ano + '-' + mes, item, documento: especial.rotulo, banco: '', arquivo: nomeSemPrefixoDaRelacao(nome), pacote: doPacote, distribuicao: null, especial: true };
+  // o documento que o escritório criou: o nome dele vem no id
+  if (ehProprioDaRelacao(item)) return { competencia: ano + '-' + mes, item, documento: item.slice('proprio-'.length), banco: '', arquivo: nomeNaListaDaRelacao(nome), pacote: doPacote, distribuicao: null, especial: false };
   const corte = item.indexOf('-');
   const base = corte < 0 ? item : item.slice(0, corte);
   if (!Object.hasOwn(DOCUMENTO, base)) return null;

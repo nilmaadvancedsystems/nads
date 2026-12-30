@@ -811,7 +811,8 @@ const CAMPOS_DO_ESPELHO = {
   certificado: ['tipo', 'titular', 'validoAte', 'atualizadoEm'],
   // a relação de documentos do mês (29/12/2026): o segmento, os bancos (sem agência; a conta só quando há duas no mesmo banco),
   // o que a empresa não manda e o visto da equipe. Nunca as contas contábeis nem o histórico do cadastro
-  relacao: ['segmentos', 'prestaServico', 'bancos', 'desmarcados', 'extras', 'conferidos', 'atualizadoEm'],
+  relacao: ['segmentos', 'prestaServico', 'bancos', 'desmarcados', 'extras', 'nomes', 'conferidos', 'atualizadoEm'],
+  nomeDaRelacao: ['id', 'nome'],
   bancoDaRelacao: ['id', 'nome', 'marca', 'tipo', 'desde', 'ate', 'conta'],
   // o que falta mandar e os pedidos do Mandei (plano do Acessórias, 17/11/2026, fichas o-que-falta-mandar e pedidos-do-mandei; frase do dono: "No sino"): sem quem cobrou nem quando
   pendencias: ['itens', 'competencia', 'atualizadoEm'],
@@ -826,7 +827,7 @@ const CAMPOS_DO_ESPELHO = {
   ticketNaArea: ['codigo', 'numero', 'assunto', 'validoAte', 'total', 'faltam', 'refazer'],
   serieFat: ['modelo', 'serie', 'primeira', 'ultima', 'notas', 'canceladas', 'valor'],
 };
-const DENTRO = { relacao: { bancos: 'bancoDaRelacao' }, atendimentos: { itens: 'itemAtendimento' }, recibo: { recusa: 'recusaRecibo' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
+const DENTRO = { relacao: { bancos: 'bancoDaRelacao', nomes: 'nomeDaRelacao' }, atendimentos: { itens: 'itemAtendimento' }, recibo: { recusa: 'recusaRecibo' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
 
 /** Joga erro se o documento tiver um campo fora da lista branca (em qualquer nível). Devolve o próprio documento. */
 /** Onde está no Drive o arquivo que o cliente mandou (areaClienteRecebidos); '' quando o registro é de outro link ou o caminho sai do Drive. */

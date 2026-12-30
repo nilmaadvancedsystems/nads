@@ -9,6 +9,33 @@
 .gd-nome svg,.gd-nome img{width:20px !important;height:20px !important;flex:none;object-fit:contain;border-radius:4px;}
 .gd-nome>svg{color:var(--ink-muted);}
 .gd-opcoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.gd-barra{margin-top:12px;}
+.gd-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.gd .gd-campo{width:200px;padding:4px 10px;}
+.gd-novo{display:flex;align-items:center;gap:6px;}
+.gd-proprio{display:inline-flex;align-items:center;gap:6px;}
+.gd-proprio svg{width:14px;height:14px;}
+/* a aba Em bloco: as empresas de um lado, o que muda do outro e o Aplicar sempre à vista */
+.gd-bloco-tela{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:12px;}
+.gd-lado{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius,8px);overflow:hidden;}
+.gd-todas{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-bottom:1px solid var(--border);background:var(--surface-2);}
+.gd-todas .num{margin-left:auto;}
+.gd-todas b{white-space:nowrap;}
+.gd-todas .fraco:not(.num){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.gd-rola{overflow:auto;height:calc(100vh - 470px);min-height:260px;}
+.gd-escolha{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:38px;padding:0 14px;border-bottom:1px solid var(--border-muted);cursor:pointer;}
+.gd-escolha:hover{background:var(--hover-bg);}
+.gd-escolha.on{background:var(--accent-soft);}
+.gd-linha{display:flex;align-items:center;gap:6px;min-height:42px;padding:4px 14px;border-bottom:1px solid var(--border-muted);}
+.gd-linha-nome{flex:1;min-width:0;}
+.gd-grupo{display:block;padding:14px 14px 4px;color:var(--ink-muted);font-size:var(--fs-12);font-weight:600;}
+.gd-pe{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:44px;}
+.gd-pe-texto{flex:1;min-width:0;}
+@media (max-width:900px){
+  .gd-bloco-tela{grid-template-columns:minmax(0,1fr);}
+  .gd-rola{height:auto;max-height:46vh;}
+  .gd-pe{position:sticky;bottom:0;padding:8px 0;background:var(--bg,var(--surface));}
+}
 @media (max-width:640px){
   .gd-empresa{padding:4px 12px 12px;}
   .gd-bloco{grid-template-columns:minmax(0,1fr);}

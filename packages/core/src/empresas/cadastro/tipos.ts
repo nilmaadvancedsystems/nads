@@ -256,6 +256,8 @@ export interface CadastroDaEmpresa {
   relacaoDesmarcados?: string[];
   /** os documentos a mais que esta empresa manda (areaCliente.EXTRAS_DA_RELACAO: cupons, CT-e, energia…; 30/12/2026) */
   relacaoExtras?: string[];
+  /** os nomes trocados pelo escritório na lista desta empresa ('entradas' → 'Notas de compra'; 30/12/2026) */
+  relacaoNomes?: { id: string; nome: string }[];
   /** o que a equipe conferiu na mão em Área do Cliente › Documentos (o documento pode ter chegado por fora): '2026-11:entradas' */
   relacaoConferidos?: string[];
   /**

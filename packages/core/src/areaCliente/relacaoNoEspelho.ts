@@ -9,7 +9,7 @@ import { SEGMENTOS_FISCAIS, type CadastroDaEmpresa, type ContaBancaria, type Seg
 import { bancosDoEntregasDoDocumento, juntarComEntregas } from '../empresas/cadastro/entregas';
 import { cadastroDoDocumento, pontoDePartida, relacaoLigada } from '../empresas/cadastro/regras';
 import { parametrosFiscaisQueValem } from '../empresas/fiscal';
-import { ehExtraDaRelacao, type BancoDaRelacao } from './relacaoDeDocumentos';
+import { ehExtraDaRelacao, nomeLimpoNaRelacao, type BancoDaRelacao, type NomeNaRelacao } from './relacaoDeDocumentos';
 
 /** O que vai para o espelho (resumo/relacao): lista branca. Do banco só o nome, a marca, o tipo e desde quando vale; o número
  *  da conta só quando há duas contas no mesmo banco (é o que separa uma da outra no checklist). */
@@ -21,6 +21,8 @@ export interface RelacaoNoEspelho {
   desmarcados: string[];
   /** os documentos a mais que ela manda (EXTRAS_DA_RELACAO); sem o campo, nenhum */
   extras?: string[];
+  /** os nomes que o escritório trocou; sem o campo, os de sempre */
+  nomes?: NomeNaRelacao[];
   /** o visto da equipe, só dos meses que o cliente ainda escolhe: '2026-11:entradas' */
   conferidos: string[];
 }
@@ -29,7 +31,7 @@ export interface RelacaoNoEspelho {
 export const MESES_DA_RELACAO_NO_ESPELHO = 12;
 const MAX_BANCOS = 60, MAX_ITENS = 200, MAX_VISTOS = 2000;
 
-type DoCadastro = Pick<CadastroDaEmpresa, 'codigo' | 'bancos' | 'fiscal' | 'prestaServico' | 'relacaoNaArea' | 'relacaoDesmarcados' | 'relacaoExtras' | 'relacaoConferidos'>;
+type DoCadastro = Pick<CadastroDaEmpresa, 'codigo' | 'bancos' | 'fiscal' | 'prestaServico' | 'relacaoNaArea' | 'relacaoDesmarcados' | 'relacaoExtras' | 'relacaoNomes' | 'relacaoConferidos'>;
 
 /** Do cadastro do nads para o espelho; null = desligada no cadastro (o cliente segue na janela de sempre). `conhecidos`: os
  *  bancos de quem ainda não tem a lista gravada no cadastro. */
@@ -49,6 +51,7 @@ export function relacaoDoCadastro(c: DoCadastro | null | undefined, hoje: Date, 
     bancos,
     desmarcados: (c.relacaoDesmarcados || []).slice(0, MAX_ITENS),
     ...(c.relacaoExtras?.length ? { extras: c.relacaoExtras.filter(ehExtraDaRelacao) } : {}),
+    ...(c.relacaoNomes?.length ? { nomes: c.relacaoNomes.slice(0, MAX_ITENS).map(n => ({ id: n.id, nome: n.nome })) } : {}),
     conferidos: (c.relacaoConferidos || []).filter(v => /^\d{4}-\d{2}:./.test(v) && v.slice(0, 7) >= desde).slice(-MAX_VISTOS),
   };
 }
@@ -82,12 +85,18 @@ export function lerRelacaoDoEspelho(x: unknown): RelacaoNoEspelho | null {
   }
   const lista = (v: unknown, max: number, vale: (s: string) => boolean): string[] =>
     (Array.isArray(v) ? [...new Set(v.map(s => texto(s, 120)).filter(vale))].slice(0, max) : []);
+  const nomes = (Array.isArray(o.nomes) ? o.nomes.slice(0, MAX_ITENS) : []).flatMap((v): NomeNaRelacao[] => {
+    const n = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+    const id = texto(n.id, 120), nome = nomeLimpoNaRelacao(texto(n.nome, 120));
+    return id && nome ? [{ id, nome }] : [];
+  });
   return {
     segmentos: SEGMENTOS_FISCAIS.map(s => s.id).filter(s => (o.segmentos as unknown[]).includes(s)),
     prestaServico: o.prestaServico === true,
     bancos,
     desmarcados: lista(o.desmarcados, MAX_ITENS, s => !!s),
     ...(Array.isArray(o.extras) && o.extras.length ? { extras: lista(o.extras, MAX_ITENS, ehExtraDaRelacao) } : {}),
+    ...(nomes.length ? { nomes } : {}),
     conferidos: lista(o.conferidos, MAX_VISTOS, s => /^\d{4}-(0[1-9]|1[0-2]):./.test(s)),
   };
 }
