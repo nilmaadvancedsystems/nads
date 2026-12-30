@@ -1,6 +1,6 @@
 // A janela "Enviar para o Claudio Secretário", refeita em 30/12/2026 (Vitor: "reformula essa tela aqui, para caber tbm uns
 // 200mb, deixa bem ituitivo para uma crianca de 12 anos usar"). Três passos numerados, de cima para baixo, tudo à vista, sem
-// menu para abrir: 1) soltar os arquivos (o mesmo botão grande do Drive; até 200 MB cada), 2) o cliente e 3) o mês, os dois só
+// menu para abrir: 1) soltar os arquivos (o mesmo botão grande do Drive; até 10 GB cada), 2) o cliente e 3) o mês, os dois só
 // "se souber". Embaixo, uma frase diz para onde vai. Os arquivos sobem e o robô grava; a próxima rodada do arquivamento põe
 // cada um na pasta certa do cliente. O andamento aparece no canto da tela do Drive.
 import { Icone, useJanela } from '@nads/ui';

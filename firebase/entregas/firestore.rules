@@ -2829,6 +2829,23 @@ service cloud.firestore {
       allow update: if doEnvio() && resource.data.criadoPorUid == request.auth.uid
         && resource.data.status == 'enviando' && request.resource.data.status == 'pendente'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      // o envio direto ao Drive (30/12/2026, robo/envio-direto.js): a tela pede ('pedindo'), o robô responde com o endereço do Google
+      // ('subindo'), a tela manda o arquivo para lá, sem o banco, e avisa ('conferir')
+      function cria3(d) { return doEnvio()
+        && d.status == 'pedindo'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'nome', 'tamanho', 'competencia', 'cliente', 'codigo', 'criadoEm', 'criadoPor', 'criadoPorUid', 'origem'])
+        && texto(d.nome, 200)
+        && d.tamanho is int && d.tamanho > 0 && d.tamanho <= 10737418240
+        && casa(d.competencia, '20[0-9]{2}-(0[1-9]|1[0-2])')
+        && texto(d.cliente, 150)
+        && texto(d.codigo, 20)
+        && texto(d.origem, 100); }
+      allow create: if cria3(request.resource.data);
+      allow update: if doEnvio() && resource.data.criadoPorUid == request.auth.uid
+        && ((resource.data.status == 'subindo' && request.resource.data.status == 'conferir')
+          || (resource.data.status in ['pedindo', 'subindo'] && request.resource.data.status in ['erro', 'pelobanco'] && texto(request.resource.data.get('erro', ''), 200)))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'erro']);
       // Mandei (07/10/2026): o arquivo que o cliente anexa no formulário (sem login), só com o ticket do link e
       // enquanto ele vale; a equipe no nads acompanha esses envios.
       function linkVale(codigo) {

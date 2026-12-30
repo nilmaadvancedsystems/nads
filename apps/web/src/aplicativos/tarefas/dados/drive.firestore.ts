@@ -11,7 +11,8 @@
 import { entregas as e } from '@nads/core';
 import { addDoc as addDocBruto, Bytes, collection, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { bancoDoEntregas } from './entregas.firestore';
-import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
+import { guardar, guardarPedido, modoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
+import { subirAoDrive } from './subirAoDrive';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
@@ -86,7 +87,7 @@ export function criarDriveFirestore(quem: () => e.Quem | null): e.RepoDriveDoEnt
     return p;
   }
 
-  return {
+  const repo: e.RepoDriveDoEntregas = {
     exemplos: false,
     mapa: ano => {
       ouvirMapa();
@@ -169,6 +170,49 @@ export function criarDriveFirestore(quem: () => e.Quem | null): e.RepoDriveDoEnt
       })().catch((err: Error) => avisar({ status: 'erro', erro: err.message }));
       return () => { vivo = false; parar(); };
     },
+    enviarArquivo(arquivo, destino, aoMudar) {
+      let vivo = true;
+      let parar = () => {};
+      const avisar = (a: e.AndamentoDoEnvio) => { if (vivo) aoMudar(a); };
+      const encerrar = () => { vivo = false; parar(); };
+      /** o caminho antigo, pelo banco: quando o robô pede ou o envio direto não vai (rede da empresa, robô fora do ar) */
+      const ref = doc(collection(db, 'enviosSecretario'));
+      let pedido = false;
+      const pelobanco = async (motivo: string) => {
+        parar();
+        const grande = arquivo.size > e.MAX_ENVIO_SECRETARIO;
+        // o pedido não fica no ar: o que falhou aparece em Meus envios; o que vai pelo outro caminho sai do banco
+        if (pedido) void updateDoc(ref, grande ? { status: 'erro', erro: motivo.slice(0, 200) } : { status: 'pelobanco' }).catch(() => {});
+        if (grande) { avisar({ status: 'erro', erro: motivo }); return; }
+        const pararDoBanco = repo.enviar({ nome: arquivo.name, tamanho: arquivo.size, ler: async (de, ate) => new Uint8Array(await arquivo.slice(de, ate).arrayBuffer()) }, destino, avisar);
+        if (vivo) parar = pararDoBanco; else pararDoBanco();
+      };
+      const q = quem();
+      if (!q) { avisar({ status: 'erro', erro: 'entre com a conta do Entregas' }); return encerrar; }
+      if (modoDesenvolvedor()) { void pelobanco('no modo desenvolvedor nada é enviado'); return encerrar; }
+      (async () => {
+        avisar({ status: 'enviando', porcento: 0 });
+        const recusado = await setDoc(ref, {
+          status: 'pedindo', nome: e.nomeParaEnviar(arquivo.name), tamanho: arquivo.size, competencia: destino.competencia,
+          cliente: destino.cliente.trim(), codigo: destino.codigo, criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid, origem: window.location.origin,
+        }).then(() => { pedido = true; return ''; }, (err: Error) => err.message);
+        if (recusado) { await pelobanco('o banco não aceitou o pedido (' + recusado + ')'); return; }
+        const resposta = await new Promise<Record<string, unknown>>(ok => {
+          const fim = (r: Record<string, unknown>) => { clearTimeout(prazo); sair(); ok(r); };
+          const prazo = setTimeout(() => fim({ status: 'demorou' }), 30000);
+          const sair = onSnapshot(ref, s => { const d = s.data() || {}; if (d.status && d.status !== 'pedindo') fim(d); }, () => fim({ status: 'demorou' }));
+        });
+        if (resposta.status === 'erro') { avisar({ status: 'erro', erro: String(resposta.erro || 'erro do robô') }); return; }
+        if (resposta.status !== 'subindo' || !resposta.subida) { await pelobanco('o robô não respondeu; tente de novo daqui a pouco'); return; }
+        try { await subirAoDrive(String(resposta.subida), arquivo, porcento => avisar({ status: 'enviando', porcento })); }
+        catch (err) { await pelobanco('o envio parou no meio (' + (err as Error).message + '); mande de novo'); return; }
+        await updateDoc(ref, { status: 'conferir' });
+        avisar({ status: 'gravando' });
+        if (!vivo) return;
+        parar = onSnapshot(ref, s => { const d = s.data(); if (d && d.status !== 'subindo') avisar(e.andamentoDoEnvio(d)); }, err => avisar({ status: 'erro', erro: err.message }));
+      })().catch((err: Error) => avisar({ status: 'erro', erro: err.message }));
+      return encerrar;
+    },
     atualizarMapa(pastaId, aoMudar) {
       const q = quem();
       let parar = () => {};
@@ -189,7 +233,7 @@ export function criarDriveFirestore(quem: () => e.Quem | null): e.RepoDriveDoEnt
         envios = { carregados: !uid, lista: [] };
         if (uid) {
           pararEnvios = onSnapshot(query(collection(db, 'enviosSecretario'), where('criadoPorUid', '==', uid)), s => {
-            const lista = s.docs.map(d => e.envioFeitoDoDocumento(d.id, d.data())).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, 100);
+            const lista = s.docs.filter(d => !e.foraDosMeusEnvios(d.data())).map(d => e.envioFeitoDoDocumento(d.id, d.data())).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, 100);
             envios = { carregados: true, lista };
             mudou();
           }, () => { envios = { carregados: true, lista: [] }; mudou(); });
@@ -200,4 +244,5 @@ export function criarDriveFirestore(quem: () => e.Quem | null): e.RepoDriveDoEnt
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };
+  return repo;
 }

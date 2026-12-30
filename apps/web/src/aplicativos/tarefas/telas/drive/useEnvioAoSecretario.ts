@@ -1,15 +1,15 @@
 // ViewModel do "Enviar para o Claudio Secretário" (Tarefas › Drive): a janela (os arquivos escolhidos ou
 // arrastados, o cliente — começa no cliente aberto no Explorador — e o mês) e o andamento de cada envio. Os
-// arquivos sobem um de cada vez (em pedaços, pelo banco do Entregas); o robô grava em
+// arquivos sobem um de cada vez, direto do navegador para o Drive (30/12/2026; se não der, pelo banco), em
 // Claudio Secretario/<mês>/<cliente>, de onde a próxima rodada do arquivamento tira. Duas opções (Vitor, 10/11/2026): 100%
 // automático ou "Ajudar o Claude", com os clientes e os meses dos arquivos (nenhum, um ou vários). Sem a faixa de escolher
 // (Vitor, 30/11/2026: "Nao gostei essa aba superior de arquivar e ajudar o claude, faz de outra maneira"): sem cliente nem mês
 // é o 100% automático, que já dava o mesmo destino; os meses se marcam vários de uma vez.
 // 30/12/2026 (Vitor: "reformula essa tela aqui, para caber tbm uns 200mb, deixa bem ituitivo para uma crianca de 12 anos usar"):
-// cada arquivo pode ter até 200 MB e sobe lido aos pedaços, sem carregar inteiro na memória; a janela diz em palavras simples
+// cada arquivo pode ter até 10 GB (vai do navegador direto ao Drive; até 200 MB há o caminho de reserva, pelo banco) e sobe lido aos pedaços, sem carregar inteiro na memória; a janela diz em palavras simples
 // para onde vai, e a aba avisa antes de fechar enquanto algo sobe.
 import { entregas as e } from '@nads/core';
-import { useRetorno } from '@nads/ui';
+import { ocupadoAte, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useDriveDoEntregas } from '../../dados/repo';
 import { textoDoPdf } from '../ferramentas/pdfParaArquivos';
@@ -35,9 +35,9 @@ async function textoDoArquivo(f: File): Promise<string> {
 }
 
 const rotuloDoMes = (m: string) => m.slice(5, 7) + '/' + m.slice(0, 4);
-/** o que impede de mandar (até 200 MB por arquivo, só aqui no Drive) */
-const problema = (f: File) => e.problemaDoArquivo({ nome: f.name, tamanho: f.size }, e.MAX_ENVIO_SECRETARIO);
-const LIMITE = e.MAX_ENVIO_SECRETARIO / 1024 / 1024 + ' MB';
+/** o que impede de mandar (até 10 GB por arquivo, só aqui no Drive) */
+const problema = (f: File) => e.problemaDoArquivo({ nome: f.name, tamanho: f.size }, e.MAX_ENVIO_DIRETO);
+const LIMITE = e.tamanhoDoLimite(e.MAX_ENVIO_DIRETO);
 
 export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
   const repo = useDriveDoEntregas();
@@ -67,13 +67,6 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
   const mesesDaAjuda = meses;
   const lista = arquivos.map(f => ({ nome: f.name, tamanho: e.tamanhoLegivel(f.size), problema: problema(f) }));
   const bons = arquivos.filter(f => !problema(f));
-  // enquanto algo sobe, o navegador pergunta antes de fechar a aba (o que já subiu segue com o robô; o resto se perderia)
-  useEffect(() => {
-    if (!subindo) return;
-    const avisar = (ev: BeforeUnloadEvent) => { ev.preventDefault(); };
-    window.addEventListener('beforeunload', avisar);
-    return () => window.removeEventListener('beforeunload', avisar);
-  }, [subindo]);
 
   /** põe arquivos na janela, até o máximo por vez (e diz quando sobrou) */
   function juntar(fs: File[]) {
@@ -89,14 +82,12 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     const id = Date.now() + Math.random();
     setEnvios(l => [...l, { id, nome: f.name, texto: f.name + ': preparando…', em: new Date().toISOString() }]);
     const para = await destino;
-    // lido aos pedaços, só na hora de subir cada um: o arquivo de 200 MB nunca fica inteiro na memória
-    const aosPedacos: e.ArquivoAosPedacos = { nome: f.name, tamanho: f.size, ler: async (inicio, fim) => new Uint8Array(await f.slice(inicio, fim).arrayBuffer()) };
     await new Promise<void>(subiu => {
       let parar = () => {};
       const acabar = () => { parar(); paradas.current.delete(parar); };
-      parar = repo.enviar(aosPedacos, para, a => {
+      parar = repo.enviarArquivo(f, para, a => {
         if (a.status === 'enviando') {
-          const pct = a.partes && a.partes > 1 ? e.porcentoDoEnvio(a.enviadas || 0, a.partes) : '';
+          const pct = a.porcento != null ? a.porcento + '%' : a.partes && a.partes > 1 ? e.porcentoDoEnvio(a.enviadas || 0, a.partes) : '';
           mudar(id, { pct, texto: f.name + ': subindo' + (pct && ' ' + pct) + '…' });
           return;
         }
@@ -110,7 +101,6 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
         } else if (a.status === 'erro') {
           acabar();
           mudar(id, { texto: f.name + ': ' + (a.erro || 'erro'), erro: a.erro || 'erro' });
-          setTimeout(() => tirar(id), 8000);
         } else mudar(id, { texto: f.name + ': ' + TEXTO[a.status] + '…' });
       });
     });
@@ -127,7 +117,7 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     const s = vivo && x.status === 'enviando' ? { status: 'arquivando' as const, detalhe: 'Subindo ' + (vivo.pct || '') } : e.statusDoArquivo(x, agora);
     return { id: x.id, nome: x.nome, quando: quandoFoi(x.criadoEm), ...s, detalhe: s.detalhe.trim(), rotulo: e.ROTULO_DO_STATUS[s.status], codigo: x.arquivamento?.codigo || '', subpasta: x.arquivamento?.subpasta || '' };
   });
-  const soNaTela = envios.filter(x => !noBanco.has(e.nomeParaEnviar(x.nome))).map((x): LinhaDoHistorico => {
+  const soNaTela = envios.filter(x => !noBanco.has(e.nomeParaEnviar(x.nome)) && !(x.erro && meus.lista.some(m => m.status === 'erro' && m.nome === e.nomeParaEnviar(x.nome) && m.criadoEm >= x.em))).map((x): LinhaDoHistorico => {
     const status = x.erro ? 'erro' : 'arquivando';
     return { id: 'tela-' + x.id, nome: x.nome, quando: quandoFoi(x.em), status, rotulo: e.ROTULO_DO_STATUS[status], detalhe: x.erro || ('Subindo ' + (x.pct || '')).trim(), codigo: '', subpasta: '' };
   }).reverse();
@@ -157,7 +147,7 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     naFila.current++;
     setEsperando(n => n + fs.length);
     setSubindo(true);
-    const vez = filaDeEnvio.current.then(async () => { for (const f of fs) { setEsperando(n => n - 1); await mandar(f, destinoDe(f)); } });
+    const vez = ocupadoAte('Espere terminar de enviar ao Drive.', filaDeEnvio.current.then(async () => { for (const f of fs) { setEsperando(n => n - 1); await mandar(f, destinoDe(f)); } }));
     filaDeEnvio.current = vez.catch(() => undefined);
     try { await vez; } finally { if (!--naFila.current) setSubindo(false); }
   }
@@ -205,7 +195,7 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     ondeEmPalavras: !escolhidos.length && !meses.length ? ''
       : 'Vai para ' + (escolhidos.length > 1 ? 'o cliente que aparecer em cada arquivo' : escolhidos.length ? escolhidos[0].nomePasta || escolhidos[0].nome : 'o cliente que o Claudio Secretário achar')
         + (meses.length > 1 ? ', no mês que aparecer em cada arquivo' : meses.length ? ', no mês ' + rotuloDoMes(meses[0]) : ''),
-    /** "200 MB": até quanto cada arquivo pode ter */
+    /** "10 GB": até quanto cada arquivo pode ter */
     limite: LIMITE,
     /** "3 arquivos, 215 MB" (só os que vão) */
     resumo: bons.length ? (bons.length === 1 ? '1 arquivo' : bons.length + ' arquivos') + ', ' + e.tamanhoLegivel(bons.reduce((t, f) => t + f.size, 0)) : '',

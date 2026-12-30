@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clienteNoTexto, destinoDaAjuda, mesNoTexto, ondeVaiNaAjuda, andamentoDoEnvio, envioFeitoDoDocumento, pastaPeloCaminho, situacaoDoEnvioFeito, statusDoArquivo, competenciaDe, competenciaValida, MAX_ENVIO, MAX_ENVIO_SECRETARIO, aosPedacos, quantasPartes, porcentoDoEnvio, TAMANHO_DA_PARTE, nomeParaEnviar, ondeVai, partesDoArquivo, problemaDoArquivo } from '.';
+import { clienteNoTexto, destinoDaAjuda, mesNoTexto, ondeVaiNaAjuda, andamentoDoEnvio, envioFeitoDoDocumento, pastaPeloCaminho, situacaoDoEnvioFeito, statusDoArquivo, competenciaDe, competenciaValida, MAX_ENVIO, MAX_ENVIO_SECRETARIO, aosPedacos, quantasPartes, porcentoDoEnvio, TAMANHO_DA_PARTE, nomeParaEnviar, ondeVai, partesDoArquivo, problemaDoArquivo, MAX_ENVIO_DIRETO, foraDosMeusEnvios, tamanhoDoLimite } from '.';
 
 describe('Ajudar o Claude', () => {
   const a = { nome: 'ALFA COMERCIO LTDA', cliente: '1 - ALFA COMERCIO LTDA', codigo: '1' };
@@ -77,6 +77,9 @@ describe('envio para o Claudio Secretario', () => {
   it('andamento e destino', () => {
     expect(andamentoDoEnvio({ status: 'pronto', pasta: '2026-09/X', nomeFinal: 'a.pdf' })).toEqual({ status: 'pronto', pasta: '2026-09/X', nomeFinal: 'a.pdf' });
     expect(andamentoDoEnvio({ status: 'qualquer' }).status).toBe('enviando');
+    expect(andamentoDoEnvio({ status: 'conferir' }).status).toBe('gravando');
+    expect(tamanhoDoLimite(MAX_ENVIO_DIRETO)).toBe('10 GB');
+    expect(['pedindo', 'subindo', 'pelobanco', 'pronto', 'erro'].filter(status => foraDosMeusEnvios({ status }))).toEqual(['pedindo', 'subindo', 'pelobanco']);
     expect(ondeVai({ competencia: '2026-09', cliente: '' })).toBe('Claudio Secretario › 2026-09 › Enviados pelo nads');
     expect(ondeVai({ competencia: '2026-09', cliente: '58 - TORNEARIA' })).toBe('Claudio Secretario › 2026-09 › 58 - TORNEARIA');
   });

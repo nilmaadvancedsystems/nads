@@ -721,6 +721,15 @@ function iniciarEnviosDoNads(db, log) {
     snap.docs.slice().sort((a, b) => ehExtrato(a) - ehExtrato(b)).forEach(tratarNaVez);
   }, log);
 
+  // o envio direto ao Drive (30/12/2026, envio-direto.js): só na nuvem, que grava pela API
+  const direto = USAR_DRIVE_API ? require('./envio-direto').criar({
+    log, painel, drive: () => driveArquivos.getDrive(), cliente: () => require('./gmail-client').getAuth('robo'),
+    apagarCampo: require('firebase-admin/firestore').FieldValue.delete(),
+    ehDoBanco: e => !!(extratoDoNome(e.nome) || comprovanteDoNome(e.nome) || String(e.cliente || '').startsWith('@') || e.guia || e.anexoDe),
+    pastaDe: async e => nomeDaPastaDoCliente(e, await clientesPorCodigo(db)),
+  }) : null;
+  if (direto) ouvir('envios diretos do nads', () => envios.where('status', 'in', ['pedindo', 'conferir']).limit(20), snap => { snap.docs.forEach(d => { direto.tratar(d); }); }, log);
+
   // limpeza: envio abandonado no meio (com os pedaços) e respostas velhas
   async function limpar() {
     try {
@@ -729,10 +738,10 @@ function iniciarEnviosDoNads(db, log) {
       // prontos (eles ficam 30 dias), relidos a cada 15 min para não apagar nada (~200 leituras por hora). Agora: os parados
       // em "enviando" e os criados há mais de 30 dias
       const [enviando, antigos] = await Promise.all([
-        envios.where('status', '==', 'enviando').limit(50).get(),
+        envios.where('status', 'in', ['enviando', 'pedindo', 'subindo', 'conferir', 'pelobanco']).limit(50).get(),
         envios.where('criadoEm', '<', new Date(agora - RESPOSTA_DURA_MS).toISOString()).limit(50).get(),
       ]);
-      const velhos = { docs: [...enviando.docs.filter(d => String(d.get('criadoEm') || '') < new Date(agora - ABANDONADO_MS).toISOString()), ...antigos.docs] };
+      const velhos = { docs: [...enviando.docs.filter(d => d.get('status') === 'enviando' && String(d.get('criadoEm') || '') < new Date(agora - ABANDONADO_MS).toISOString()), ...antigos.docs] };
       for (const d of velhos.docs) {
         const e = d.data();
         const fim = e.status === 'pronto' || e.status === 'erro';
@@ -741,6 +750,7 @@ function iniciarEnviosDoNads(db, log) {
           await d.ref.delete();
         }
       }
+      if (direto) for (const d of enviando.docs) if (d.get('status') !== 'enviando') { try { await direto.abandonado(d, agora); } catch (e) { log('limpeza do envio direto:', e.message); } }
       // o que ficou esperando (Drive fora do ar, robô reiniciou no meio) volta para a fila
       const parados = await envios.where('status', '==', 'gravando').limit(20).get();
       for (const d of parados.docs) {
