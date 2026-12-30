@@ -67,6 +67,21 @@ function driveDe(raiz, mexer = {}) {
       igual('a lista que falhou não fica guardada', t.l.contar(), { google: 1, g: 1 }); }
     { const t = montar({}, { maxGuardados: 1, guardaMs: 60 }); await t.l.adiantar(t.a); const cheio = t.l.cabe(); await new Promise(r => setTimeout(r, 80));
       igual('a memória da leitura adiantada tem limite, e o que ninguém buscou sai', [cheio, t.l.cabe(), t.l._guardados.size], [false, true, 0]); }
+    { let recusa = false, juntas = 0, pico = 0; const t = montar({ get: async () => { juntas++; pico = Math.max(pico, juntas); await new Promise(r => setTimeout(r, 2)); juntas--; if (recusa) throw Object.assign(new Error('rate limit'), { code: 403 }); } }, { pausaMs: 40 });
+      await Promise.all(Array.from({ length: 250 }, () => t.l.ler(t.a))); const alto = t.l._limite();
+      igual('sobe enquanto dá certo, sem passar do limite', [alto, pico <= alto, pico >= 32, t.l.contar()], [40, true, true, { google: 250, g: 0 }]);
+      recusa = true; await Promise.all(Array.from({ length: 60 }, () => t.l.ler(t.a)));
+      igual('muitas recusas juntas: um recuo só, pela metade, e tudo é lido', [t.l._limite(), t.logs.length, t.l.contar()], [20, 1, { google: 0, g: 60 }]);
+      recusa = false; await new Promise(r => setTimeout(r, 60)); await t.l.ler(t.a); igual('volta com o limite menor', [t.l._limite(), t.l.contar()], [20, { google: 1, g: 0 }]); }
+    { const aj = C.ajustarDestinos, bom = (e, vazao, erros = 0, movidos = 100) => aj(e, { movidos, erros, vazao });
+      let e = { agora: 16, antes: null, espera: 0 }; const passos = [];
+      for (const v of [300, 420, 500, 510, 510, 510]) { e = bom(e, v); passos.push(e.agora); }
+      igual('destinos: sobem enquanto rendem, até 48', passos, [24, 32, 40, 48, 48, 48]);
+      igual('destinos: subiu e rendeu menos, volta', (({ agora, espera }) => [agora, espera])(bom({ agora: 32, antes: { juntos: 24, vazao: 500 }, espera: 0 }, 400)), [24, 6]);
+      igual('destinos: a vazão despencou (o Drive freou), metade', bom({ agora: 48, antes: { juntos: 48, vazao: 500 }, espera: 0 }, 90).agora, 24);
+      igual('destinos: erros, metade; nunca menos de 4', [bom({ agora: 16, antes: null, espera: 0 }, 500, 10).agora, bom({ agora: 5, antes: null, espera: 0 }, 500, 10).agora], [8, 4]);
+      e = { agora: 24, antes: null, espera: 6 }; const calma = []; for (let i = 0; i < 7; i++) { e = bom(e, 300); calma.push(e.agora); }
+      igual('destinos: depois de recuar espera seis lotes para subir', calma, [24, 24, 24, 24, 24, 24, 32]); }
     // a passada do arquivador: o mesmo resultado com e sem a leitura direta
     { const rodar = async (nome, comLeitor) => {
         const origem = path.join(sb, 'orig-' + nome), controle = path.join(sb, 'ctl-' + nome); fs.mkdirSync(path.join(origem, 'EMPRESA'), { recursive: true }); fs.mkdirSync(path.join(controle, 'continuo'), { recursive: true });
