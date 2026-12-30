@@ -3369,6 +3369,17 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       Z.desconectarNoTeste(true); igual('sem o WhatsApp conectado: espera, sem gastar a marca', Z.situacaoDoAvisoDePedidos(util), 'espera'); Z.desconectarNoTeste(false);
       igual('no expediente sai, no domingo espera', [Z.situacaoDoAvisoDePedidos(util), Z.situacaoDoAvisoDePedidos(domingo)], ['pronto', 'espera']);
     }
+    // a confirmação dos documentos enviados pela Área (30/12/2026)
+    {
+      const { db } = comArea({ avisoEnvios: true });
+      const c = { token: TOKEN, codigos: [123], titulo: 'Documentos de 11/2026 enviados' };
+      igual('a confirmação vai para a fila, ao número do cadastro', [await Z.confirmarEnvioDaArea(db, c, { mes: '11/2026', total: 4 }), pendentes(db)[0][1].para, pendentes(db)[0][1].origem], ['na fila', CLIENTE_FONE, 'envioDaArea']);
+      const [caminho, w] = pendentes(db)[0];
+      verdade('com o mês e quantos arquivos, sem o link', w.texto.includes('11/2026') && w.texto.includes('4 arquivos') && !w.texto.includes(TOKEN));
+      igual('pronta com a chave ligada', Z.situacaoDaConfirmacaoDeEnvio(), 'pronto');
+      const desligada = comArea({});
+      igual('chave desligada: não sai', [Z.situacaoDaConfirmacaoDeEnvio(), (await Z.atenderPedido(w, desligada.db.doc(caminho), null)).status], ['desligado', 'cancelado']);
+    }
     // o chamado aberto pela Sona leva o número
     {
       const { db } = comArea({ chamados: true });

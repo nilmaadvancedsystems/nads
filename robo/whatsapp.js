@@ -898,6 +898,8 @@ async function atenderPedido(p, ref, anexo) {
     if (W.quandoAEquipeVolta(Date.now()) !== null) return { status: 'pendente', esperarAte: new Date(Date.now() + 36e5).toISOString(), aguardando: 'fora do horário do escritório' };
   }
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado (' + (estado.motivo || estado.situacao) + ')');
+  // a confirmação dos documentos é a resposta ao que o cliente acabou de fazer: sai a qualquer hora, se a chave ainda está ligada
+  if (p.origem === 'envioDaArea' && chavesLidas && !chaves.avisoEnvios) return { status: 'cancelado', canceladoEm: agoraIso(), resumo: 'a chave da confirmação dos documentos foi desligada' };
   const cliente = await cadastroDoPedido(p);
   const daConversa = p.origem === 'conversa' ? (await st.db.collection('solicitacoesEmail').doc(String(p.conversa || '-')).get()).data() || null : null;
   const grupo = daConversa && W.ehGrupo(String(daConversa.numero)) ? String(daConversa.numero) : '';
@@ -1018,6 +1020,29 @@ async function avisarPedidoDaArea(db, c, tipo) {
     telefone: outro ? pediu : doCadastro, cliente: cliente.nome, clienteId: cliente.id, codigo: cod,
     mensagem: (atende, sal) => W.mensagemDoPedidoDaArea({ cliente: W.nomeDaEmpresa(cliente.nome), titulo: String(c.titulo || ''), tipo, link, sal }, atende),
     extra: { origem: 'pedidoDaArea', codigo: cod, esperarNoFreio: true, ...(outro ? { aQuemPediu: true } : {}) },
+  });
+  return !w ? 'a chave está desligada' : w.semEnvio || (w.teste ? 'na fila, como teste' : 'na fila');
+}
+
+/** A confirmação dos documentos pode sair agora? 'espera' (sem o WhatsApp), 'desligado' ou 'pronto'. */
+function situacaoDaConfirmacaoDeEnvio() {
+  if (!st || !chavesLidas) return 'espera';
+  return !chaves.avisoEnvios ? 'desligado' : estado.situacao !== 'conectado' || !sock ? 'espera' : 'pronto';
+}
+
+/**
+ * A confirmação do Enviar para a contabilidade (30/12/2026: "alem da sona mandar uma confirmacao no whatsapp da pessoa"), ao
+ * WhatsApp do cadastro. A janela de documentos é sempre da primeira empresa do link. envio: { mes, total }.
+ */
+async function confirmarEnvioDaArea(db, c, envio) {
+  const cod = String((c.codigos || []).map(Number).filter(Boolean)[0] || '');
+  let cliente = null;
+  (await require('./clientes-cache').clientesAtivos(db)).forEach(d => { const x = d.data() || {}; if (!cliente && cod && String(x.codigoOrigem || '').trim() === cod) cliente = { id: d.id, nome: String(x.nome || '').trim() }; });
+  if (!cliente) return 'a empresa não está entre os clientes ativos';
+  const w = await pedirPeloWhatsapp(db, 'avisoEnvios', {
+    cliente: cliente.nome, clienteId: cliente.id, codigo: cod,
+    mensagem: (atende, sal) => W.mensagemDoEnvioRecebido({ cliente: W.nomeDaEmpresa(cliente.nome), mes: envio.mes, total: envio.total, sal }),
+    extra: { origem: 'envioDaArea', codigo: cod, esperarNoFreio: true },
   });
   return !w ? 'a chave está desligada' : w.semEnvio || (w.teste ? 'na fila, como teste' : 'na fila');
 }
@@ -4136,4 +4161,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { desconectarNoTeste: sim => { estado.situacao = sim ? 'conectando' : 'conectado'; }, pessoaNoTeste: (numero, uid) => { atendimentos[numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[numero] || {}, { pessoa: { uid, em: Date.now() } }); }, situacaoDoAvisoDePedidos, avisarPedidoDaArea, chamarOSetorTodo, statusParaOTeste: (s, almoco) => { statusDaEquipe = s || {}; almocoSozinho = !!almoco; }, TOQUE_MS, rodarEsperas, zerarONumero, gravarEstado, trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };
+module.exports = { desconectarNoTeste: sim => { estado.situacao = sim ? 'conectando' : 'conectado'; }, pessoaNoTeste: (numero, uid) => { atendimentos[numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[numero] || {}, { pessoa: { uid, em: Date.now() } }); }, situacaoDoAvisoDePedidos, confirmarEnvioDaArea, situacaoDaConfirmacaoDeEnvio, avisarPedidoDaArea, chamarOSetorTodo, statusParaOTeste: (s, almoco) => { statusDaEquipe = s || {}; almocoSozinho = !!almoco; }, TOQUE_MS, rodarEsperas, zerarONumero, gravarEstado, trocarContatos: lista => trocarContatos(new Map(lista.map(c => [W.idDoContato(c.numero), W.lerContato(c)]))), atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };

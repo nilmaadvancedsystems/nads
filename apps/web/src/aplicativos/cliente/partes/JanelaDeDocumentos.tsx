@@ -1,7 +1,9 @@
 // O checklist de envio de documentos (29/12/2026: "quando ele clica em enviar documentos, aparece para ele upar em cada local os
 // respectivos arquivos... um checklist, simples"): a competência em cima e um anexo para cada documento da relação da empresa;
 // a distribuição de lucro é um formulário (data, valor e banco, ou "não teve"). Uma etapa por tela (29/12/2026: "coloca por etapa...
-// fica menos confuso"): as notas, cada banco, a distribuição, as situações especiais (opcionais) e, no fim, a conferência do que foi.
+// fica menos confuso"): as notas, cada banco, a distribuição, as situações especiais e, no fim, a conferência do que foi.
+// 30/12/2026 ("deixa opcional... pode deixar vazio se precisar, depois dele upar os arquivos aparece o botao, enviar para
+// contabilidade"): nada é obrigatório; com arquivo ainda não registrado, o botão aparece em qualquer etapa e abre a solicitação.
 import './caixaDeEnvio.css';
 import { areaCliente as ac } from '@nads/core';
 import { BotaoFechar, CampoDataComCalendario, CampoEscolha, CampoReais, Icone, IconeDeArquivo, LogoBanco, MenuSuspenso, formatoPeloNome, useJanela, useRetorno } from '@nads/ui';
@@ -34,8 +36,8 @@ export function etapasDoEnvio(itens: readonly ac.ItemDaRelacao[]): EtapaDoEnvio[
   return etapas;
 }
 
-export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, mudarCompetencia, fechar, outro }: {
-  token: string; relacao: RelacaoDoLink; envios: readonly ac.ReciboDeEnvio[]; hoje: Date;
+export function JanelaDeDocumentos({ token, relacao, envios, chamados, hoje, competencia, mudarCompetencia, fechar, outro }: {
+  token: string; relacao: RelacaoDoLink; envios: readonly ac.ReciboDeEnvio[]; chamados: readonly ac.ChamadoDoCliente[]; hoje: Date;
   /** 'aaaa-mm' */
   competencia: string; mudarCompetencia: (c: string) => void;
   fechar: () => void;
@@ -80,6 +82,40 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
   const [rascunho, setRascunho] = useState<{ linhas: LancamentoEscrito[]; naoTeve: boolean } | null>(null);
   const escrito = rascunho ?? { linhas: [lancamento()], naoTeve: false };
 
+  /** os arquivos do mês, por documento. O recibo demora alguns segundos para voltar: vale o que já estava mais o que subiu agora */
+  const [subidos, setSubidos] = useState<Record<string, number>>({});
+  const [antes, setAntes] = useState<Record<string, number>>({});
+  const nosRecibos = (id: string) => ac.arquivosDoItem(envios, id, competencia).total;
+  function subiu(id: string, quantos: number) {
+    const chave = competencia + ':' + id;
+    if (!(chave in antes)) setAntes(a => ({ ...a, [chave]: nosRecibos(id) }));
+    setSubidos(s => ({ ...s, [chave]: (s[chave] ?? 0) + quantos }));
+  }
+  const doMes = etapas.flatMap(e => e.itens).map(i => {
+    const chave = competencia + ':' + i.id;
+    return { documento: i.rotulo, arquivos: Math.max(nosRecibos(i.id), chave in antes ? antes[chave] + subidos[chave] : 0) };
+  });
+  const quantos = doMes.reduce((s, d) => s + d.arquivos, 0);
+  const paraEnviar = quantos > ac.jaRegistrados(chamados, competencia);
+  const [registrando, setRegistrando] = useState(false);
+  const [erroDoRegistro, setErroDoRegistro] = useState('');
+
+  /** Enviar para a contabilidade: registra em Solicitações o que o mês tem; a Sona confirma no WhatsApp */
+  async function enviarParaContabilidade() {
+    if (registrando || ocupado) return;
+    const dist = etapa?.itens.find(i => i.tipo === 'distribuicao');
+    if (dist && (escrito.naoTeve || escrito.linhas.some(l => l.data || l.valor))) {
+      if (!(await mandarDistribuicao(dist))) return;
+      doMes.find(d => d.documento === dist.rotulo)!.arquivos++;
+    }
+    setRegistrando(true); setErroDoRegistro('');
+    try {
+      await repoAreaCliente.abrirChamado(token, { tipo: 'documento', texto: ac.textoDoEnvio(competencia, doMes) });
+      toast('Enviado para a contabilidade. Acompanhe em Solicitações.');
+      fechar();
+    } catch (e) { setErroDoRegistro(e instanceof Error ? e.message : 'Não deu para enviar agora. Tente de novo.'); setRegistrando(false); }
+  }
+
   /** Continuar: a distribuição já escrita vai junto, sem a pessoa ter de lembrar do Enviar */
   async function continuar() {
     const dist = etapa?.itens.find(i => i.tipo === 'distribuicao');
@@ -98,6 +134,7 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
           const problema = ac.foraDaRelacao(a.name) || ac.erroDoEnvio({ nome: a.name, tamanho: a.size });
           if (problema) { setErro({ id: item.id, texto: problema }); return; }
           await repoAreaCliente.enviar(token, item.envio, [comMime(new File([a], ac.nomeComPrefixo(prefixo, a.name), { type: a.type, lastModified: a.lastModified }))]);
+          subiu(item.id, 1);
         }
         toast(arquivos.length === 1 ? 'Recebemos o arquivo.' : 'Recebemos os ' + arquivos.length + ' arquivos.');
         return;
@@ -117,6 +154,7 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
         const nome = entradas.length === 1 ? entradas[0].nome.replace(/^.*\//, '') + '.zip' : ac.nomeDoPacote(entradas.length, n + 1, pacotes.length);
         await repoAreaCliente.enviar(token, item.envio, [new File([pacote.bytes as BlobPart], ac.nomeComPrefixo(prefixo, nome), { type: 'application/zip' })]);
       }
+      subiu(item.id, entradas.length);
       toast((entradas.length === 1 ? 'Recebemos o arquivo.' : 'Recebemos os ' + milhar(entradas.length) + ' arquivos.') + (fora ? ' ' + milhar(fora) + ' de outro tipo ' + (fora === 1 ? 'ficou' : 'ficaram') + ' de fora.' : ''));
     } catch (e) {
       setErro({ id: item.id, texto: e instanceof Error ? e.message : 'Não deu para enviar agora. Tente de novo.' });
@@ -132,6 +170,7 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
     setOcupado(item.id); setErro(null);
     try {
       await repoAreaCliente.enviar(token, item.envio, [new File([ac.pdfDaDistribuicao(r.linhas) as BlobPart], r.nome, { type: 'application/pdf' })]);
+      subiu(item.id, 1);
       setFormulario(false); setRascunho(null);
       toast('Recebemos a distribuição de lucro.');
       return true;
@@ -143,7 +182,8 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
 
   async function remover(item: ac.ItemDaRelacao, ids: readonly string[]) {
     setErro(null); setApagando('');
-    try { await repoAreaCliente.removerEnvios?.(token, ids); toast(ids.length === 1 ? 'Arquivo removido.' : 'Arquivos removidos.'); }
+    const saem = ac.arquivosDoItem(envios.filter(e => ids.includes(e.id)), item.id, competencia).total;
+    try { await repoAreaCliente.removerEnvios?.(token, ids); subiu(item.id, -saem); toast(ids.length === 1 ? 'Arquivo removido.' : 'Arquivos removidos.'); }
     catch (e) { setErro({ id: item.id, texto: e instanceof Error ? e.message : 'Não deu para remover agora. Tente de novo.' }); }
   }
 
@@ -258,19 +298,22 @@ export function JanelaDeDocumentos({ token, relacao, envios, hoje, competencia, 
             <MenuSuspenso className="cli-q-pilula" icone="calendar" titulo="Competência" dica="Competência" flutuante
               rotulo={mmAaaa(competencia)}
               itens={meses.map(m => ({ rotulo: mmAaaa(m), marcado: m === competencia, focoInicial: m === competencia, onClick: () => { mudarCompetencia(m); setFormulario(false); setErro(null); setRascunho(null); setAndou(null); } }))} />
-            <span>{etapa ? (etapa.opcional ? 'Opcional' : 'Etapa ' + (n + 1) + ' de ' + obrigatorias.length) : feitos + ' de ' + itens.length + ' enviados'}</span>
+            <span>{etapa ? (etapa.opcional ? 'Opcional' : 'Etapa ' + (n + 1) + ' de ' + obrigatorias.length) : quantos === 1 ? '1 arquivo' : milhar(quantos) + ' arquivos'}</span>
           </div>
           <span className="cli-envio-passos" aria-hidden="true">{obrigatorias.map((e, k) => <i key={e.id} className={(completa(e) ? 'feito' : '') + (k === n ? ' atual' : '')} />)}</span>
         </div>
         <div className="cli-docs-corpo">
-          <h3 ref={titulo} tabIndex={-1}>{etapa ? <>{logo(etapa)}{etapa.nome}</> : feitos === itens.length ? 'Tudo enviado' : 'Confira o que foi enviado'}</h3>
-          {etapa?.opcional && <p className="cli-docs-opcional">Mande só o que aconteceu em {mmAaaa(competencia)}</p>}
+          <h3 ref={titulo} tabIndex={-1}>{etapa ? <>{logo(etapa)}{etapa.nome}</> : !quantos ? 'Nenhum arquivo ainda' : feitos === itens.length ? 'Tudo anexado' : 'Confira o que você anexou'}</h3>
+          {etapa ? <p className="cli-docs-opcional">{etapa.opcional ? 'Mande só o que aconteceu em ' + mmAaaa(competencia) : 'Mande só o que tiver, pode deixar vazio'}</p>
+            : paraEnviar && <p className="cli-docs-opcional">Falta só enviar para a contabilidade</p>}
           {etapa ? <ul key={etapa.id} className="cli-docs-etapa">{etapa.itens.map(i => linha(i, i.curto ?? i.rotulo))}</ul> : conferencia}
         </div>
         <footer>
+          {erroDoRegistro && <p className="cli-rec-erro" role="alert">{erroDoRegistro}</p>}
           {n > 0 && <button type="button" className="cli-q-pilula" onClick={() => irPara(n - 1)}>Voltar</button>}
+          {paraEnviar && <button type="button" className={'cli-q-pilula cli-docs-contabilidade' + (etapa ? ' cli-docs-branco' : ' principal')} disabled={!!ocupado || registrando} onClick={() => void enviarParaContabilidade()}>{registrando ? 'Enviando…' : 'Enviar para a contabilidade'}</button>}
           {etapa ? <button type="button" className="cli-q-pilula principal" disabled={!!ocupado} onClick={() => void continuar()}>Continuar</button>
-            : <button type="button" className="cli-q-pilula principal" onClick={fechar}>Concluir</button>}
+            : !paraEnviar && <button type="button" className="cli-q-pilula principal" onClick={fechar}>{quantos ? 'Concluir' : 'Fechar'}</button>}
         </footer>
       </div>
     </div>,

@@ -66,6 +66,27 @@ async function avisarPeloWhatsapp({ db, log, chamados, agora, zap = require('./w
     } catch (err) { log('aviso de pedido pelo WhatsApp: não saiu -', err.message); }
   }
 }
+
+// ---------- a confirmação dos documentos enviados (30/12/2026, a chave avisoEnvios) ----------
+// O "Enviar para a contabilidade" da Área abre um chamado; a Sona confirma na hora, uma vez (a marca avisoEnvioEm). Só os de hoje:
+// ligar o robô, ou a chave, não solta as confirmações do passado.
+const CONFIRMA_ATE_MS = 24 * 36e5;
+async function confirmarEnvios({ db, log, chamados, agora, zap = require('./whatsapp'), P = pacote() }) {
+  const situacao = zap.situacaoDaConfirmacaoDeEnvio();
+  if (situacao === 'espera') return;
+  for (const [id, c] of chamados) {
+    if (!c || c.avisoEnvioEm || !P.ehEnvioDeDocumentos(c) || !(agora.getTime() - Date.parse(String(c.criadoEm || '')) <= CONFIRMA_ATE_MS)) continue;
+    const envio = P.envioDoTexto(String((((c.mensagens || []).find(m => m.de === 'cliente')) || {}).texto || ''));
+    if (!envio || !envio.total) continue;
+    try {
+      // a marca antes: se cair no meio, o cliente fica sem a confirmação, e nunca com duas
+      const marca = { avisoEnvioEm: agora.toISOString() };
+      await db.collection('chamados').doc(id).update(marca);
+      chamados.set(id, Object.assign({}, c, marca));
+      if (situacao === 'pronto') log('confirmação dos documentos pelo WhatsApp: ' + (c.empresa || '') + ' - ' + c.titulo + ': ' + await zap.confirmarEnvioDaArea(db, c, envio));
+    } catch (err) { log('confirmação dos documentos pelo WhatsApp: não saiu -', err.message); }
+  }
+}
 const SITE = 'https://cliente.nilmacontabilidade.com/cliente/';
 
 const pacote = () => require('./gerado/danfse');
@@ -140,9 +161,20 @@ function iniciarAvisoDeResposta({ db, log, correio }) {
     }
     void atender();
   }, log);
+  // os documentos que acabaram de chegar: o chamado nasce aberto. Um de cada vez, para a mesma confirmação não sair em dobro
+  const abertos = new Map();
+  let vez = Promise.resolve();
+  const confirmar = () => { vez = vez.then(() => confirmarEnvios({ db, log, chamados: abertos, agora: new Date() })).catch(err => log('confirmação dos documentos falhou:', err.message)); };
+  ouvir('Aviso de resposta: envios de documentos', () => db.collection('chamados').where('situacao', '==', 'aberto'), snap => {
+    const jaFoi = new Map([...abertos].filter(([, c]) => c.avisoEnvioEm));
+    abertos.clear();
+    for (const d of snap.docs) abertos.set(d.id, Object.assign({}, jaFoi.has(d.id) ? { avisoEnvioEm: jaFoi.get(d.id).avisoEnvioEm } : {}, d.data()));
+    confirmar();
+  }, log);
+  setInterval(confirmar, OLHAR_DE_NOVO_MS);
   // a espera de 15 minutos não muda nada no banco: olha de novo de tempo em tempo
   setInterval(() => { void atender(); }, OLHAR_DE_NOVO_MS);
   log('aviso de resposta pronto' + (LIBERADO_PARA_CLIENTES ? '' : ' (travado: só para o escritório)'));
 }
 
-module.exports = { avisarPeloWhatsapp, marcaDoZap, iniciarAvisoDeResposta, destinoComTrava, marcaDoAviso, recente, LIBERADO_PARA_CLIENTES, INTERNOS, MAX_POR_DIA };
+module.exports = { avisarPeloWhatsapp, confirmarEnvios, marcaDoZap, iniciarAvisoDeResposta, destinoComTrava, marcaDoAviso, recente, LIBERADO_PARA_CLIENTES, INTERNOS, MAX_POR_DIA };

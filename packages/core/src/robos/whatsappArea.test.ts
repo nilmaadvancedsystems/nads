@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duvidaDaEmpresa, empresaDita, empresasNoTexto, linhasDosPedidos, linkDaArea, mensagemDoPedidoDaArea, pedidoDaArea, respostaDaArea, soONomeDaEmpresa } from './whatsappArea';
+import { duvidaDaEmpresa, empresaDita, empresasNoTexto, linhasDosPedidos, linkDaArea, mensagemDoEnvioRecebido, mensagemDoPedidoDaArea, pedidoDaArea, respostaDaArea, soONomeDaEmpresa } from './whatsappArea';
 import { informacoesDaEmpresa, REGRAS_DA_CONVERSA } from './whatsappAtendimento';
 import { errosDaFrase } from './whatsappJeitoDaSona';
 
@@ -30,6 +30,19 @@ describe('os pedidos da Área para a Sona', () => {
     const m = mensagemDoPedidoDaArea({ cliente: 'Padaria Boa', titulo: 'Férias da Joana', tipo: 'resposta', link: 'https://x/y' }, false);
     expect(m).toContain('"Férias da Joana"');
     expect(m).toContain(' https://x/y\n');
+  });
+});
+
+describe('a confirmação dos documentos enviados', () => {
+  it('diz o mês e quantos, no jeito da Sona, com frases variadas', () => {
+    const todas = Array.from({ length: 60 }, (_, i) => mensagemDoEnvioRecebido({ cliente: 'Padaria Boa', mes: '11/2026', total: i % 2 ? 1 : 1200, sal: String(i) }));
+    for (const [i, f] of todas.entries()) {
+      expect(errosDaFrase(f)).toBe('');
+      expect(f).toContain('11/2026');
+      expect(f).toContain(i % 2 ? '1 arquivo' : '1.200 arquivos');
+      expect(f).not.toMatch(/\.$|MENU|1 arquivos/);
+    }
+    expect(new Set(todas).size).toBeGreaterThan(15);
   });
 });
 
