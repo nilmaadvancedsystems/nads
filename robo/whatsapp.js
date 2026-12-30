@@ -895,7 +895,16 @@ let guardarEnviado = async (codigo, arquivo) => {
  * que ta sendo enviado por aqui, nao ta sendo salvo no drive ne?"). Só com a empresa certa: a do pedido, ou a única do
  * número. Com mais de uma, não vai para a pasta errada: fica só no WhatsApp, e o log diz. Nada daqui derruba o envio.
  */
-async function noDriveDaEmpresa(numero, codigo, arquivo) {
+/** um de cada vez por empresa: dois anexos juntos não criam a pasta em dobro */
+const filaDoDrive = new Map();
+function noDriveDaEmpresa(numero, codigo, arquivo) {
+  const chave = String(codigo || numero);
+  const esta = (filaDoDrive.get(chave) || Promise.resolve()).then(() => guardarNoDriveDaEmpresa(numero, codigo, arquivo));
+  filaDoDrive.set(chave, esta);
+  void esta.finally(() => { if (filaDoDrive.get(chave) === esta) filaDoDrive.delete(chave); });
+  return esta;
+}
+async function guardarNoDriveDaEmpresa(numero, codigo, arquivo) {
   try {
     const empresas = codigo ? [{ codigo: String(codigo) }] : await empresasDoNumero(numero, false);
     if (empresas.length !== 1) { if (empresas.length > 1) st.log('whatsapp: o arquivo ' + arquivo.nome + ' não foi para o Drive: o número está em mais de uma empresa'); return; }

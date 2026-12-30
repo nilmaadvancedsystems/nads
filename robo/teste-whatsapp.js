@@ -1600,6 +1600,15 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
       igual('o anexo mandado pela tela vai para a pasta da empresa do número', guardados, [['123', 'recibo_socio.pdf', 11]]);
     }
     {
+      // dois anexos juntos: um espera o outro (a pasta não é criada em dobro)
+      let juntos = 0, maximo = 0;
+      const guardados = [];
+      cenario({ conversas: true, liberado: true }, { guardarEnviadoFalso: async (codigo, x) => { juntos++; maximo = Math.max(maximo, juntos); await new Promise(ok => setTimeout(ok, 40)); juntos--; guardados.push(x.nome); return null; } });
+      await Z.receber(texto(CLIENTE_FONE, 'oi'));
+      await Promise.all([pedido(CLIENTE_FONE), pedido(CLIENTE_FONE)]); await pronto();
+      igual('dois anexos da mesma empresa vão um de cada vez', [guardados.length, maximo], [2, 1]);
+    }
+    {
       const { guardados } = com({ liberado: false });
       await Z.receber(texto(CLIENTE_FONE, 'oi'));
       await pedido(CLIENTE_FONE).catch(() => {}); await pronto();
