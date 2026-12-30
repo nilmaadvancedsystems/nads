@@ -809,7 +809,7 @@ const CAMPOS_DO_ESPELHO = {
   // as notas de entrada com a destinação (30/12/2026): resumo/entradas-{código}-{mês}; as notas que a própria empresa recebeu
   entradasLista: ['codigo', 'competencia', 'notas', 'destinos', 'atualizadoEm'],
   notaDeEntrada: ['chave', 'data', 'numero', 'fornecedor', 'valor', 'itens'],
-  itemDaEntrada: ['nome', 'valor'],
+  itemDaEntrada: ['nome', 'valor', 'quantidade', 'unidade'],
   // a logo da empresa (12/11/2026): resumo/marca
   marca: ['logo', 'atualizadoEm'],
   // o certificado A1 do cofre (17/11/2026, ficha certificado-digital): só a validade e a razão social, nunca o .pfx

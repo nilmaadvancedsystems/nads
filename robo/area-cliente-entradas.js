@@ -48,6 +48,9 @@ function criarEntradas({ db, core, gravar, espelhoDe, tokenValido, lerXmls, log,
     return g;
   }
 
+  /** o produto lido antes de a quantidade existir (30/12/2026) continua no espelho, mas é lido de novo */
+  const semProdutos = (g, chave) => !g.itens.has(chave) || g.itens.get(chave).some(i => i.quantidade === undefined);
+
   async function doMes(token, codigo, comp) {
     const g = await lembrar(token, codigo, comp);
     return { g, lista: queCabe(core().comOsItens(notas.get(codigo + '_' + comp) || [], g.itens)) };
@@ -63,7 +66,7 @@ function criarEntradas({ db, core, gravar, espelhoDe, tokenValido, lerXmls, log,
       if (!(notas.get(codigo + '_' + comp) || []).length) continue;
       const { g, lista } = await doMes(token, codigo, comp);
       if (await gravarEspelho(token, codigo, comp, lista, g.destinos)) mudou++;
-      if (lista.some(n => !g.itens.has(n.chave)) && tentados.get(codigo + '_' + comp) !== lista.length) porProdutos(token, codigo, comp, lista.length);
+      if (lista.some(n => semProdutos(g, n.chave)) && tentados.get(codigo + '_' + comp) !== lista.length) porProdutos(token, codigo, comp, lista.length);
     }
     return mudou;
   }
@@ -75,7 +78,7 @@ function criarEntradas({ db, core, gravar, espelhoDe, tokenValido, lerXmls, log,
     tentados.set(k, quantas);
     fila = fila.then(async () => {
       const g = await lembrar(token, codigo, comp);
-      const faltam = new Set((notas.get(k) || []).map(n => n.chave).filter(c => !g.itens.has(c)));
+      const faltam = new Set((notas.get(k) || []).map(n => n.chave).filter(c => semProdutos(g, c)));
       if (!faltam.size) return;
       let lidas = 0;
       for (const xml of await lerXmls(codigo, comp)) {
