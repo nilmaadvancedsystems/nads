@@ -2,6 +2,8 @@
 // caixa de entrada (areaClienteEnvios); o robô valida, guarda no Drive e apaga a caixa; o recibo volta em
 // areasCliente/{token}/envios/{id} SÓ com o que sai daqui.
 
+import type { LancamentoLido } from './relacaoDeDocumentos';
+
 export type TipoDeEnvio = 'extrato' | 'nota' | 'comprovante' | 'outro';
 
 export interface ReciboDeEnvio {
@@ -14,6 +16,8 @@ export interface ReciboDeEnvio {
   recebidoEm: string;
   /** o escritório recusou, com o motivo que o cliente vê (22/11/2026, Documentos do cliente) */
   recusa?: { motivo: string; em: string };
+  /** a distribuição de lucro em dados, para o Corrigir abrir com o que foi mandado (30/12/2026) */
+  distribuicao?: LancamentoLido[];
   /** o escritório conferiu e aprovou (27/11/2026: "nao tem botao de aprovar"; escolhido "Conferido e cliente vê") */
   aprovado?: { em: string };
 }
@@ -27,6 +31,7 @@ export interface EnvioInterno {
   recebidoEm: string;
   recusa?: { motivo?: unknown; em?: unknown } | null;
   aprovado?: { em?: unknown } | null;
+  distribuicao?: LancamentoLido[];
 }
 
 export const TIPOS_DE_ENVIO: { valor: TipoDeEnvio; rotulo: string }[] = [
@@ -69,7 +74,7 @@ export function reciboDoEnvio(e: EnvioInterno): ReciboDeEnvio {
   const em = typeof e.recusa?.em === 'string' ? e.recusa.em : '';
   // aprovado só vale sem recusa (a recusa é a última palavra)
   const aprovadoEm = !motivo && e.aprovado && typeof e.aprovado.em === 'string' ? e.aprovado.em : '';
-  return { id: e.id, nome: e.nome, tipo: (TIPOS.has(e.tipo) ? e.tipo : 'outro') as TipoDeEnvio, tamanho: e.tamanho, recebidoEm: e.recebidoEm, ...(motivo ? { recusa: { motivo, em } } : {}), ...(aprovadoEm ? { aprovado: { em: aprovadoEm } } : {}) };
+  return { id: e.id, nome: e.nome, tipo: (TIPOS.has(e.tipo) ? e.tipo : 'outro') as TipoDeEnvio, tamanho: e.tamanho, recebidoEm: e.recebidoEm, ...(e.distribuicao?.length ? { distribuicao: e.distribuicao } : {}), ...(motivo ? { recusa: { motivo, em } } : {}), ...(aprovadoEm ? { aprovado: { em: aprovadoEm } } : {}) };
 }
 
 /** "2,3 MB", "480 KB". */

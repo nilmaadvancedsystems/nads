@@ -24,7 +24,7 @@ export function Solicitacoes(props: DaCasca) {
   return (
     <>
       <h1 className="sr-only">Solicitações</h1>
-      {competencia && relacao && <JanelaDeDocumentos token={props.token} relacao={relacao} envios={envios} chamados={chamados} hoje={props.hoje} competencia={competencia} abrirNo={item} mudarCompetencia={setCompetencia}
+      {competencia && relacao && <JanelaDeDocumentos token={props.token} codigo={props.area.resumo?.empresas[0]?.codigo} relacao={relacao} envios={envios} chamados={chamados} hoje={props.hoje} competencia={competencia} abrirNo={item} mudarCompetencia={setCompetencia}
         fechar={() => setCompetencia('')} outro={() => { setCompetencia(''); enviar(); }} />}
       <Quadro className="largo cli-so">
         <ListaDoQuadro>

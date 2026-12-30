@@ -677,6 +677,23 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       }
     },
 
+    // as notas de entrada e a destinação (30/12/2026): um documento por empresa e mês; o pedido vai marcado pela caixa dos chamados
+    async entradasDoMes(token, codigo, mes) {
+      if (!ehTokenDoLink(token) || !Number.isInteger(codigo) || !/^\d{4}-\d{2}$/.test(mes)) return null;
+      try {
+        const s = await getDoc(doc(abrir(), 'areasCliente', token, 'resumo', 'entradas-' + codigo + '-' + mes));
+        return s.exists() ? ac.lerEntradasDoEspelho(s.data()) : null;
+      } catch {
+        return null;
+      }
+    },
+    async destinarNotas(token, codigo, mes, mudou) {
+      const pedidos = ac.pedidosDeDestino(codigo, mes, mudou);
+      if (!ehTokenDoLink(token) || !pedidos.length) throw new Error('Não deu para salvar o destino. Tente de novo.');
+      try { for (const p of pedidos) await addDoc(collection(abrir(), 'areaClienteChamados'), { token, ...p, criadoEm: serverTimestamp() }); }
+      catch (e) { throw new Error(mensagemDoErro(e), { cause: e }); }
+    },
+
     // os lançamentos do mês pelos extratos (13/11/2026): um documento por empresa e mês, lido ao abrir a aba Banco
     async extratoDoMes(token, codigo, mes) {
       if (!ehTokenDoLink(token) || !Number.isInteger(codigo) || !/^\d{4}-\d{2}$/.test(mes)) return null;
@@ -740,6 +757,8 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
     baixarComprovante: (token, id) => de(token).baixarComprovante(tk(token), id),
     baixarDocumentoDp: (token, id) => de(token).baixarDocumentoDp(tk(token), id),
     notasDoMes: (token, codigo, mes) => de(token).notasDoMes(tk(token), codigo, mes),
+    entradasDoMes: (token, codigo, mes) => de(token).entradasDoMes(tk(token), codigo, mes),
+    destinarNotas: (token, codigo, mes, mudou) => de(token).destinarNotas(tk(token), codigo, mes, mudou),
     extratoDoMes: (token, codigo, mes) => de(token).extratoDoMes(tk(token), codigo, mes),
     pedirDanfe: (token, chave) => de(token).pedirDanfe(tk(token), chave),
     confirmarRecebido: (token, id) => de(token).confirmarRecebido(tk(token), id),

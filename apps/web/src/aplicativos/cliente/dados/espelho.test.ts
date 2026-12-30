@@ -109,8 +109,9 @@ describe('o espelho que o robô grava, lido de volta sem perder campo', () => {
     expect(C.chamado).toEqual(['id', 'tipo', 'titulo', 'situacao', 'mensagens', 'passo']); // o passo atual do pedido (23/11/2026)
     expect(C.passoChamado).toEqual(['nome', 'n', 'total']);
     expect(C.mensagem).toEqual(['de', 'autor', 'texto', 'em']);
-    expect(C.recibo).toEqual(['id', 'nome', 'tipo', 'tamanho', 'recebidoEm', 'recusa', 'aprovado']); // a recusa com o motivo (22/11/2026) e a aprovação (27/11/2026)
+    expect(C.recibo).toEqual(['id', 'nome', 'tipo', 'tamanho', 'recebidoEm', 'recusa', 'aprovado', 'distribuicao']); // a recusa com o motivo (22/11/2026), a aprovação (27/11/2026) e os lucros em dados (30/12/2026)
     expect(C.recusaRecibo).toEqual(['motivo', 'em']);
+    expect(C.lancamentoDoLucro).toEqual(['data', 'valor', 'banco']);
     expect(C.itemComunicado).toEqual(['id', 'titulo', 'texto', 'ate']); // os comunicados (22/11/2026)
     expect(C.pdf).toEqual(['base64', 'n', 'total']);
   });

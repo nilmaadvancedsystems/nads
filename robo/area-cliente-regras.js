@@ -227,7 +227,7 @@ function reciboDoEnvio(e) {
   const em = e.recusa && typeof e.recusa.em === 'string' ? e.recusa.em : '';
   // a aprovação do escritório (27/11/2026), só sem recusa
   const aprovadoEm = !motivo && e.aprovado && typeof e.aprovado.em === 'string' ? e.aprovado.em : '';
-  return Object.assign({ id: e.id, nome: e.nome, tipo: TIPOS_EN.has(e.tipo) ? e.tipo : 'outro', tamanho: e.tamanho, recebidoEm: e.recebidoEm }, motivo ? { recusa: { motivo, em } } : {}, aprovadoEm ? { aprovado: { em: aprovadoEm } } : {});
+  return Object.assign({ id: e.id, nome: e.nome, tipo: TIPOS_EN.has(e.tipo) ? e.tipo : 'outro', tamanho: e.tamanho, recebidoEm: e.recebidoEm }, e.distribuicao && e.distribuicao.length ? { distribuicao: e.distribuicao } : {}, motivo ? { recusa: { motivo, em } } : {}, aprovadoEm ? { aprovado: { em: aprovadoEm } } : {});
 }
 
 // =====================================================================================================================
@@ -746,7 +746,8 @@ const CAMPOS_DO_ESPELHO = {
   passoChamado: ['nome', 'n', 'total'],
   mensagem: ['de', 'autor', 'texto', 'em'],
   // a recusa do escritório, com o motivo que o cliente vê (22/11/2026, Documentos do cliente)
-  recibo: ['id', 'nome', 'tipo', 'tamanho', 'recebidoEm', 'recusa', 'aprovado'],
+  recibo: ['id', 'nome', 'tipo', 'tamanho', 'recebidoEm', 'recusa', 'aprovado', 'distribuicao'],
+  lancamentoDoLucro: ['data', 'valor', 'banco'],
   recusaRecibo: ['motivo', 'em'],
   // o Registro (12/11/2026): resumo/pessoal (os funcionários pelas guias do FGTS, o CPF mascarado) e os documentos do DP
   // (documentos/{id} com tipo 'dp'; os bytes em documentos/{id}~{n}, com 'de' = o id do documento)
@@ -805,6 +806,10 @@ const CAMPOS_DO_ESPELHO = {
   // o relatório do dia (12/11/2026): resumo/notas-{código}-{mês}, as notas emitidas sem o documento de quem comprou
   notasLista: ['codigo', 'competencia', 'notas', 'cortadas', 'atualizadoEm'],
   notaRel: ['dia', 'tipo', 'numero', 'serie', 'cliente', 'cfop', 'valor', 'cancelada', 'chave'],
+  // as notas de entrada com a destinação (30/12/2026): resumo/entradas-{código}-{mês}; as notas que a própria empresa recebeu
+  entradasLista: ['codigo', 'competencia', 'notas', 'destinos', 'atualizadoEm'],
+  notaDeEntrada: ['chave', 'data', 'numero', 'fornecedor', 'valor', 'itens'],
+  itemDaEntrada: ['nome', 'valor'],
   // a logo da empresa (12/11/2026): resumo/marca
   marca: ['logo', 'atualizadoEm'],
   // o certificado A1 do cofre (17/11/2026, ficha certificado-digital): só a validade e a razão social, nunca o .pfx
@@ -827,7 +832,7 @@ const CAMPOS_DO_ESPELHO = {
   ticketNaArea: ['codigo', 'numero', 'assunto', 'validoAte', 'total', 'faltam', 'refazer'],
   serieFat: ['modelo', 'serie', 'primeira', 'ultima', 'notas', 'canceladas', 'valor'],
 };
-const DENTRO = { relacao: { bancos: 'bancoDaRelacao', nomes: 'nomeDaRelacao' }, atendimentos: { itens: 'itemAtendimento' }, recibo: { recusa: 'recusaRecibo' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
+const DENTRO = { relacao: { bancos: 'bancoDaRelacao', nomes: 'nomeDaRelacao' }, atendimentos: { itens: 'itemAtendimento' }, recibo: { recusa: 'recusaRecibo', distribuicao: 'lancamentoDoLucro' }, comunicados: { itens: 'itemComunicado' }, parcelamentos: { itens: 'itemParcelamento' }, entregas: { itens: 'itemEntrega' }, ficha: { socios: 'socioFicha' }, pendencias: { itens: 'itemPendencia' }, tickets: { tickets: 'ticketNaArea' }, resumo: { empresas: 'empresa', escritorio: 'escritorio' }, agenda: { itens: 'item' }, chamado: { mensagens: 'mensagem', passo: 'passoChamado' }, pessoal: { funcionarios: 'funcionario', historico: 'mesFolha', rhnet: 'cadastroRh' }, funcionario: { periodosDeFerias: 'periodoFerias' },faturamento: { empresas: 'empresaFat' }, empresaFat: { meses: 'mesFat' }, mesFat: { series: 'serieFat', notasDoMes: 'notasFat', banco: 'bancoFat', receita: 'receitaFat' }, bancoFat: { porBanco: 'bancoDoMesFat', saldo: 'saldoFat' }, bancoDoMesFat: { saldo: 'saldoFat' }, extratoLista: { lancamentos: 'lancExt' }, notasLista: { notas: 'notaRel' }, entradasLista: { notas: 'notaDeEntrada' }, notaDeEntrada: { itens: 'itemDaEntrada' }, notasFat: { clientes: 'clienteFat', outrosClientes: 'outrosFat', cfops: 'cfopFat', servicos: 'servicoFat', maiorVenda: 'vendaFat' } };
 
 /** Joga erro se o documento tiver um campo fora da lista branca (em qualquer nível). Devolve o próprio documento. */
 /** Onde está no Drive o arquivo que o cliente mandou (areaClienteRecebidos); '' quando o registro é de outro link ou o caminho sai do Drive. */

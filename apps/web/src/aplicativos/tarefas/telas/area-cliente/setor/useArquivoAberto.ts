@@ -37,8 +37,8 @@ export function useArquivoAberto(fonte: FonteDoSetor, banco: (codigo: number, id
     const r = fonte.recebidos.find(x => x.id === arquivo);
     if (!r) return;
     setId(arquivo); setVizinhos(lista); setRecusando(false);
-    // a distribuição já está em dados: não há arquivo para buscar
-    if (!fonte.teste && !emDados(r)) previa.ver(r); else previa.fechar();
+    // a distribuição e a destinação já estão em dados: não há arquivo para buscar
+    if (!fonte.teste && !emDados(r) && !r.destinos) previa.ver(r); else previa.fechar();
   }
   const i = id ? vizinhos.indexOf(id) : -1;
 
@@ -46,10 +46,11 @@ export function useArquivoAberto(fonte: FonteDoSetor, banco: (codigo: number, id
     aberto,
     oQueE,
     /** "9101 · PADARIA · Extrato do banco · 30/12/2026, 09:15" */
-    sub: (r: RecebidoDoCliente) => [r.codigo, r.empresa, ...(emDados(r) ? [] : [ac.arquivoDaRelacao(r.nome) ? oQueE(r).detalhe : '', ac.TIPOS_DE_ENVIO.find(t => t.valor === r.tipo)?.rotulo ?? r.tipo]), r.guia, dataEHora(r.recebidoEm)].filter(Boolean).join(' · '),
+    sub: (r: RecebidoDoCliente) => [r.codigo, r.empresa, ...(emDados(r) || r.destinos ? [] : [ac.arquivoDaRelacao(r.nome) ? oQueE(r).detalhe : '', ac.TIPOS_DE_ENVIO.find(t => t.valor === r.tipo)?.rotulo ?? r.tipo]), r.guia, dataEHora(r.recebidoEm)].filter(Boolean).join(' · '),
     previa: fonte.teste ? null : previa.previa,
     teste: fonte.teste,
     distribuicao: aberto ? emDados(aberto) : null,
+    destinos: aberto?.destinos ? { linhas: aberto.destinos, notas: aberto.notasDoMes ?? 0, prontas: aberto.notasDestinadas ?? 0 } : null,
     abrir,
     fechar() { setId(null); setRecusando(false); previa.fechar(); },
     anterior: i > 0 ? () => abrir(vizinhos[i - 1]) : undefined,

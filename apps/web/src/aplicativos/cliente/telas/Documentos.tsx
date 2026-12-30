@@ -38,7 +38,7 @@ export function Documentos(props: DaCasca & { onWhatsapp?: (mensagem: string) =>
       <CaixaDeEnvio onClick={() => { if (relacao) setChecklist(true); else enviar(); }}
         andamento={andamento ? { mes: competencia.slice(5, 7) + '/' + competencia.slice(0, 4), total: andamento.total, feitos: andamento.feitos, faltam: andamento.faltam.map(i => i.rotulo) } : undefined} />
       {checklist && props.area.relacao && (
-        <JanelaDeDocumentos token={props.token} relacao={props.area.relacao} envios={props.area.envios} chamados={props.area.chamados} hoje={props.hoje}
+        <JanelaDeDocumentos token={props.token} codigo={props.area.resumo?.empresas[0]?.codigo} relacao={props.area.relacao} envios={props.area.envios} chamados={props.area.chamados} hoje={props.hoje}
           competencia={competencia} mudarCompetencia={setCompetencia}
           fechar={() => setChecklist(false)} outro={() => { setChecklist(false); enviar(); }} />
       )}

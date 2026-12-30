@@ -364,6 +364,9 @@ function iniciarAreaDoCliente(db, log) {
   const saidasSieg = new Map();       // '<código>_<AAAA-MM>' → as saídas do SIEG do mês (o Faturamento)
   const pgdasPorCodigo = new Map();   // código → o resumo do PGDAS-D da empresa (pgdas/{código}, o robô do e-CAC; 25/11/2026)
   const notasDoMesSieg = new Map();   // '<código>_<AAAA-MM>' → o resumo das notas do mês (o painel do mês; a nota não fica)
+  // as notas de entrada com a destinação (30/12/2026)
+  const entradas = require('./area-cliente-entradas').criarEntradas({ db, core: () => doCore(), gravar: (...a) => gravar(...a), espelhoDe: t => espelhoDe(t), tokenValido: R.tokenValido, lerXmls: (c, m) => xmlsDoMes(c, m), log,
+    avisar: (codigo, comp, n) => painel.atividade('area-cliente', 'Notas de entrada destinadas pelo cliente — ' + codigo, n + ' notas de ' + comp.slice(5, 7) + '/' + comp.slice(0, 4)) });
   const listaDeNotasSieg = new Map(); // '<código>_<AAAA-MM>' → as notas do mês em lista enxuta (o relatório do dia)
   const logosDasEmpresas = new Map(); // código → a logo (data URL) que o gestor pôs no nads (logosDasEmpresas/{código})
   const cadastroPorCodigo = new Map();
@@ -481,6 +484,7 @@ function iniciarAreaDoCliente(db, log) {
     honNoEspelho.delete(token);
     dpNoEspelho.delete(token);
     historicoLido.delete(token);
+    for (const c of (links.get(token) || { codigos: [] }).codigos || []) entradas.esquecer(Number(c));
   }
 
   // a guia do FGTS que o portal mostrou com o valor zerado (28/12/2026): o valor sai do PDF, lido uma vez por guia
@@ -1137,6 +1141,8 @@ function iniciarAreaDoCliente(db, log) {
         }
       }
     } catch (e) { log('Faturamento: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
+    // as notas de entrada com a destinação (30/12/2026): as da primeira empresa do link, a mesma do checklist
+    try { if (empresas[0]) gravados += await entradas.espelhar(token, Number(empresas[0].codigo)); } catch (e) { log('Notas de entrada: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
     // a guia paga pelo extrato (plano do Acessórias, 18/11/2026, ficha guia-paga-confirmada; frase do dono: "Seguir"): um erro aqui não para o resto do espelho
     try { gravados += await marcarGuiasPagas(token, empresas); } catch (e) { log('Guias pagas: ' + (link.nome || token.slice(0, 6)) + ' falhou -', e.message); }
 
@@ -1379,14 +1385,15 @@ function iniciarAreaDoCliente(db, log) {
     const desde = (new Date().getFullYear() - 1) + '-01';
     pararNotas = listas.ouvirConsulta(db, 'siegNotas', codigos.slice(0, 30).join('-'), () => db.collection('siegNotas').where('codigo', 'in', codigos.slice(0, 30).map(String)), snap => {
       const P = doCore();
-      if (inteiras) { notasDoMesSieg.clear(); listaDeNotasSieg.clear(); }
+      if (inteiras) { notasDoMesSieg.clear(); listaDeNotasSieg.clear(); entradas.limpar(); }
       for (const ch of inteiras ? snap.docs.map(doc => ({ type: 'added', doc })) : snap.docChanges()) {
         const d = ch.doc.data();
         const k = Number(d.codigo) + '_' + d.competencia;
-        if (ch.type === 'removed' || !(String(d.competencia || '') >= desde)) { notasDoMesSieg.delete(k); listaDeNotasSieg.delete(k); continue; }
+        if (ch.type === 'removed' || !(String(d.competencia || '') >= desde)) { notasDoMesSieg.delete(k); listaDeNotasSieg.delete(k); entradas.guardar(Number(d.codigo), d.competencia, null); continue; }
         try {
           const r = P.notasDoMes(d); if (r) notasDoMesSieg.set(k, r); else notasDoMesSieg.delete(k);
           const l = P.listaDeNotasDoMes(d); if (l) listaDeNotasSieg.set(k, l); else listaDeNotasSieg.delete(k);
+          entradas.guardar(Number(d.codigo), d.competencia, d);
         } catch (e) { log('Área do Cliente: notas de', ch.doc.id, 'falharam -', e.message); }
         if (!primeirasNotas) tokensDaEmpresa(d.codigo).forEach(t => fila.add(t));
       }
@@ -1574,6 +1581,9 @@ function iniciarAreaDoCliente(db, log) {
       // o documento antigo do RH pedido pelo cliente (ficha 37, 24/11/2026): não vira chamado
       const idDocDp = doCore().idDoPedidoDeDocumentoDp ? doCore().idDoPedidoDeDocumentoDp(atual.data()) : '';
       if (idDocDp) { await tratarDocumentoDp(doc, atual.data(), idDocDp); return; }
+      // a destinação das notas de entrada (30/12/2026): não vira chamado; ligando, espera as notas do SIEG (a caixa é relida)
+      const destino = doCore().destinosDoPedido(atual.data());
+      if (destino) { if (!primeirasNotas) await entradas.tratar(doc, atual.data(), destino); return; }
       const chaveDanfe = doCore().chaveDoPedidoDeDanfe(atual.data());
       if (chaveDanfe) { await tratarDanfe(doc, atual.data(), chaveDanfe); return; }
       const v = R.validarPedidoDeChamado(atual.data());
@@ -1736,7 +1746,7 @@ function iniciarAreaDoCliente(db, log) {
   }
   const danfesHoje = { dia: '', porToken: {} };
   let xmlsGuardados = { chave: '', em: 0, xmls: [] };   // os XMLs do último mês lido (10 min): várias DANFEs do mesmo mês
-  async function xmlDaNota(codigo, competencia, chave) {
+  async function xmlsDoMes(codigo, competencia) {
     const k = codigo + '_' + competencia;
     if (xmlsGuardados.chave !== k || Date.now() - xmlsGuardados.em > 10 * 60_000) {
       const n = await db.collection('siegNotas').doc(k).get();
@@ -1744,7 +1754,10 @@ function iniciarAreaDoCliente(db, log) {
       const r = await require('./sieg').xmlsJaNoDrive(codigo, pasta || String(codigo), competencia, db);
       xmlsGuardados = { chave: k, em: Date.now(), xmls: r.xmls };
     }
-    return xmlsGuardados.xmls.find(x => x.includes('Id="NFe' + chave + '"')) || null;
+    return xmlsGuardados.xmls;
+  }
+  async function xmlDaNota(codigo, competencia, chave) {
+    return (await xmlsDoMes(codigo, competencia)).find(x => x.includes('Id="NFe' + chave + '"')) || null;
   }
   // ---------- o documento antigo do RH sob pedido (ficha 37, 24/11/2026) ----------
   // Só um documento deste link, marcado sobPedido no espelho e com o caminho conhecido (a última volta do espelho). Lê o
@@ -1886,9 +1899,10 @@ function iniciarAreaDoCliente(db, log) {
   }
 
   let filaChamados = Promise.resolve();
-  ouvir('Área do Cliente: caixa dos chamados', () => db.collection('areaClienteChamados').limit(20), snap => {
-    snap.docs.forEach(d => { filaChamados = filaChamados.then(() => tratarChamado(d)); });
-  }, log);
+  const verChamados = docs => docs.forEach(d => { filaChamados = filaChamados.then(() => tratarChamado(d)); });
+  ouvir('Área do Cliente: caixa dos chamados', () => db.collection('areaClienteChamados').limit(20), snap => verChamados(snap.docs), log);
+  // a destinação que chegou antes das notas do SIEG (o robô ligando) tenta de novo
+  setInterval(() => { db.collection('areaClienteChamados').limit(20).get().then(s => verChamados(s.docs.filter(d => doCore().destinosDoPedido(d.data())))).catch(() => {}); }, 60e3);
 
   // ---------- 4. a caixa dos envios ----------
   const tratandoEnvios = new Set();
@@ -1933,7 +1947,7 @@ function iniciarAreaDoCliente(db, log) {
         ...(guiaDoEnvio ? { guiaTipo: guiaDoEnvio.tipo, guiaCompetencia: guiaDoEnvio.competencia, ...(guiaDoEnvio.tributo ? { guiaTributo: guiaDoEnvio.tributo } : {}) } : {}),
         ...(distribuicao.length ? { distribuicao } : {}),
       });
-      await gravar(token, 'envios/' + doc.id, R.reciboDoEnvio({ id: doc.id, nome: v.envio.nome, tipo: v.envio.tipo, tamanho: v.envio.tamanho, recebidoEm }), 'recibo');
+      await gravar(token, 'envios/' + doc.id, R.reciboDoEnvio({ id: doc.id, nome: v.envio.nome, tipo: v.envio.tipo, tamanho: v.envio.tamanho, recebidoEm, distribuicao }), 'recibo');
       // o cliente abre o que mandou; um erro aqui não impede o recibo (sem isto, o pedido dele busca no Drive)
       try { await guardarMandado(token, doc.id, v.envio.nome, v.envio.buffer); } catch (e) { log('Área do Cliente: o arquivo recebido não ficou para o cliente abrir -', e.message); }
       // o extrato mandado pela Área baixa a pendência do mês (documentosMensal, origem areaCliente), como fazia o portal
