@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { competenciasDoPeriodo, curvaAbc, faturamentoDasSaidas, linhasDoFaturamento, mesesDoDetalhe, mesesNaReceita, mesesPelaReceita, planilhaDoFaturamento, resumoDasEmitidas, type NotasSieg, type SaidasSieg } from '.';
+import { competenciasDoPeriodo, curvaAbc, faturamentoDasSaidas, linhasDoFaturamento, mesesDoDetalhe, mesesNaReceita, mesesComAReceita, planilhaDoFaturamento, resumoDasEmitidas, type NotasSieg, type SaidasSieg } from '.';
 
 const saida = (codigo: string, competencia: string, ...valores: number[]): SaidasSieg => ({ codigo, competencia, em: '', series: valores.map((valor, i) => ({ modelo: '55', serie: String(i + 1), numeros: [], canceladas: [], valor })) });
 
@@ -52,9 +52,9 @@ describe('o faturamento dos clientes (Heverton, 20/10/2026)', () => {
     const detalhe = mesesDoDetalhe(['2026-08', '2026-09'], c => saida('10', c, c === '2026-08' ? 1000 : 1500));
     const pg = { codigo: 10, cnpj: '', nome: '', fonte: 'Receita (PGDAS-D)', consultadoEm: '',
       meses: { '2026-09': { competencia: '2026-09', receita: 1800, interno: 1800, externo: 0, rbt12: null, declaracao: null, transmitidaEm: null, origem: 'extrato' as const, consultadoEm: '' } } };
-    expect(mesesPelaReceita(detalhe, pg, 'Simples').map(m => [m.competencia, m.total, m.nfe, m.variacao])).toEqual([['2026-08', null, 1000, null], ['2026-09', 1800, 1500, null]]);
-    expect(mesesPelaReceita(detalhe, pg, 'Presumido').map(m => m.total)).toEqual([1000, 1500]);
-    expect(mesesPelaReceita(detalhe, null, 'Simples').map(m => m.total)).toEqual([1000, 1500]);
+    expect(mesesComAReceita(detalhe, { pgdas: pg, regime: 'Simples', hoje: new Date(2026, 11, 30) }).map(m => [m.competencia, m.total, m.nfe, m.variacao])).toEqual([['2026-08', null, 1000, null], ['2026-09', 1800, 1500, null]]);
+    expect(mesesComAReceita(detalhe, { pgdas: pg, regime: 'Presumido', hoje: new Date(2026, 11, 30) }).map(m => m.total)).toEqual([1000, 1800]); // como na relação de todas
+    expect(mesesComAReceita(detalhe, { regime: 'Simples', hoje: new Date(2026, 11, 30) }).map(m => m.total)).toEqual([1000, 1500]);
   });
   it('a Receita ao lado das notas no detalhe (25/11/2026)', () => {
     const detalhe = mesesDoDetalhe(['2026-08', '2026-09', '2026-10'], c => (c === '2026-10' ? null : saida('10', c, c === '2026-08' ? 1000 : 1500)));

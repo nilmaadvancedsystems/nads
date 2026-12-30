@@ -2,7 +2,7 @@
 // assim como na área do cliente"; era a janela do detalhe, de 22/10/2026). De cima para baixo: quem é e de onde vêm os
 // números; os números grandes; o gráfico do período (clicar no mês escolhe as notas dele) com o mix NF-e × NFC-e; a Receita
 // (PGDAS-D) contra as notas; as notas do mês por comprador ou por CFOP; e as despesas do mês pelo balancete do Contábil.
-import { Icone, Segmentado, Variacao } from '@nads/ui';
+import { Esqueleto, Icone, Segmentado, Variacao } from '@nads/ui';
 import { VerANota } from '../partes/VerANota';
 import { useDetalheDoFaturamento } from './useDetalheDoFaturamento';
 
@@ -15,6 +15,7 @@ export function PainelDaEmpresa({ cliente, competencias, rotuloDoPeriodo, mesEsc
 }) {
   const vm = useDetalheDoFaturamento(cliente.codigo, cliente.nome, competencias, false, cliente.regime, mesEscolhido);
   const g = vm.grafico;
+  if (vm.carregando) return <Esqueleto linhas={6} numeros={4} />;
   return (
     <>
       {vm.vendo && <VerANota nota={vm.vendo} codigo={cliente.codigo} competencia={vm.mes?.competencia} fechar={vm.fecharNota} />}
@@ -25,7 +26,7 @@ export function PainelDaEmpresa({ cliente, competencias, rotuloDoPeriodo, mesEsc
           <p className="fsf-cabeca-fichas">
             <span className="badge badge-neutral">{cliente.regime || 'Sem regime'}</span>
             <span className="badge badge-neutral">{rotuloDoPeriodo}</span>
-            <span className="hint">{vm.pelaReceita ? 'Faturamento: Receita (PGDAS-D), ' + vm.receita?.consultado + ' · as notas: SIEG' : 'NF-e, NFC-e e NFS-e emitidas no SIEG, sem as canceladas' + (vm.receita ? ' · Receita (PGDAS-D), ' + vm.receita.consultado : '')}</span>
+            <span className="hint">{vm.semBackup ? 'O backup do Alterdata não abriu: confira a internet e abra a empresa de novo' : vm.fontes ? 'Fonte: ' + vm.fontes : ''}</span>
           </p>
         </div>
       </div>
@@ -40,11 +41,11 @@ export function PainelDaEmpresa({ cliente, competencias, rotuloDoPeriodo, mesEsc
           <div className="fsf-numero">
             <span className="fsf-sobre">{vm.numeros.ultimo.rotulo}</span>
             <span className="fsf-valor">R$ {brl(vm.numeros.ultimo.valor)}</span>
-            <span className="hint">{vm.numeros.ultimo.anterior ? <><Variacao pct={vm.numeros.ultimo.variacao} /> sobre {vm.numeros.ultimo.anterior}</> : 'o último mês com dado'}</span>
+            <span className="hint">{vm.numeros.ultimo.anterior ? <><Variacao pct={vm.numeros.ultimo.variacao} /> sobre {vm.numeros.ultimo.anterior}</> : 'o último mês com dado'}{vm.numeros.ultimo.fonte && ' · ' + vm.numeros.ultimo.fonte}</span>
           </div>
         )}
         <div className="fsf-numero">
-          <span className="fsf-sobre">Notas emitidas</span>
+          <span className="fsf-sobre">Notas no SIEG</span>
           <span className="fsf-valor">{vm.numeros.notas.toLocaleString('pt-BR')}</span>
           <span className="hint">ticket médio R$ {brl(vm.numeros.ticket)}</span>
         </div>
@@ -74,11 +75,12 @@ export function PainelDaEmpresa({ cliente, competencias, rotuloDoPeriodo, mesEsc
           </div>
           <div className="fsf-meses" aria-hidden="true">{g.colunas.map(c => <span key={c.chave} className={c.foco ? 'escolhida' : ''}>{c.rotulo}</span>)}</div>
         </div>
-        <div className="fs-mix fsf-mix" aria-label="NF-e e NFC-e no período">
+        <div className="fs-mix fsf-mix" aria-label="NF-e e NFC-e no período, pelo SIEG">
           <span className="fs-mix-barra" aria-hidden="true">
             <span className="fs-mix-nfe" style={{ width: vm.numeros.mix.pctNfe + '%' }} />
             <span className="fs-mix-nfce" style={{ width: vm.numeros.mix.pctNfce + '%' }} />
           </span>
+          <span className="fs-mix-item fraco">Notas no SIEG</span>
           <span className="fs-mix-item"><i className="fs-mix-nfe" /><b>NF-e</b> {vm.numeros.mix.pctNfe}% · R$ {brl(vm.numeros.mix.nfe)}</span>
           <span className="fs-mix-item"><i className="fs-mix-nfce" /><b>NFC-e</b> {vm.numeros.mix.pctNfce}% · R$ {brl(vm.numeros.mix.nfce)}</span>
         </div>

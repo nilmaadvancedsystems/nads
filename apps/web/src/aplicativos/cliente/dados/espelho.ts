@@ -140,6 +140,8 @@ export function lerFaturamento(x: unknown): ac.ResumoDoFaturamento | null {
       total: numeroOuNulo(m.total), variacao: numeroOuNulo(m.variacao),
       // a receita declarada no PGDAS-D (25/11/2026): o total do mês veio da Receita
       ...(() => { const r = objeto(m.receita); return r && typeof r.valor === 'number' && Number.isFinite(r.valor) ? { receita: { valor: r.valor, rbt12: numeroOuNulo(r.rbt12), consultadoEm: instante(r.consultadoEm) } } : {}; })(),
+      // o total das notas escrituradas no Alterdata (30/12/2026)
+      ...(m.escriturado === true ? { escriturado: true } : {}),
       ...(typeof m.das === 'number' && m.das > 0 ? { das: m.das } : {}),
       ...(typeof m.canceladas === 'number' ? { canceladas: m.canceladas } : {}),
       ...(Array.isArray(m.series) ? { series: lista(m.series).map(objeto).filter((x): x is Solto => !!x).map(x => ({

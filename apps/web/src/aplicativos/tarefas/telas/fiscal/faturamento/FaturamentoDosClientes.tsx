@@ -21,14 +21,14 @@ export function FaturamentoDosClientes() {
         <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />
         <span className="tarefas-barra-espaco" />
         {/* a fonte numa dica (23/10/2026: sem o parágrafo de explicação) */}
-        <Dica texto={(vm.receitaConsultada ? 'Fonte: Receita (PGDAS-D), a receita declarada, nos meses que o robô do e-CAC já trouxe (' + vm.receitaConsultada + '). No Simples com o PGDAS-D, só ela: o mês sem a declaração fica vazio. Nos outros: ' : 'Fonte: ') + vm.fonte + ' (a soma das notas do mês, sem as canceladas). Mês sem dado fica vazio.'} />
+        <Dica texto={'O faturamento de cada mês vem, nesta ordem: da Receita (PGDAS-D' + (vm.receitaConsultada ? ', ' + vm.receitaConsultada : '') + '), do Alterdata (as notas escrituradas, pelo backup da madrugada) e das notas emitidas no SIEG, sem as canceladas. Até o dia 20, o mês anterior ainda está sendo escriturado: vale o maior entre o Alterdata e o SIEG. Mês sem dado fica vazio.'} />
         <MenuSuspenso rotulo="Mais" titulo="Baixar e imprimir todas as empresas" direita largura={220}
           itens={[
-            { rotulo: 'Baixar Excel (todas)', icone: 'download', desabilitado: !vm.linhas.length, onClick: () => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } },
-            { rotulo: 'Imprimir (todas)', icone: 'printer', desabilitado: !vm.linhas.length, onClick: vm.imprimir },
+            { rotulo: 'Baixar Excel (todas)', icone: 'download', desabilitado: vm.carregando || vm.preparando, onClick: () => void vm.exportar((bytes, nome) => baixarBytes(bytes, nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) },
+            { rotulo: 'Imprimir (todas)', icone: 'printer', desabilitado: vm.carregando || vm.preparando, onClick: () => void vm.imprimir() },
           ]} />
       </div>
-      {vm.exemplos && <p className="fs-aviso"><Icone nome="ajuda" width={14} height={14} />Dados de exemplo: só umas empresas têm saídas do SIEG, com valores inventados.</p>}
+      {vm.exemplos && <p className="fs-aviso"><Icone nome="ajuda" width={14} height={14} />Dados de exemplo: só umas empresas têm faturamento, com valores inventados.</p>}
       {vm.aberto ? (
         // a chave com o mês: trocar o mês volta o destaque para ele
         <PainelDaEmpresa key={vm.aberto.codigo + '|' + vm.competencia} cliente={vm.aberto} competencias={vm.competenciasDoPeriodo} rotuloDoPeriodo={vm.rotuloDoPeriodo} mesEscolhido={vm.competencia} />

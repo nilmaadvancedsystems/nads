@@ -6,7 +6,7 @@
 import { formatos, tarefas as t } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { useContabilDaEmpresa } from '../../../../../comum/contabilDaEmpresa';
-import { useFgts, useSieg } from '../../../dados/repo';
+import { useAlterdata, useFgts, useSieg } from '../../../dados/repo';
 import { documentoCombina } from '../../../../../comum/documentoNaBusca';
 
 const f = t.sieg;
@@ -53,15 +53,18 @@ const POR_VEZ = 30;
 /** mostrarVazios: os meses sem dado entram na tabela (só no período Ano; 22/10/2026: "se não tá marcado anual não tem por que estar ali comendo espaço") */
 export function useDetalheDoFaturamento(codigo: number, nome: string, competencias: readonly string[], mostrarVazios = false, regime = '', mesInicial: string | null = null) {
   const sieg = useSieg();
+  const alterdata = useAlterdata();
   const fgts = useFgts();
   const contabil = useContabilDaEmpresa(nome, codigo);
   const doSieg = f.mesesDoDetalhe(competencias, c => sieg.doMes(c).saidas.get(String(codigo)));
   // a Receita ao lado das notas (25/11/2026): a receita declarada no PGDAS-D que o robô do e-CAC trouxe, mês a mês
   const daReceita = sieg.pgdas().empresas.get(codigo) || null;
   const naReceita = f.mesesNaReceita(doSieg, daReceita);
-  // no Simples com o PGDAS-D, o faturamento é o da Receita (25/11/2026); as notas, o mix e o ticket seguem do SIEG
-  const pelaReceita = t.pgdas.faturamentoSoPeloPgdas(regime, daReceita);
-  const meses = f.mesesPelaReceita(doSieg, daReceita, regime);
+  // as vendas escrituradas no Alterdata, pelo backup (30/12/2026: "era pra puxar via backup"): um documento por ano
+  const anos = f.anosDosMeses(competencias).map(ano => ({ ano, lido: alterdata.totaisDoFiscal(codigo, ano) }));
+  const escriturado = f.juntarAnosDoAlterdata(anos.flatMap(a => (a.lido.dados ? [{ ano: a.ano, totais: a.lido.dados }] : [])));
+  // o número que vale no mês: a Receita, o Alterdata, o SIEG (core receitaDoMes); as notas, o mix e o ticket seguem do SIEG
+  const meses = f.mesesComAReceita(doSieg, { pgdas: daReceita, regime, alterdata: escriturado, hoje: new Date() });
   const comDado = meses.filter(m => m.total != null);
   const doSiegComDado = doSieg.filter(m => m.total != null);
   // começa no mês da barra de cima (30/11/2026: o mês escolhido em destaque, com as notas dele); sem dado nele, o último com dado
@@ -105,9 +108,14 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
     return notasAchadas.length ? [{ ...g, notas: notasAchadas }] : [];
   }) : grupos;
   return {
+    /** o backup ainda não chegou: sem isto, o número do SIEG aparecia e trocava */
+    carregando: anos.some(a => !a.lido.carregado),
+    /** o backup não abriu (a internet): os números são só da Receita e do SIEG */
+    semBackup: anos.some(a => !!a.lido.erro),
+    /** de onde vieram os números do período, na ordem em que valem */
+    fontes: [t.pgdas.FONTE_RECEITA_CURTA, f.FONTE_ALTERDATA_CURTA, 'SIEG'].filter(x => meses.some(m => m.fonte === x))
+      .map(x => (x === t.pgdas.FONTE_RECEITA_CURTA ? 'Receita (PGDAS-D)' : x === f.FONTE_ALTERDATA_CURTA ? 'Alterdata (notas escrituradas)' : 'notas do SIEG')).join(', '),
     /** null = a empresa ainda não tem o PGDAS-D no nads (o Presumido e o Real nunca têm) */
-    /** o faturamento do detalhe é o da Receita (o Simples com o PGDAS-D) */
-    pelaReceita,
     receita: naReceita ? {
       consultado: t.pgdas.consultadoEmTexto(daReceita?.consultadoEm || ''),
       linhas: naReceita.map(l => ({ ...l, rotulo: f.mesCurto(l.competencia) })),
@@ -120,7 +128,7 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
       notas: notasNoPeriodo,
       canceladas: doSiegComDado.reduce((s, m) => s + m.canceladas, 0),
       ticket: notasNoPeriodo ? totalDasNotas / notasNoPeriodo : 0,
-      ultimo: ultimo ? { rotulo: t.rotuloCompetencia(ultimo.competencia), valor: ultimo.total || 0, variacao: ultimo.variacao, anterior: antesDoUltimo ? f.mesCurto(antesDoUltimo.competencia) : '' } : null,
+      ultimo: ultimo ? { rotulo: t.rotuloCompetencia(ultimo.competencia), valor: ultimo.total || 0, fonte: ultimo.fonte || '', variacao: ultimo.variacao, anterior: antesDoUltimo ? f.mesCurto(antesDoUltimo.competencia) : '' } : null,
       mix: { nfe, nfce, pctNfe: Math.round(pct(nfe, nfe + nfce)), pctNfce: Math.round(pct(nfce, nfe + nfce)) },
     },
     /** a evolução: uma barra por mês (fora do período Ano, só os meses com dado), o valor em cima; clicar escolhe o mês */
