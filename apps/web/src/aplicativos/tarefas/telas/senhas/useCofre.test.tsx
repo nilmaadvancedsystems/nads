@@ -6,7 +6,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { criarCofreMemoria, type RepoCofre } from '../../dados/cofre';
 
-const m = vi.hoisted(() => ({ repo: null as unknown, privada: null as unknown, trocas: 0, rede: Promise.resolve(), equipe: { lista: [] }, retorno: { toast: vi.fn(), modal: async (o: { botoes: { valor: unknown }[] }) => o.botoes[1].valor } }));
+const m = vi.hoisted(() => ({ repo: null as unknown, privada: null as unknown, trocas: 0, rede: Promise.resolve(), equipe: { carregada: true, lista: [] as { uid: string; nome: string; ativo: boolean }[] }, retorno: { toast: vi.fn(), modal: async (o: { botoes: { valor: unknown }[] }) => o.botoes[1].valor } }));
 vi.mock('../../dados/chaveLocal', () => ({
   idDaChave: (u: string) => u + '-ap',
   lerChavePrivada: async () => { await new Promise(r => setTimeout(r, 3)); return m.privada; },
@@ -45,7 +45,7 @@ async function banco(o: { liberada?: boolean; versaoDaCopia?: number; registro?:
   return { id, repo, memoria, chave, pedidos, minha: () => memoria.pessoas().find(p => p.id === id), segurar: () => { chegou = false; }, avisar };
 }
 
-beforeEach(() => { localStorage.clear(); m.retorno.toast.mockClear(); });
+beforeEach(() => { localStorage.clear(); m.retorno.toast.mockClear(); m.equipe.lista = []; m.rede = Promise.resolve(); });
 afterEach(() => cleanup());
 
 it('com a cópia e a chave boas, os dados chegando depois da tela não viram um pedido novo', async () => {
@@ -138,6 +138,115 @@ it('abrir com o código enquanto o pedido sozinho ainda corre: fica a chave de q
   expect(result.current.estado).toBe('aberto');
   // a cópia do banco abre com a chave deste navegador
   await expect(c.destrancar(b.minha()!.trancada!, m.privada as CryptoKey)).resolves.toBeTruthy();
+});
+
+// o acesso tirado (o dono, 30/12/2026): fica tirado até alguém liberar de novo de propósito
+const marcaDaPessoa = (id: string): c.AcessoTirado => ({ alvo: c.uidDoLogin(id), tirado: 'pessoa', nome: 'Ana Teste', tiradoPor: 'Bia Teste', tiradoEm: '2026-12-30T12:00:00Z' });
+const comEquipe = (...ativos: string[]) => { m.equipe.lista = ativos.map(uid => ({ uid, nome: uid, ativo: true })); };
+
+it('tirado com a aba aberta: fecha na hora, não pede de novo nem com outra chave, e o código não devolve', async () => {
+  const b = await banco();
+  comEquipe('colega', c.uidDoLogin(b.id));
+  const { result, unmount } = renderHook(() => useCofre());
+  await waitFor(() => expect(result.current.estado).toBe('aberto'));
+  await act(async () => { await b.repo.tirar(marcaDaPessoa(b.id), [b.id]); });
+  await waitFor(() => expect(result.current.estado).toBe('tirado'));
+  expect(await result.current.ler('EMPRESA INVENTADA')).toBeNull();
+  await act(async () => { await result.current.recuperar('CODIGO'); await result.current.pedirAcesso(); });
+  expect(result.current.podeUsarCodigo).toBe(false);
+  unmount();
+  // recarregou, com o navegador limpo
+  m.privada = null;
+  const depois = renderHook(() => useCofre());
+  await espera(60);
+  expect(depois.result.current.estado).toBe('tirado');
+  expect(b.pedidos).not.toHaveBeenCalled();
+  expect(b.repo.tirados()).toHaveLength(1);
+  // alguém libera de novo: pede sozinho, e abre quando a cópia chega
+  await act(async () => { await b.repo.devolver([c.uidDoLogin(b.id)]); });
+  await waitFor(() => expect(depois.result.current.estado).toBe('aguardando'));
+  await act(async () => { await b.memoria.liberar(b.id, await c.trancarPara(b.chave, b.minha()!.publica), 1, 'Bia Teste'); });
+  await waitFor(() => expect(depois.result.current.estado).toBe('aberto'));
+});
+
+it('sem mais ninguém ativo com o cofre, o código volta a valer para quem foi tirado', async () => {
+  const b = await banco();
+  // a colega que ainda tem a cópia já não é da equipe ativa
+  comEquipe(c.uidDoLogin(b.id));
+  await b.repo.tirar(marcaDaPessoa(b.id), [b.id]);
+  const { result } = renderHook(() => useCofre());
+  await waitFor(() => expect(result.current.estado).toBe('tirado'));
+  expect(result.current.podeUsarCodigo).toBe(true);
+  await act(async () => { await result.current.recuperar('CODIGO'); });
+  await waitFor(() => expect(result.current.estado).toBe('aberto'));
+  expect(b.repo.tirados()).toHaveLength(0);
+});
+
+it('a lista da equipe que não carregou não abre o código para quem foi tirado', async () => {
+  const b = await banco();
+  await b.repo.tirar(marcaDaPessoa(b.id), [b.id]);
+  const { result } = renderHook(() => useCofre());
+  await waitFor(() => expect(result.current.estado).toBe('tirado'));
+  expect(result.current.podeUsarCodigo).toBe(false);
+});
+
+it('resetar: quem foi tirado com a janela de confirmar aberta não leva a chave nova; e quem reseta, se for o tirado, não reseta', async () => {
+  const b = await banco();
+  const { result, rerender } = renderHook(() => useCofre());
+  await waitFor(() => expect(result.current.estado).toBe('aberto'));
+  const trocas = vi.spyOn(b.repo, 'trocarChave');
+  const modal = m.retorno.modal;
+  const comTirado = async (marca: c.AcessoTirado, login: string) => {
+    let primeira = true;
+    m.retorno.modal = async o => { if (primeira) { primeira = false; await act(async () => { await b.repo.tirar(marca, [login]); }); } return modal(o); };
+    rerender();
+    try { await act(async () => { await result.current.resetarTudo(); }); } finally { m.retorno.modal = modal; }
+  };
+  await comTirado({ ...marcaDaPessoa('colega-ap'), nome: 'Bia Teste' }, 'colega-ap');
+  expect(trocas).toHaveBeenCalledTimes(1);
+  expect(trocas.mock.calls[0][1].map(k => k.id)).toEqual([b.id]);
+  m.retorno.toast.mockClear();
+  await comTirado(marcaDaPessoa(b.id), b.id);
+  expect(trocas).toHaveBeenCalledTimes(1);
+  expect(m.retorno.toast).not.toHaveBeenCalled();
+});
+
+it('tirar vale para a pessoa inteira, sai da lista e do reset, e Liberar de novo limpa', async () => {
+  const b = await banco();
+  const casa = await c.novoParDaPessoa();
+  await b.memoria.registrarChave({ id: 'colega-casa', nome: 'Bia Teste', publica: casa.publica, criadaEm: '2026-01-02', trancada: await c.trancarPara(b.chave, casa.publica), versao: 1 });
+  const { result } = renderHook(() => useCofre());
+  await waitFor(() => expect(result.current.estado).toBe('aberto'));
+  // o próprio login deste computador não se tira
+  await act(async () => { await result.current.tirarAcesso(b.minha()!); });
+  expect(b.repo.tirados()).toHaveLength(0);
+  await act(async () => { await result.current.tirarAcesso(b.memoria.pessoas().find(p => p.id === 'colega-ap')!); });
+  expect(b.memoria.pessoas().map(p => p.id)).toEqual([b.id]);
+  expect(result.current.tirados).toMatchObject([{ alvo: 'colega', tirado: 'pessoa', nome: 'Bia Teste', tiradoPor: 'Ana Teste' }]);
+  // uma aba antiga dela ainda regravou a chave: não conta como acesso nem como pedido, e o reset não a leva
+  await act(async () => { await b.memoria.registrarChave({ id: 'colega-novo', nome: 'Bia Teste', publica: casa.publica, criadaEm: '2026-01-03', trancada: 'x', versao: 1 }); });
+  expect(result.current.comAcesso.map(p => p.id)).toEqual([b.id]);
+  expect(result.current.pedidos).toEqual([]);
+  await act(async () => { await result.current.resetarTudo(); });
+  expect(b.memoria.pessoas().find(p => p.id === 'colega-novo')).toMatchObject({ trancada: 'x', versao: 1 });
+  await act(async () => { await result.current.devolver(result.current.tirados[0]); });
+  expect(result.current.tirados).toEqual([]);
+});
+
+it('um outro login meu: sai só ele, e eu continuo com o cofre; recusar um pedido também fica valendo', async () => {
+  const b = await banco();
+  const outro = c.uidDoLogin(b.id) + '-casa';
+  const par = await c.novoParDaPessoa();
+  await b.memoria.registrarChave({ id: outro, nome: 'Ana Teste', publica: par.publica, criadaEm: '2026-01-02', trancada: await c.trancarPara(b.chave, par.publica), versao: 1 });
+  await b.memoria.registrarChave({ id: 'caio-ap', nome: 'Caio Teste', publica: par.publica, criadaEm: '2026-01-02' });
+  const { result } = renderHook(() => useCofre());
+  await waitFor(() => expect(result.current.estado).toBe('aberto'));
+  await act(async () => { await result.current.tirarAcesso(b.memoria.pessoas().find(p => p.id === outro)!); });
+  expect(b.repo.tirados()).toMatchObject([{ alvo: outro, tirado: 'login' }]);
+  expect(result.current.estado).toBe('aberto');
+  await act(async () => { await result.current.recusar(result.current.pedidos[0]); });
+  expect(b.repo.tirados()).toContainEqual(expect.objectContaining({ alvo: 'caio', tirado: 'pessoa' }));
+  expect(result.current.pedidos).toEqual([]);
 });
 
 async function contaAberta() {

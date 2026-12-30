@@ -190,7 +190,7 @@ function guiaDoEnvio(envio) {
 const tributoNoId = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /**
- * "dae-2026-09-58", "darf-inss-2026-10-58": o mesmo mês e empresa sobrescreve a guia (a nova substitui a velha). O
+ * "dae-2026-09-58", "darf-inss-2026-10-58": o mesmo mês e empresa sobrescreve a guia (a nova substitui a velha; o DAE e o DAM, não). O
  * tributo entra no id da DARF (plano do Acessórias, 17/11/2026, ficha todas-as-guias; frase do dono: "Todas as guias (robô)"), senão a do INSS apaga a do IRRF do mesmo mês.
  * A parcela do parcelamento do Simples tem o id dela ("das-parcelamento-2026-12-58"): não apaga o DAS do mês.
  * n > 1: outra guia do mesmo mês e tipo ("dae-2-2026-12-58"); o fim do id continua sendo o mês e o código.
@@ -202,11 +202,22 @@ function idDaGuiaDoCliente(g, n = 1) {
 /** A mesma guia: o mesmo valor e o mesmo vencimento. */
 const mesmaGuia = (a, b) => a.vencimento === b.vencimento && Math.abs(Number(a.valor) - Number(b.valor)) < 0.005;
 
+/** O aviso à equipe: as duas aparecem, e o cliente pode pagar a velha também. */
+const avisoDaGuiaAoLado = velhas => 'ficou ao lado da' + (velhas.length > 1 ? 's' : '') + ' de ' + velhas.join(' e ') + ' do mesmo mês, e o cliente vê todas. '
+  + 'Se esta é a refeita, a antiga precisa sair da Área: avise o cliente para não pagar as duas';
+
+/**
+ * O DAE e o DAM de outro valor ou vencimento no mesmo mês são outra guia (o ICMS normal, o ST, o DIFAL), também em envios separados:
+ * ficam os dois (30/12/2026, decisão do dono). O DAS e a DARF mandados de novo são a refeita.
+ */
+const ficaAoLado = tipo => tipo === 'DAE' || tipo === 'DAM';
+
 /**
  * O id de cada guia do mesmo mês e tipo, mandadas juntas, diante das que o link já tem (existentes: [{ id, valor, vencimento }]).
  * Mandadas no mesmo lote são guias diferentes (o ICMS normal e o ST): ficam lado a lado. Mandada depois, com outro valor, é a
  * refeita: a nova substitui a velha, como sempre, mas agora com aviso. Primeiro cada nova toma o lugar da única de mesmo
  * vencimento; com outro vencimento, só quando havia uma no lugar e sobrou uma nova. Na dúvida fica ao lado, também com aviso.
+ * O DAE e o DAM nunca substituem (ficaAoLado): o aviso diz ao lado de qual ficou, porque pode ser a refeita.
  * Devolve [{ id, aviso }], na ordem das guias.
  */
 function idsDasGuiasDoMes(guias, existentes) {
@@ -224,12 +235,13 @@ function idsDasGuiasDoMes(guias, existentes) {
   const reais = e => 'R$ ' + (Number(e.valor) || 0).toFixed(2).replace('.', ',') + ' (vence ' + e.vencimento + ')';
   const livres = () => existentes.filter(e => !usados.has(e.id));
   const substitui = (k, sai) => { r[k] = { id: sai.id, aviso: 'substituiu a guia de ' + reais(sai) + ' do mesmo mês' }; usados.add(sai.id); };
-  for (const k of pendentes) {
+  const substituem = !guias.some(g => ficaAoLado(g.tipo));
+  if (substituem) for (const k of pendentes) {
     const doVencimento = livres().filter(e => e.vencimento === guias[k].vencimento);
     if (doVencimento.length === 1) substitui(k, doVencimento[0]);
   }
   const sobraram = pendentes.filter(k => !r[k]);
-  if (existentes.length === 1 && livres().length === 1 && sobraram.length === 1) substitui(sobraram.pop(), existentes[0]);
+  if (substituem && existentes.length === 1 && livres().length === 1 && sobraram.length === 1) substitui(sobraram.pop(), existentes[0]);
   const ficam = livres();
   for (const k of sobraram) {
     const g = guias[k];
@@ -237,7 +249,7 @@ function idsDasGuiasDoMes(guias, existentes) {
     while (ocupados.has(idDaGuiaDoCliente(g, n))) n++;
     const id = idDaGuiaDoCliente(g, n);
     ocupados.add(id);
-    r[k] = { id, aviso: ficam.length ? 'ficou ao lado de ' + ficam.map(reais).join(' e ') + ' do mesmo mês' : '' };
+    r[k] = { id, aviso: ficam.length ? avisoDaGuiaAoLado(ficam.map(reais)) : '' };
   }
   for (const [k, igual] of repetidas) r[k] = { id: r[igual].id, aviso: '' };
   return r;
@@ -273,18 +285,19 @@ async function tokensDaEmpresa(db, codigo) {
   return [...new Set([].concat(x.token || [], x.tokens || []).filter(t => typeof t === 'string' && t))];
 }
 
-async function guiaNaAreaDoCliente(db, envio, buffer, log) {
+async function guiaNaAreaDoCliente(db, envio, buffer, log, avisos) {
   const g = guiaDoEnvio(envio);
   if (!g) return 0;
-  return gravarGuiaNaArea(db, g, buffer, log);
+  return gravarGuiaNaArea(db, g, buffer, log, avisos);
 }
 
 /**
  * Grava a guia { tipo, tributo?, vencimento 'dd/mm/aaaa', valor, competencia, codigo } e o PDF no espelho de cada link
- * da empresa (sem link, nada). Usada pelo envio do nads e pelos lotes do Fiscal e do DP (plano do Acessórias, 17/11/2026, ficha todas-as-guias; frase do dono: "Todas as guias (robô)").
+ * da empresa (sem link, nada). avisos: recebe o que a equipe precisa conferir (a guia que saiu do lugar ou a que ficou ao lado). Usada pelo envio do nads e pelos lotes do Fiscal e do DP (plano do Acessórias, 17/11/2026, ficha todas-as-guias; frase do dono: "Todas as guias (robô)").
  */
-async function gravarGuiaNaArea(db, g, buffer, log) {
+async function gravarGuiaNaArea(db, g, buffer, log, avisos = []) {
   const [r] = await gravarGuiasDoMesNaArea(db, [{ g, buffer }], log);
+  avisos.push(...r.avisos);
   if (r.erro) throw r.erro;
   return r.links;
 }
@@ -292,9 +305,12 @@ async function gravarGuiaNaArea(db, g, buffer, log) {
 /** As guias que o link já tem no lugar desta: a do id de sempre e as que ficaram ao lado. */
 async function guiasNoLugar(col, g) {
   const achadas = [];
-  for (let n = 1; ; n++) {
+  // no DAE e no DAM a antiga pode ter sido tirada e deixado um buraco no meio da numeração (30/12/2026)
+  const maxFaltas = ficaAoLado(g.tipo) ? 3 : 1;
+  for (let n = 1, faltas = 0; faltas < maxFaltas; n++) {
     const d = await col.doc(idDaGuiaDoCliente(g, n)).get();
-    if (!d.exists) break;
+    if (!d.exists) { faltas++; continue; }
+    faltas = 0;
     achadas.push(Object.assign({}, d.data(), { id: idDaGuiaDoCliente(g, n) }));
   }
   // a parcela gravada antes de ter o id dela: a mesma guia fica onde está, não aparece duas vezes
@@ -306,11 +322,21 @@ async function guiasNoLugar(col, g) {
   return achadas;
 }
 
+const vezDaEmpresa = new Map();   // código → a gravação em andamento
 /**
  * As guias de um mesmo mês e tipo (o mesmo idDaGuiaDoCliente) que vão juntas: lista [{ g, buffer }]. Devolve, na ordem,
  * { links, avisos, erro }: em quantos links entrou, a guia que ela substituiu e o erro (o de uma não segura as outras).
  */
 async function gravarGuiasDoMesNaArea(db, lista, log) {
+  // uma por vez em cada empresa (30/12/2026): duas ao mesmo tempo achavam o lugar vazio e uma apagava a outra
+  const codigo = String(lista[0].g.codigo);
+  const minha = (vezDaEmpresa.get(codigo) || Promise.resolve()).then(() => gravarAsGuiasDoMes(db, lista, log));
+  vezDaEmpresa.set(codigo, minha);
+  try { return await minha; } finally { if (vezDaEmpresa.get(codigo) === minha) vezDaEmpresa.delete(codigo); }
+}
+
+/** Nunca joga erro (o de cada guia volta no resultado): a fila da empresa não para. */
+async function gravarAsGuiasDoMes(db, lista, log) {
   const r = lista.map(() => ({ links: 0, avisos: [], erro: null }));
   const falhou = (k, err) => { r[k].erro = r[k].erro || err; };
   try {
@@ -498,10 +524,13 @@ const SUBPASTA_DA_AREA = { fiscal: 'FISCAL', dp: 'DP', contabil: 'CONTÁBIL', so
 const ENVIO_DE_IMPOSTO = MARCA_DO_ENVIO_AO_CLIENTE + 'impostos';
 const ehEnvioDeImposto = envio => !!envio && envio.criadoPorUid !== 'mandei' && envio.cliente === ENVIO_DE_IMPOSTO;
 
+/** O que a equipe confere na guia que entrou (a que substituiu ou ficou ao lado de outra), no documento do envio. */
+const avisoDaGuia = avisos => (avisos && avisos.length ? { avisoDaGuia: avisos.join('; ').slice(0, 600) } : {});
+
 /** O que o envio responde do imposto: a guia lida e, quando o cliente não recebeu, por quê. links: quantas Áreas receberam. */
-function respostaDoImposto(guia, links) {
+function respostaDoImposto(guia, links, avisos) {
   if (!guia) return { soNoDrive: 'nao-lida' };
-  return { ...(links ? { comoGuia: [guia.tipo, guia.tributo].filter(Boolean).join(' ') } : { soNoDrive: links === null ? 'erro' : 'sem-area' }), guiaVencimento: guia.vencimento, guiaValor: guia.valor };
+  return { ...avisoDaGuia(avisos), ...(links ? { comoGuia: [guia.tipo, guia.tributo].filter(Boolean).join(' ') } : { soNoDrive: links === null ? 'erro' : 'sem-area' }), guiaVencimento: guia.vencimento, guiaValor: guia.valor };
 }
 
 /** A área do envio ao cliente ('fiscal' | 'dp' | 'contabil' | 'societario'), ou null: é um envio comum. */
@@ -532,22 +561,22 @@ function caminhoDoEnvioAoCliente(itens, clienteId, area, guia = false) {
 // O arquivo também vai direto para a Área do Cliente (26/11/2026: "o cliente nao tem acesso ao drive, e para aparecer no
 // chat dele para baixar e na parte de central de documentos"): o mesmo documento que o robô do PC publica a partir da pasta
 // DO ESCRITÓRIO (areasCliente/{token}/documentos/{id}, tipo 'escritorio', e os bytes em {id}~{n}), com o mesmo id
-// (idDoDocumentoDoEscritorio do core, pela empresa e por "<SUBPASTA>/<nome>"), sem esperar o robô do PC nem o Drive deste PC.
+// (idDoDocumentoDoEscritorio do core, pela empresa, por "<SUBPASTA>/<nome>" e pelo ano da pasta), sem esperar o robô do PC nem o Drive deste PC.
 const MAIOR_ARQUIVO_NA_AREA = 5 * 1024 * 1024;
 
 /** O documento do escritório no espelho (lista branca 'documentoEscritorio' do robo/area-cliente-regras.js) e os pedaços. */
-function documentoDoEscritorioNoEspelho(codigo, area, nomeFinal, buffer, agora, idDoDocumento) {
-  const id = idDoDocumento(Number(codigo), SUBPASTA_DA_AREA[area] + '/' + nomeFinal);
+function documentoDoEscritorioNoEspelho(codigo, area, nomeFinal, buffer, agora, idDoDocumento, anoDaPasta) {
+  const id = idDoDocumento(Number(codigo), SUBPASTA_DA_AREA[area] + '/' + nomeFinal, anoDaPasta);
   const pedacos = buffer.length > MAIOR_ARQUIVO_NA_AREA ? [] : pedacosDoPdfCliente(buffer).map(p => ({ base64: p.base64, n: p.n, total: p.total, de: id }));
   return { doc: { tipo: 'escritorio', id, nome: nomeFinal, area, enviadoEm: agora, tamanho: buffer.length, partes: pedacos.length }, pedacos };
 }
 
-/** Grava o documento em cada link da empresa (sem link, nada). Devolve quantos links receberam. */
-async function documentoNaAreaDoCliente(db, codigo, area, nomeFinal, buffer, log) {
+/** Grava o documento em cada link da empresa (sem link, nada). anoDaPasta: o da pasta onde ele ficou. Devolve quantos links receberam. */
+async function documentoNaAreaDoCliente(db, codigo, area, nomeFinal, buffer, log, anoDaPasta) {
   const tokens = await tokensDaEmpresa(db, codigo);
   if (!tokens.length) return 0;
   const { idDoDocumentoDoEscritorio } = require('./gerado/danfse');
-  const { doc, pedacos } = documentoDoEscritorioNoEspelho(codigo, area, nomeFinal, buffer, new Date().toISOString(), idDoDocumentoDoEscritorio);
+  const { doc, pedacos } = documentoDoEscritorioNoEspelho(codigo, area, nomeFinal, buffer, new Date().toISOString(), idDoDocumentoDoEscritorio, anoDaPasta);
   for (const token of tokens) {
     const col = db.collection('areasCliente').doc(token).collection('documentos');
     // os bytes antes do documento (o documento diz quantos pedaços tem)
@@ -605,8 +634,12 @@ async function gravarParaOCliente(db, drive, envio, c, area, guia = false, esteA
   const codigo = String(envio.codigo == null ? '' : envio.codigo).trim();
   if (!codigo) throw new Error('o envio ao cliente veio sem a empresa');
   // a pasta deste ano; sem ela, a do ano anterior (o robô do PC publica das duas); sem nenhuma, nasce a deste ano
-  let cli = null;
-  for (const ano of [esteAno, esteAno - 1]) cli = cli || ((await mapaDoAno(db, ano)).clientes || []).find(x => String(x.codigo == null ? '' : x.codigo).trim() === codigo);
+  let cli = null, anoDaPasta = esteAno;
+  for (const ano of [esteAno, esteAno - 1]) {
+    const mapa = cli ? null : await mapaDoAno(db, ano);
+    cli = cli || (mapa.clientes || []).find(x => String(x.codigo == null ? '' : x.codigo).trim() === codigo);
+    if (mapa && cli) anoDaPasta = Number(mapa.pastaNome) || ano;
+  }
   if (!cli) cli = await criarPastaDaEmpresa(db, drive, codigo, esteAno);
   const ref = db.collection('driveIndice').doc(cli.id);
   const partes = Number(((await ref.get()).data() || {}).partes || 0);
@@ -617,7 +650,7 @@ async function gravarParaOCliente(db, drive, envio, c, area, guia = false, esteA
   for (const nome of cam.faltam) pastaId = await driveArquivos.garantirPasta(drive, pastaId, nome);
   // o nome com que está no Drive, também quando já estava lá ("Balancete (2).pdf"): é ele que diz qual documento da Área é este
   const salvo = await driveArquivos.salvarArquivoComId(drive, pastaId, c.nome, c.buffer);
-  return { pasta: cli.nomePasta + '/' + cam.caminho, nomeFinal: salvo.nome, jaEstava: salvo.jaEstava, codigo, cliente: String(cli.nome || cli.nomePasta || ''), subpasta: cam.caminho };
+  return { pasta: cli.nomePasta + '/' + cam.caminho, nomeFinal: salvo.nome, jaEstava: salvo.jaEstava, codigo, cliente: String(cli.nome || cli.nomePasta || ''), subpasta: cam.caminho, anoDaPasta };
 }
 
 /** Onde fica o que a equipe anexa na conversa do WhatsApp, dentro da pasta da empresa. */
@@ -815,18 +848,19 @@ function iniciarEnviosDoNads(db, log) {
         }
         // na Área do Cliente já (antes do "pronto": a resposta da solicitação só sai depois, e o cliente já acha o arquivo);
         // um erro aqui não desfaz o Drive: o robô do PC publica da pasta depois
+        const avisos = [];
         if (guia) {
-          try { await gravarGuiaNaArea(db, guia, c.buffer, log); }
+          try { await gravarGuiaNaArea(db, guia, c.buffer, log, avisos); }
           catch (err) { log('guia do envio ao cliente na Área falhou:', err.message); }
         } else {
-          try { await documentoNaAreaDoCliente(db, r.codigo, areaDoCliente, r.nomeFinal, c.buffer, log); }
+          try { await documentoNaAreaDoCliente(db, r.codigo, areaDoCliente, r.nomeFinal, c.buffer, log, r.anoDaPasta); }
           catch (err) { log('arquivo do escritório na Área do Cliente falhou (fica para o robô do PC):', err.message); }
         }
         await apagarPartes(doc.ref);
         await doc.ref.update({
           status: 'pronto', pasta: r.pasta, nomeFinal: r.nomeFinal, jaEstava: r.jaEstava, prontoEm: agora(), direto: true,
           // a guia lida (a tela mostra "Guia DARF" em Enviados por mim)
-          ...(guia ? { comoGuia: [guia.tipo, guia.tributo].filter(Boolean).join(' '), guiaVencimento: guia.vencimento, guiaValor: guia.valor } : {}),
+          ...(guia ? { comoGuia: [guia.tipo, guia.tributo].filter(Boolean).join(' '), guiaVencimento: guia.vencimento, guiaValor: guia.valor, ...avisoDaGuia(avisos) } : {}),
           arquivamento: { situacao: 'arquivado', em: agora(), execucao: 'direto', codigo: r.codigo, cliente: r.cliente, subpasta: r.subpasta, final: r.nomeFinal },
         });
         log('arquivo ao cliente pelo nads (' + (envio.criadoPor || '?') + '):', c.nome, '->', r.pasta + '/' + r.nomeFinal + (r.jaEstava ? ' (já estava lá)' : ''));
@@ -869,21 +903,24 @@ function iniciarEnviosDoNads(db, log) {
       let doImposto = {};
       if (imposto) {
         let guia = null, links = 0;
+        const avisos = [];
         try { guia = await guiaDoArquivoParaOCliente(db, c.nome, c.buffer, String(envio.codigo == null ? '' : envio.codigo).trim()); }
         catch (err) { log('imposto pelo nads: não li como guia (' + c.nome + '):', err.message); }
         if (guia) {
-          try { links = await gravarGuiaNaArea(db, guia, c.buffer, log); }
+          try { links = await gravarGuiaNaArea(db, guia, c.buffer, log, avisos); }
           catch (err) { links = null; log('imposto pelo nads: a guia não foi para a Área do Cliente:', err.message); }
         }
-        doImposto = respostaDoImposto(guia, links);
+        doImposto = respostaDoImposto(guia, links, avisos);
       }
+      // a guia lida pela tela (DAS/DAE) também vai para a Área do Cliente; se falhar, o Drive já está feito. Antes do "pronto"
+      // (30/12/2026): a tela para de acompanhar ali, e o aviso da guia que ficou ao lado de outra tem de chegar a quem mandou
+      const avisosDaTela = [];
+      try { await guiaNaAreaDoCliente(db, envio, c.buffer, log, avisosDaTela); } catch (err) { log('guia na Área do Cliente falhou:', err.message); }
       await apagarPartes(doc.ref);
       await doc.ref.update({
         status: 'pronto', pasta, nomeFinal: nomeFinal || c.nome, jaEstava: !nomeFinal, prontoEm: new Date().toISOString(),
-        ...doImposto,
+        ...doImposto, ...avisoDaGuia(avisosDaTela),
       });
-      // a guia lida pela tela (DAS/DAE) também vai para a Área do Cliente; se falhar, o Drive já está feito
-      try { await guiaNaAreaDoCliente(db, envio, c.buffer, log); } catch (err) { log('guia na Área do Cliente falhou:', err.message); }
       log('enviado pelo nads (' + (envio.criadoPor || '?') + '):', c.nome, '->', 'Claudio Secretario/' + pasta + (nomeFinal ? '' : ' (já estava lá)'));
       painel.atividade('envios', 'Gravou no Claudio Secretario: ' + c.nome, pasta + (nomeFinal ? '' : ' (já estava lá)') + (envio.criadoPor ? ' · de ' + envio.criadoPor : ''));
     } catch (err) {
@@ -1005,5 +1042,17 @@ function iniciarDestinoDosEnvios(db, log) {
   }, log);
 }
 
+/**
+ * O link trocado (30/12/2026): o id do DAE ou do DAM levado do link velho para o novo. Outra guia no lugar (mandada já no link
+ * novo) não a deixa para trás: vai ao lado. null = a mesma já está lá.
+ */
+async function idDaGuiaLevada(col, id, dados) {
+  const [, tipo, competencia, codigo] = /^(dae|dam)-(?:\d+-)?(\d{4}-\d{2})-(\d+)$/.exec(id);
+  const g = { ...dados, tipo: tipo.toUpperCase(), competencia, codigo };
+  const existentes = await guiasNoLugar(col, g);
+  if (existentes.some(e => mesmaGuia(e, g))) return null;
+  return existentes.some(e => e.id === id) ? idsDasGuiasDoMes([g], existentes)[0].id : id;
+}
+
 module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, idsDasGuiasDoMes, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
-  gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, guardarEnviadoPeloWhatsApp, PASTA_DO_ENVIADO_PELO_WHATSAPP, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente, gravarParaOCliente, mapaDoAno };
+  gravarGuiaNaArea, idDaGuiaLevada, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, guardarEnviadoPeloWhatsApp, PASTA_DO_ENVIADO_PELO_WHATSAPP, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente, gravarParaOCliente, mapaDoAno };

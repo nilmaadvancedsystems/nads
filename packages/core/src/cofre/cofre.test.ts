@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cifrar, decifrar, destrancar, destrancarComCodigo, metaDosSegredos, normalizarCodigo, novaChaveDoCofre, novoCodigoDeRecuperacao,
-  cidadeDoIp, docComSegredosMudados, navegadorDoUserAgent, novoParDaPessoa, situacaoDoCertificado, trancarComCodigo, trancarPara, type SegredosDaEmpresa,
+  acessoTirado, cidadeDoIp, idDoTirado, separarChaves, uidDoLogin, docComSegredosMudados, navegadorDoUserAgent, novoParDaPessoa, situacaoDoCertificado, trancarComCodigo, trancarPara, type SegredosDaEmpresa,
 } from './index';
 
 const SEGREDOS: SegredosDaEmpresa = {
@@ -95,5 +95,22 @@ describe('mudar só a parte editada (30/10/2026)', () => {
     const outra = await novaChaveDoCofre();
     const doc = (await docComSegredosMudados(await novaChaveDoCofre(), null, () => SEGREDOS, quem(0))).doc;
     await expect(docComSegredosMudados(outra, doc, s => ({ ...s, gov: undefined }), quem(1))).rejects.toBeTruthy();
+  });
+});
+
+describe('o acesso tirado (30/12/2026)', () => {
+  const marca = (alvo: string, tirado: 'pessoa' | 'login') => ({ alvo, tirado, nome: 'Ana Teste', tiradoPor: 'Bia Teste', tiradoEm: '2026-12-30T12:00:00Z' });
+  it('a marca da pessoa fecha todos os logins dela; a do login, só ele', () => {
+    expect(uidDoLogin('ana-ap1')).toBe('ana');
+    expect(acessoTirado('ana-outro', [marca('ana', 'pessoa')])).toBeTruthy();
+    expect(acessoTirado('anabela-ap1', [marca('ana', 'pessoa')])).toBeNull();
+    expect(acessoTirado('ana-ap1', [marca('ana-ap1', 'login')])).toBeTruthy();
+    expect(acessoTirado('ana-ap2', [marca('ana-ap1', 'login')])).toBeNull();
+  });
+  it('separa as chaves (como já estavam gravadas) das marcas', () => {
+    const publica = { kty: 'RSA' };
+    const r = separarChaves([{ id: 'ana-ap1', dados: { nome: 'Ana Teste', publica, criadaEm: '' } }, { id: idDoTirado('bia'), dados: marca('bia', 'pessoa') }, { id: 'resto-ap', dados: { trancada: 'x' } }]);
+    expect(r.pessoas).toEqual([{ id: 'ana-ap1', nome: 'Ana Teste', publica, criadaEm: '' }]);
+    expect(r.tirados).toEqual([marca('bia', 'pessoa')]);
   });
 });

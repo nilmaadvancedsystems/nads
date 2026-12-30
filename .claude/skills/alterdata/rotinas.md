@@ -159,3 +159,20 @@ Pedido `{ tipo: 'lote', acao, codigo, empresa, lote: '463', nome?, novoNome?, li
 **A pesquisa pelo valor acha também o saldo (22/12/2026, a 429):** a Localização avançada procura em todas as colunas, inclusive Saldo. Ao contar a posição da linha (`linha`) para o F7 ou o F6, conte também as linhas em que o saldo contém o valor (`linhaNaPesquisa` em `robo/cliente-credor.js`). Depois do F7, puxe sempre o razão e confira: a soma da Conciliação manual tem de dar 0,00. "F6 em 6 de 6" só diz que o robô apertou a tecla, não que acertou a linha.
 
 **O sinal das contas analíticas no balancete dinâmico não é confiável** (22/12/2026, 429): no mesmo arquivo, clientes devedores saem ora positivos, ora negativos (MARIA 90529 positiva e NIVALMAG 92637 negativa, as duas devedoras). Os totais dos grupos têm o sinal natural (positivo = credor). Antes de dizer que um cliente está credor, confirme pelo razão da conta ou pela soma do grupo.
+
+## A pesquisa da Consulta olha todas as colunas, até o saldo (30/12/2026, a 389)
+
+No F7 linha a linha, procurar pelo valor engana: "192,40" achou também a nota de 20.192,40 e as linhas em que o **saldo** passava por 192,40, e o F7 caiu na linha errada (sem dano: ela já estava com F7). Procure pelo **texto do histórico** que só aquela linha tem (o número da nota com o começo do CNPJ, ou "enviada 23/07 09"). O valor fica para quando não há outro jeito.
+
+## O robô "pc-vitor" roda na área de trabalho remota
+
+Para reiniciar à mão, tem de ser dentro da área de trabalho remota, onde o Alterdata está aberto. O `node.exe` do outro PC não é ele. No Mac do Vitor, é a janela do **Windows App** com o Contábil aberto. Para saber se o comando foi dado na tela certa, peça `{ tipo: 'olhar' }`: a primeira linha da árvore lista as janelas abertas lá.
+
+**Quando o robô de um PC fica no código velho** (30/12/2026, o vitor-office ficou parado desde 25/12, 467 versões atrás): o sinal é o pedido recusado por uma trava que já mudou no código. Nessa pasta (`C:\nads`), rode `git fetch origin`, que mostra o motivo:
+
+- `cannot spawn C:/Program`: o `core.sshCommand` foi gravado cortado pelo `chave-do-github.ps1` antigo. Grave de novo com aspas simples em volta de cada caminho.
+- `Permission denied (publickey)`: a chave do PC (`%USERPROFILE%\.nads\github-leitura.pub`) não está nas Deploy keys do repositório. Cadastrar só com o sim do Vitor e só de leitura.
+
+Consertado o acesso, não rode `git pull` à mão com o robô antigo ligado: ele compara o HEAD com o GitHub e deixa de perceber que precisa reiniciar. O robô antigo não sai sozinho (30/12/2026, PC do Vitor: baixou o código e continuou na versão velha): depois do acesso consertado, é preciso reiniciá-lo no PC. Se o registro (`robo\alterdata-no-pc.log`) mostra "Aborting", há um arquivo solto no PC com o nome de um que entrou no repositório: em 30/12/2026 era um `__pycache__/*.pyc`; o conserto é tirá-lo do repositório, sem mexer no PC.
+
+**O Contábil perdeu a conexão com o banco no F7** (30/12/2026, 389): aparece "Esta aplicação encontrou um problema" (terminating connection). A conta não grava, e a janela que fica aberta também não: a conta seguinte diz "pronto" sem gravar nada. O robô agora fecha a consulta e pede para mandar de novo. Depois de uma queda, conferir no razão também a conta que veio em seguida.

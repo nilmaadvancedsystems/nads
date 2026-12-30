@@ -319,6 +319,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...contasDeVendasDoDocumento(doc.contasDeVendas),
     ...(Array.isArray(doc.relacaoDesmarcados) && doc.relacaoDesmarcados.length ? { relacaoDesmarcados: doc.relacaoDesmarcados.map(texto).filter(Boolean) } : {}),
     ...(Array.isArray(doc.relacaoExtras) && doc.relacaoExtras.length ? { relacaoExtras: doc.relacaoExtras.map(texto).filter(Boolean) } : {}),
+    ...(Array.isArray(doc.relacaoObrigatorios) && doc.relacaoObrigatorios.length ? { relacaoObrigatorios: doc.relacaoObrigatorios.map(texto).filter(Boolean) } : {}),
     ...(Array.isArray(doc.relacaoNomes) && doc.relacaoNomes.length ? { relacaoNomes: (doc.relacaoNomes as Record<string, unknown>[]).map(n => ({ id: texto(n?.id), nome: texto(n?.nome) })).filter(n => n.id && n.nome) } : {}),
     ...(Array.isArray(doc.relacaoConferidos) && doc.relacaoConferidos.length ? { relacaoConferidos: doc.relacaoConferidos.map(texto).filter(Boolean) } : {}),
     ...(typeof doc.relacaoNaArea === 'boolean' ? { relacaoNaArea: doc.relacaoNaArea } : {}),
@@ -365,6 +366,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.contasDeVendas ? { contasDeVendas: c.contasDeVendas } : {}),
     ...(c.relacaoDesmarcados ? { relacaoDesmarcados: c.relacaoDesmarcados } : {}),
     ...(c.relacaoExtras ? { relacaoExtras: c.relacaoExtras } : {}),
+    ...(c.relacaoObrigatorios ? { relacaoObrigatorios: c.relacaoObrigatorios } : {}),
     ...(c.relacaoNomes ? { relacaoNomes: c.relacaoNomes } : {}),
     ...(c.relacaoConferidos ? { relacaoConferidos: c.relacaoConferidos } : {}),
     ...(typeof c.relacaoNaArea === 'boolean' ? { relacaoNaArea: c.relacaoNaArea } : {}),
@@ -1269,12 +1271,16 @@ export function definirContaDeVendas(c: CadastroDaEmpresa, segmento: SegmentoFis
   return registrar({ ...c, contasDeVendas: contas }, por, agora, 'Conta de vendas', nome + ': ' + (nova || 'sem conta'));
 }
 
+/** O que deixa de ser pedido deixa também de ser obrigatório. */
+const semObrigar = (c: CadastroDaEmpresa, id: string, marcado: boolean): Pick<CadastroDaEmpresa, 'relacaoObrigatorios'> =>
+  (!marcado && c.relacaoObrigatorios?.includes(id) ? { relacaoObrigatorios: c.relacaoObrigatorios.filter(x => x !== id) } : {});
+
 /** Marca ou desmarca um item da relação de documentos da empresa. Registra no histórico. */
 export function marcarNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotulo: string }, marcado: boolean, por: string, agora: Date): CadastroDaEmpresa {
   const fora = c.relacaoDesmarcados || [];
   if (fora.includes(item.id) !== marcado) return c;
   const novos = marcado ? fora.filter(x => x !== item.id) : [...fora, item.id];
-  return registrar({ ...c, relacaoDesmarcados: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
+  return registrar({ ...c, relacaoDesmarcados: novos, ...semObrigar(c, item.id, marcado) }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
 }
 
 /** Marca ou desmarca um documento a mais (areaCliente.EXTRAS_DA_RELACAO), que por padrão a empresa não manda. Registra no histórico. */
@@ -1282,7 +1288,7 @@ export function marcarExtraNaRelacao(c: CadastroDaEmpresa, item: { id: string; r
   const antes = c.relacaoExtras || [];
   if (antes.includes(item.id) === marcado) return c;
   const novos = marcado ? [...antes, item.id] : antes.filter(x => x !== item.id);
-  return registrar({ ...c, relacaoExtras: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
+  return registrar({ ...c, relacaoExtras: novos, ...semObrigar(c, item.id, marcado) }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (marcado ? 'pede' : 'não pede'));
 }
 
 /** Troca o nome de um documento na lista desta empresa ('' = volta ao nome de sempre). Registra no histórico. */
@@ -1293,18 +1299,25 @@ export function renomearNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotu
   return registrar({ ...c, relacaoNomes: novos }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (limpo ? 'agora se chama ' + limpo : 'voltou ao nome de sempre'));
 }
 
+/** O cliente precisa mandar este antes do "Enviar para a contabilidade", ou volta a ser opcional. Registra no histórico. */
+export function obrigarNaRelacao(c: CadastroDaEmpresa, item: { id: string; rotulo: string }, obrigatorio: boolean, por: string, agora: Date): CadastroDaEmpresa {
+  const antes = c.relacaoObrigatorios || [];
+  if (antes.includes(item.id) === obrigatorio) return c;
+  return registrar({ ...c, relacaoObrigatorios: obrigatorio ? [...antes, item.id] : antes.filter(x => x !== item.id) }, por, agora, 'Relação de documentos', item.rotulo + ': ' + (obrigatorio ? 'obrigatório' : 'opcional'));
+}
+
 /** O que a configuração em bloco muda numa empresa; o campo que não vem fica como está. */
-export interface RelacaoEmBloco { ligada?: boolean; desmarcados?: string[]; extras?: string[] }
+export interface RelacaoEmBloco { ligada?: boolean; desmarcados?: string[]; extras?: string[]; obrigatorios?: string[] }
 /** A mesma configuração em várias empresas (30/12/2026: "configuracao em bloco"): uma linha só no histórico de cada uma. */
 export function mudarRelacaoEmBloco(c: CadastroDaEmpresa, m: RelacaoEmBloco, por: string, agora: Date, detalhe: string): CadastroDaEmpresa {
   const igual = (a: readonly string[] | undefined, b: readonly string[] | undefined) => !b || [...(a || [])].sort().join('\n') === [...b].sort().join('\n');
   const liga = m.ligada !== undefined && m.ligada !== relacaoLigada(c);
-  if (!liga && igual(c.relacaoDesmarcados, m.desmarcados) && igual(c.relacaoExtras, m.extras)) return c;
-  return registrar({ ...c, ...(liga ? { relacaoNaArea: m.ligada } : {}), ...(m.desmarcados ? { relacaoDesmarcados: m.desmarcados } : {}), ...(m.extras ? { relacaoExtras: m.extras } : {}) }, por, agora, 'Relação de documentos', detalhe);
+  if (!liga && igual(c.relacaoDesmarcados, m.desmarcados) && igual(c.relacaoExtras, m.extras) && igual(c.relacaoObrigatorios, m.obrigatorios)) return c;
+  return registrar({ ...c, ...(liga ? { relacaoNaArea: m.ligada } : {}), ...(m.desmarcados ? { relacaoDesmarcados: m.desmarcados } : {}), ...(m.extras ? { relacaoExtras: m.extras } : {}), ...(m.obrigatorios ? { relacaoObrigatorios: m.obrigatorios } : {}) }, por, agora, 'Relação de documentos', detalhe);
 }
 
 /** Os campos do cadastro que a configuração em bloco muda. */
-export type RelacaoGravada = Pick<CadastroDaEmpresa, 'relacaoNaArea' | 'relacaoDesmarcados' | 'relacaoExtras'>;
+export type RelacaoGravada = Pick<CadastroDaEmpresa, 'relacaoNaArea' | 'relacaoDesmarcados' | 'relacaoExtras' | 'relacaoObrigatorios'>;
 /** O Desfazer do bloco sobre o cadastro como ele está agora: tira o que o bloco pôs e devolve o que ele tirou; o resto fica. */
 export function inversoDoBloco(atual: RelacaoGravada, antes: RelacaoGravada, depois: RelacaoGravada): RelacaoEmBloco {
   const voltar = (agora: readonly string[] = [], a: readonly string[] = [], d: readonly string[] = []) => {
@@ -1315,6 +1328,7 @@ export function inversoDoBloco(atual: RelacaoGravada, antes: RelacaoGravada, dep
     ...(relacaoLigada(antes) === relacaoLigada(depois) ? {} : { ligada: relacaoLigada(antes) }),
     desmarcados: voltar(atual.relacaoDesmarcados, antes.relacaoDesmarcados, depois.relacaoDesmarcados),
     extras: voltar(atual.relacaoExtras, antes.relacaoExtras, depois.relacaoExtras),
+    obrigatorios: voltar(atual.relacaoObrigatorios, antes.relacaoObrigatorios, depois.relacaoObrigatorios),
   };
 }
 

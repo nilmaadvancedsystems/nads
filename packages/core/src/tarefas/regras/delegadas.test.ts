@@ -1,5 +1,5 @@
 import * as d from './delegadas';
-import { acoesDoStatus, filtrarPorSituacao, grupoDoPrazo, numerosDaLista, prazoComHora, ultimoMovimento, type Status } from './delegadas';
+import { acoesDoStatus, conversaDaTarefa, filtrarPorSituacao, grupoDoPrazo, numerosDaLista, prazoComHora, ultimoMovimento, type Status } from './delegadas';
 import { describe, expect, it } from 'vitest';
 import {
   atrasada, buscar, celulaDoCsv, comAnexos, comMudancas, gravacaoDasMudancas, mudancasDoRascunho, comoEncolher, nomeDaImagemEncolhida, valeEncolher, comParecer, contarAbas, daAba, emAberto, extensaoDe, historicoDaCriacao, historicoDaMudanca, lerTarefa,
@@ -816,5 +816,19 @@ describe('os botões na tarefa em conjunto (acoesDeQuem)', () => {
     expect(ids('caio', false)).toEqual([]);
     expect(ids('ana', true, { ...t, participantes: [] })).toEqual([]);
     expect(ids('bia', false)).toEqual(['iniciar', 'concluir']);
+  });
+});
+
+describe('a conversa da tarefa concluída (30/12/2026)', () => {
+  const nota = (por: string, em: string, texto: string) => ({ por, em: '2026-12-30T16:' + em + 'Z', texto });
+  const pareceres = [nota('Clara', '10:00.000', 'Já comecei'), nota('Clara', '56:04.240', 'Peça a nota 10'), nota('Savio', '58:00.000', 'Obrigado')];
+  const historico = [nota('Savio', '00:00.000', 'Criou a tarefa'), nota('Clara', '56:04.485', 'Concluiu a tarefa')];
+
+  it('marca só o que foi escrito ao concluir', () => {
+    expect(conversaDaTarefa({ status: 'concluida', pareceres, historico }).map(m => m.retorno)).toEqual([false, true, false]);
+  });
+  it('sem conclusão, ou reaberta, nada é retorno', () => {
+    expect(conversaDaTarefa({ status: 'andamento', pareceres, historico }).some(m => m.retorno)).toBe(false);
+    expect(conversaDaTarefa({ status: 'concluida', pareceres: [pareceres[0]], historico }).some(m => m.retorno)).toBe(false);
   });
 });

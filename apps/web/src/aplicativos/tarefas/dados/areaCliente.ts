@@ -77,6 +77,9 @@ export interface RecebidoDoCliente {
   guia: string;
   /** a distribuição de lucro em dados, que o robô guarda na chegada (30/12/2026); os antigos não têm */
   distribuicao?: ac.LancamentoLido[];
+  /** a destinação das notas de entrada, que o cliente monta na Área (30/12/2026): em dados, sem arquivo no Drive */
+  destinos?: ac.LinhaDeDestino[];
+  notasDoMes?: number; notasDestinadas?: number;
   /** a recusa do escritório, quando o robô já tratou (22/11/2026, Documentos do cliente) */
   recusa?: { motivo: string; por: string; em: string };
   /** a aprovação do escritório, quando o robô já tratou (27/11/2026: "nao tem botao de aprovar") */

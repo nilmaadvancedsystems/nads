@@ -1,42 +1,50 @@
 // @vitest-environment jsdom
-// O Envio do mês só sabe que o ticket foi criado: não diz que o e-mail saiu nem manda a uma tela que não existe (30/12/2026).
-import { act, cleanup, render, renderHook } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
-import { BotaoDoEnvio, EnvioDoMes } from './EnvioDoMes';
+// Sem o botão do Mandei (30/12/2026): Clientes e Fornecedores mostram o que perguntar ao cliente, e o marcado no "+" não trava o
+// Próximo da Tarefa. Dados inventados.
+import { cleanup, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { clientes as cl } from '@nads/core';
+import { useFornecedores } from '../fornecedores/useFornecedores';
+import { EnvioDoMes } from './EnvioDoMes';
+import { useClientes } from './useClientes';
 import { useEnvioDoMes } from './useEnvioDoMes';
 
-const { aviso, criarTicket, salvar } = vi.hoisted(() => ({
-  aviso: vi.fn(), criarTicket: vi.fn(async () => ({ numero: 7 })), salvar: vi.fn(),
-}));
-vi.mock('@nads/ui', () => ({ useRetorno: () => ({ aviso }), Icone: () => null }));
-vi.mock('../../../../casca/operador', () => ({ useOperador: () => ({ operador: { nome: 'Ana' } }) }));
-vi.mock('../../../../../../comum/contabilDaEmpresa', () => ({ useContabilDaEmpresa: () => ({}) }));
-vi.mock('../../../../dados/clientes', () => ({ useMarcasDoMes: () => ({ doc: {}, carregado: true, salvar }) }));
-vi.mock('../../../../dados/mandei', () => ({ criarTicket }));
-vi.mock('../../../../dados/repo', () => ({ useCadastro: () => ({ carregada: true, cadastro: { contato: { email: 'cliente@exemplo.com' } } }), useContatoDoEntregas: () => null }));
-vi.mock('../contexto', () => ({ useEtapaAberta: () => ({ nome: 'EMPRESA TESTE', codigo: 9101, competencia: '2026-12', meses: ['2026-12'] }) }));
-vi.mock('@nads/core', async original => {
-  const core = await original<typeof import('@nads/core')>();
-  return { ...core, clientes: { ...core.clientes, zeradasNoDinamico: () => [], ticketDoMes: () => ({ assunto: 'a', mensagem: 'm', itens: [] }),
-    envioDoMes: () => ({ questoes: [{ lado: 'clientes', codigo: '101', marca: { nome: 'CLIENTE EXEMPLO', saldo: 150 } }], faltam: ['clientes'], assinaturas: { clientes: 'x' } }), perguntasDaQuestao: () => '', textoDasNotas: () => '' } };
+const { requisitos, dados } = vi.hoisted(() => ({ requisitos: vi.fn(), dados: { dinamico: null as unknown } }));
+const item: cl.ItemDoRazao = { data: '2026-12-10', nf: '501', descricao: 'Venda a prazo', valor: 150, status: 'aberto' };
+const marcas = vi.hoisted(() => ({ doc: { contas: {} } as unknown }));
+vi.mock('@nads/ui', () => ({ useRetorno: () => ({ aviso: vi.fn(), toast: vi.fn(), modal: vi.fn() }) }));
+vi.mock('../../../../../../comum/contabilDaEmpresa', () => ({ useContabilDaEmpresa: () => ({ dinamico: dados.dinamico, razaoDaConta: () => null }) }));
+vi.mock('../../../../dados/clientes', () => ({ useMarcasDoMes: () => ({ doc: marcas.doc, carregado: true, salvar: vi.fn() }) }));
+vi.mock('../../../../dados/repo', () => ({ useCadastro: () => ({ carregada: true, cadastro: {} }) }));
+vi.mock('../../../../dados/extrator', () => ({ useExtratorDaEmpresa: () => ({ arquivos: [], extratos: [] }) }));
+vi.mock('../contexto', () => {
+  const etapa = { nome: 'EMPRESA TESTE', codigo: 9101, competencia: '2026-12', meses: ['2026-12'], dev: false };
+  return { useEtapaAberta: () => etapa, useChaveDaEtapa: () => 'teste', useDadosDeTesteDaEtapa: () => [], useEtapaPeloBalancete: vi.fn(), useRequisitosDaEtapa: requisitos };
+});
+beforeEach(async () => {
+  const { clientes: core } = await import('@nads/core');
+  localStorage.clear(); requisitos.mockClear();
+  dados.dinamico = null;
+  marcas.doc = { contas: { '101': { nome: 'CLIENTE EXEMPLO', saldo: 150, situacao: 'conferido', perguntar: [core.chaveDoItem(item)], razao: { arquivo: 'razao.xls', notas: [], saldo: 150, devolucoes: 0, duplicadas: [], itens: [item] } } } };
 });
 afterEach(cleanup);
 
-it('o aviso diz só que o ticket foi criado, e o ticket continua sendo criado', async () => {
+it('a relação mostra o que perguntar, sem botão nem nada do Mandei', () => {
   const { result } = renderHook(() => useEnvioDoMes());
-  await act(async () => { await result.current.mandar(); });
-  expect(criarTicket).toHaveBeenCalledTimes(1);
-  expect(salvar).toHaveBeenCalledTimes(1);
-  const { titulo, texto } = aviso.mock.calls[0][0] as { titulo: string; texto: string };
-  expect(titulo).toMatch(/^Ticket .+ criado$/);
-  expect(titulo + texto).not.toMatch(/enviado|Meus tickets/i);
+  const { container } = render(<EnvioDoMes envio={result.current} />);
+  expect(screen.getAllByText('CLIENTE EXEMPLO')).toHaveLength(2); // o mesmo de mentira nos dois lados
+  expect(screen.getAllByText('NF 501').length).toBeGreaterThan(0);
+  expect(container.textContent).not.toMatch(/mandei|ticket|enviar|envio/i);
+  expect(container.querySelector('button')).toBeNull();
 });
 
-it('a tela não afirma o envio depois do ticket', () => {
-  const { result } = renderHook(() => useEnvioDoMes());
-  const vm = { ...result.current, jaMandado: true, questoes: result.current.questoes.map(q => ({ ...q, jaFoi: true })) };
-  const { container } = render(<><BotaoDoEnvio envio={vm} /><EnvioDoMes envio={vm} /></>);
-  expect(container.querySelector('button')?.disabled).toBe(true);
-  expect(container.textContent).toContain('Ticket criado');
-  expect(container.textContent).not.toMatch(/Enviado|Meus tickets/);
+it('o que vai ser perguntado não trava o avançar, nem em Fornecedores', async () => {
+  const { clientes: core } = await import('@nads/core');
+  dados.dinamico = { nome: 'dinamico.xls', d: core.dinamicoCompletoDeTeste(['2026-12'], false) };
+  for (const usar of [useClientes, useFornecedores]) {
+    requisitos.mockClear();
+    const { result } = renderHook(() => usar());
+    expect(result.current.telas.map(t => t.rotulo)).toContain('A perguntar');
+    expect(requisitos.mock.lastCall?.[0].faltam.join()).not.toMatch(/enviar/i);
+  }
 });

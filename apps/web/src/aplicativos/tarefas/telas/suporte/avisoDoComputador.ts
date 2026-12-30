@@ -2,6 +2,7 @@
 // som"): a notificação do Windows, com o nads minimizado ou atrás de outra janela, e o toque, com a janela do Nadszap aberta ou não.
 // Um lugar só para os dois (antes o toque morava nos cartões do canto, que não existem com a janela aberta). Com o nads em mais de
 // uma aba, só uma avisa: a primeira que marca no navegador; a aba escondida espera um pouco, para a que está à vista marcar antes.
+import { robos } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { tocarAviso } from './gravador';
 
@@ -32,21 +33,40 @@ export function umPorConversa(novos: readonly EventoDoZap[], todos: readonly Eve
 
 /**
  * A mensagem é com esta pessoa? Com atendimento aberto, só quem aceitou (antes do aceite, quem recebeu o pedido): quem vê todas as
- * conversas não é avisado da dos outros (o dono, 22/12/2026: "só quando precisasse de mim"). Sem ninguém marcado, avisa todos.
+ * conversas não é avisado da dos outros (o dono, 22/12/2026: "só quando precisasse de mim"). Sem ninguém marcado, avisa todos; se
+ * quem cuida não recebe mais (`recebe`: saiu, foi desativado), também (30/12/2026).
  */
-export function eComEsta(a: { status: string; aceitoPor?: { uid: string } | null; responsaveis: readonly string[] } | null | undefined, uid: string): boolean {
+export function eComEsta(a: { status: string; aceitoPor?: { uid: string } | null; responsaveis: readonly string[] } | null | undefined, uid: string, recebe: (uid: string) => boolean = () => true): boolean {
   if (a?.status !== 'aberto') return true;
-  return a.aceitoPor ? a.aceitoPor.uid === uid : !a.responsaveis.length || a.responsaveis.includes(uid);
+  const cuidam = a.aceitoPor ? [a.aceitoPor.uid] : a.responsaveis;
+  return cuidam.includes(uid) || !cuidam.some(recebe);
 }
 
 /**
- * A conversa sem protocolo foi redirecionada a outra pessoa? Enquanto a marca vale (ninguém da equipe escreveu depois dela) e a
- * espera é de quem recebeu, quem vê todas não é avisado. Sem saber quem é a pessoa, avisa.
+ * A conversa sem protocolo está com outra pessoa? Quem vê todas não é avisado (30/12/2026, o dono: "só quem atende"). São três casos:
+ * redirecionada, enquanto a marca vale (ninguém da equipe escreveu depois dela); o atendimento frequente com uma pessoa (nas férias
+ * dela, com quem cobre); e a que um colega respondeu há pouco (a conversa fica com ele por FICA_COM_A_PESSOA_MS). Só vale se quem
+ * atende está na espera e ainda recebe: senão, ninguém seria avisado. Sem saber quem é a pessoa, avisa.
  */
-export function redirecionadaAOutro(c: { atendimento?: { status: string } | null; redirecionada?: { para: readonly string[]; em: string } | null; esperaDe: readonly string[]; mensagens: readonly { de: string; em: string }[] }, uid: string): boolean {
-  const marca = c.redirecionada;
-  if (!uid || !marca || c.atendimento?.status === 'aberto' || c.esperaDe.includes(uid) || !c.esperaDe.some(u => marca.para.includes(u))) return false;
-  return !c.mensagens.some(m => m.de === 'equipe' && m.em > marca.em);
+export function estaComOutro(c: ConversaSemProtocolo, uid: string, recebe: (uid: string) => boolean = () => true): boolean {
+  if (!uid || c.atendimento?.status === 'aberto') return false;
+  const atende = (u: string | undefined) => !!u && u !== uid && c.esperaDe.includes(u) && recebe(u);
+  const pessoa = c.frequente?.pessoa;
+  if (pessoa === uid) return false;
+  // o frequente ligado com a conversa já na espera do setor: vale a pessoa dele, mesmo com esta na lista
+  if (atende(pessoa)) return true;
+  if (c.esperaDe.includes(uid)) return false;
+  if (pessoa) return c.esperaDe.some(atende);
+  const marca = c.redirecionada, daEquipe = c.mensagens.filter(m => m.de === 'equipe'), respondeu = daEquipe[daEquipe.length - 1];
+  if (marca && c.esperaDe.some(u => marca.para.includes(u) && atende(u)) && !daEquipe.some(m => m.em > marca.em)) return true;
+  const agora = Date.parse(c.mensagens[c.mensagens.length - 1]?.em || '');
+  // o "menu" devolve a conversa à Sona: a partir dele ela não é mais de quem respondeu (30/12/2026)
+  if (respondeu && c.mensagens.slice(c.mensagens.indexOf(respondeu) + 1).some(m => m.de === 'cliente' && robos.pediuOMenu(m.texto || ''))) return false;
+  return !!respondeu && atende(respondeu.uid) && agora - Date.parse(respondeu.em) < robos.FICA_COM_A_PESSOA_MS;
+}
+export interface ConversaSemProtocolo {
+  atendimento?: { status: string } | null; redirecionada?: { para: readonly string[]; em: string } | null; frequente?: { pessoa?: string } | null;
+  esperaDe: readonly string[]; mensagens: readonly { de: string; em: string; uid?: string; texto?: string }[];
 }
 
 /**

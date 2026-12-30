@@ -1715,6 +1715,36 @@ def no_meio(h):
         return 0
 
 
+def contabil_caiu(m, t, h, tecla):
+    """O Contábil perdeu o banco no meio do F7 (30/12/2026, a 389, a 390770: "Esta aplicação encontrou um problema", com "terminating
+    connection due to administrator command"). Nada se grava, e a consulta que fica aberta também não grava mais: a conta seguinte
+    (32123) fez F7 e F6 em tudo, disse pronto, e as 194 linhas continuaram iguais. Responde Não Enviar e fecha a consulta, para o
+    próximo pedido abrir uma nova; outra mensagem, não mexe."""
+    if 'encontrou um problema' not in norm(t):
+        return
+    achou = []
+
+    def ver(c, _):
+        try:
+            if win32gui.IsWindowVisible(c) and norm(win32gui.GetWindowText(c)).replace('&', '').startswith('nao enviar'):
+                achou.append(c)
+        except Exception:
+            pass
+        return True
+    try:
+        win32gui.EnumChildWindows(m, ver, None)
+        if achou:
+            clique('Não Enviar')
+            win32gui.PostMessage(achou[0], win32con.BM_CLICK, 0, 0)
+            time.sleep(1.5)
+        if win32gui.IsWindow(h) and win32gui.GetClassName(h) == 'TfrmConsultaMovimento':
+            win32gui.PostMessage(h, win32con.WM_CLOSE, 0, 0)
+            time.sleep(1.5)
+    except Exception as e:
+        diag('depois da queda do Contábil: ' + str(e))
+    falhar('o Contábil perdeu a conexão com o banco no ' + tecla + ' ("' + t[:80] + '"); esta conta não gravou, mande de novo. Fechei a consulta para a próxima abrir limpa')
+
+
 def esperar_f7_em_bloco(h, livre, oque, limite_s=45 * 60):
     """Depois do F7 em várias linhas: responde Sim (ou OK) às perguntas e espera o "Aguarde! Estamos processando seus lançamentos"
     sair do meio da tela (22/12/2026, a PREFEITURA da 429: 1.106 linhas ainda gravando aos 4 min 14 s, a janela respondendo ao
@@ -1727,6 +1757,7 @@ def esperar_f7_em_bloco(h, livre, oque, limite_s=45 * 60):
             if not (sim or ok):
                 if 'aguarde' in norm(t) or 'processando' in norm(t):
                     continue
+                contabil_caiu(m, t, h, 'F7')
                 falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
             diag('depois do F7, o Contábil: ' + t + (' → Sim' if sim else ' → OK'))
             win32gui.PostMessage(sim or ok, win32con.BM_CLICK, 0, 0)
@@ -1875,6 +1906,7 @@ def f7_na_linha(h, n, rotulo, tecla='F7'):
             diag('depois do ' + tecla + ' em ' + rotulo + ', o Contábil: ' + t + (' → Sim' if sim else ' → OK' if ok else ''))
             b = sim or ok
             if not b:
+                contabil_caiu(m, t, h, tecla)
                 falhar('depois do ' + tecla + ' apareceu "' + t + '" sem Sim nem OK; não respondi')
             win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
             respondidas += 1

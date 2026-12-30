@@ -103,34 +103,64 @@ const pdf = Buffer.from('%PDF-1.4 guia');
   igual('a parcela do Simples não toma o lugar do DAS do mês', N.idDaGuiaDoCliente(N.guiaDoLote({ tipo: 'DAS', valor: 300, competencia: '2026-12', codigo: 58 }, leitura)), 'das-parcelamento-2026-12-58');
 
   const guiasDe = banco => [...banco.docs.entries()].filter(([k]) => /\/guias\/[^/]+$/.test(k)).map(([k, d]) => [k.split('/').pop(), d.id, d.valor]).sort();
-  const dae = (valor, vencimento) => ({ vai: { tipo: 'DAE', valor, competencia: '2026-12', codigo: 58, nome: 'DAE ' + valor + '.pdf' }, leitura: { vencimento } });
+  const das = (valor, vencimento) => ({ vai: { tipo: 'DAS', valor, competencia: '2026-12', codigo: 58, nome: 'DAS ' + valor + '.pdf' }, leitura: { vencimento } });
   const mandar = (banco, ...x) => N.guiasDoLoteNaArea(banco, x, x.map(() => pdf), nada);
   const db5 = bancoDeMentira({ 58: ['tokenD'] });
-  igual('dois DAE do mesmo mês no lote: os dois gravados', await mandar(db5, dae(100, '10-01-2027'), dae(200, '10-01-2027')), { gravadas: 2, semArea: [] });
-  const lado = [['dae-2-2026-12-58', 'dae-2-2026-12-58', 200], ['dae-2026-12-58', 'dae-2026-12-58', 100]];
-  igual('dois DAE do mesmo mês ficam lado a lado', guiasDe(db5), lado);
-  igual('os mesmos de novo, em outra ordem: nada dobra e nada troca', [await mandar(db5, dae(200, '10-01-2027'), dae(100, '10-01-2027')), guiasDe(db5)], [{ gravadas: 2, semArea: [] }, lado]);
+  igual('dois DAS do mesmo mês no lote: os dois gravados', await mandar(db5, das(100, '10-01-2027'), das(200, '10-01-2027')), { gravadas: 2, semArea: [] });
+  const lado = [['das-2-2026-12-58', 'das-2-2026-12-58', 200], ['das-2026-12-58', 'das-2026-12-58', 100]];
+  igual('dois DAS do mesmo mês ficam lado a lado', guiasDe(db5), lado);
+  igual('os mesmos de novo, em outra ordem: nada dobra e nada troca', [await mandar(db5, das(200, '10-01-2027'), das(100, '10-01-2027')), guiasDe(db5)], [{ gravadas: 2, semArea: [] }, lado]);
   const db6 = bancoDeMentira({ 58: ['tokenE'] });
-  await mandar(db6, dae(100, '10-01-2027'));
-  igual('a refeita, em outro lote, substitui a velha e avisa', [await mandar(db6, dae(110.5, '15-01-2027')), guiasDe(db6)],
-    [{ gravadas: 1, semArea: [], avisos: ['DAE 110.5.pdf: substituiu a guia de R$ 100,00 (vence 10/01/2027) do mesmo mês'] }, [['dae-2026-12-58', 'dae-2026-12-58', 110.5]]]);
-  igual('a que já estava e uma nova no mesmo lote: a que estava fica', [(await mandar(db6, dae(50, '20-01-2027'), dae(110.5, '15-01-2027'))).avisos, guiasDe(db6).map(x => x[2])], [undefined, [50, 110.5]]);
-  igual('com duas no lugar, só sai a de mesmo vencimento', [(await mandar(db6, dae(55, '20-01-2027'))).avisos.length, guiasDe(db6).map(x => x[2])], [1, [55, 110.5]]);
-  igual('com duas no lugar e outro vencimento, nenhuma some', [(await mandar(db6, dae(70, '30-01-2027'))).avisos.length, guiasDe(db6).map(x => x[2]).sort((a, b) => a - b)], [1, [55, 70, 110.5]]);
+  await mandar(db6, das(100, '10-01-2027'));
+  igual('a refeita, em outro lote, substitui a velha e avisa', [await mandar(db6, das(110.5, '15-01-2027')), guiasDe(db6)],
+    [{ gravadas: 1, semArea: [], avisos: ['DAS 110.5.pdf: substituiu a guia de R$ 100,00 (vence 10/01/2027) do mesmo mês'] }, [['das-2026-12-58', 'das-2026-12-58', 110.5]]]);
+  igual('a que já estava e uma nova no mesmo lote: a que estava fica', [(await mandar(db6, das(50, '20-01-2027'), das(110.5, '15-01-2027'))).avisos, guiasDe(db6).map(x => x[2])], [undefined, [50, 110.5]]);
+  igual('com duas no lugar, só sai a de mesmo vencimento', [(await mandar(db6, das(55, '20-01-2027'))).avisos.length, guiasDe(db6).map(x => x[2])], [1, [55, 110.5]]);
+  igual('com duas no lugar e outro vencimento, nenhuma some', [(await mandar(db6, das(70, '30-01-2027'))).avisos.length, guiasDe(db6).map(x => x[2]).sort((a, b) => a - b)], [1, [55, 70, 110.5]]);
   // duas no lugar e duas novas (30/12/2026): a refeita toma o lugar da de mesmo vencimento e a que não foi refeita fica
   for (const ordem of [[0, 1], [1, 0]]) {
     const db8 = bancoDeMentira({ 58: ['tokenG'] });
-    await mandar(db8, dae(300, '08-01-2027'), dae(400, '22-01-2027'));
-    const novas = [dae(60, '29-01-2027'), dae(310, '08-01-2027')];
+    await mandar(db8, das(300, '08-01-2027'), das(400, '22-01-2027'));
+    const novas = [das(60, '29-01-2027'), das(310, '08-01-2027')];
     await mandar(db8, ...ordem.map(i => novas[i]));
     igual('duas no lugar e duas novas: a de 400 continua', guiasDe(db8).map(x => x[2]).sort((a, b) => a - b), [60, 310, 400]);
   }
   const ex = (id, valor, vencimento) => ({ id, valor, vencimento });
-  const nova = (valor, vencimento) => ({ tipo: 'DAE', competencia: '2026-12', codigo: '58', valor, vencimento });
+  const nova = (valor, vencimento) => ({ tipo: 'DAS', competencia: '2026-12', codigo: '58', valor, vencimento });
   const ids = (novas, existentes) => N.idsDasGuiasDoMes(novas, existentes).map(x => x.id);
-  igual('duas no lugar com o mesmo vencimento: na dúvida, ao lado', ids([nova(3, '10/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027'), ex('dae-2-2026-12-58', 2, '10/01/2027')]), ['dae-3-2026-12-58']);
-  igual('uma no lugar e duas novas de outro vencimento: as duas ao lado', ids([nova(3, '15/01/2027'), nova(4, '20/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027')]), ['dae-2-2026-12-58', 'dae-3-2026-12-58']);
-  igual('a repetida no próprio lote não dobra', ids([nova(3, '15/01/2027'), nova(3, '15/01/2027')], [ex('dae-2026-12-58', 1, '10/01/2027')]), ['dae-2026-12-58', 'dae-2026-12-58']);
+  igual('duas no lugar com o mesmo vencimento: na dúvida, ao lado', ids([nova(3, '10/01/2027')], [ex('das-2026-12-58', 1, '10/01/2027'), ex('das-2-2026-12-58', 2, '10/01/2027')]), ['das-3-2026-12-58']);
+  igual('uma no lugar e duas novas de outro vencimento: as duas ao lado', ids([nova(3, '15/01/2027'), nova(4, '20/01/2027')], [ex('das-2026-12-58', 1, '10/01/2027')]), ['das-2-2026-12-58', 'das-3-2026-12-58']);
+  igual('a repetida no próprio lote não dobra', ids([nova(3, '15/01/2027'), nova(3, '15/01/2027')], [ex('das-2026-12-58', 1, '10/01/2027')]), ['das-2026-12-58', 'das-2026-12-58']);
+  // o DAE e o DAM (30/12/2026, decisão do dono): em envios separados ficam os dois, com o aviso de que um pode ser a refeita
+  for (const tipo of ['DAE', 'DAM']) {
+    const T = tipo.toLowerCase();
+    const g = (valor, vencimento) => ({ vai: { tipo, valor, competencia: '2026-12', codigo: 58, nome: tipo + ' ' + valor + '.pdf' }, leitura: { vencimento } });
+    const bd = bancoDeMentira({ 58: ['tokenH'] });
+    await mandar(bd, g(100, '10-01-2027'));
+    igual(tipo + ' em outro envio: fica ao lado, com aviso claro', await mandar(bd, g(200, '10-01-2027')), { gravadas: 1, semArea: [],
+      avisos: [tipo + ' 200.pdf: ficou ao lado da de R$ 100,00 (vence 10/01/2027) do mesmo mês, e o cliente vê todas. Se esta é a refeita, a antiga precisa sair da Área: avise o cliente para não pagar as duas'] });
+    const os2 = [[T + '-2-2026-12-58', T + '-2-2026-12-58', 200], [T + '-2026-12-58', T + '-2026-12-58', 100]];
+    igual(tipo + ': os dois na Área', guiasDe(bd), os2);
+    igual(tipo + ': o mesmo de novo não dobra nem avisa', [await mandar(bd, g(200, '10-01-2027')), await mandar(bd, g(100, '10-01-2027')), guiasDe(bd)], [{ gravadas: 1, semArea: [] }, { gravadas: 1, semArea: [] }, os2]);
+    igual(tipo + ': com dois no lugar, o aviso diz os dois', / ao lado das de R\$ 100,00 .* e R\$ 200,00 /.test((await mandar(bd, g(300, '20-01-2027'))).avisos[0]), true);
+    // a antiga tirada deixa um buraco na numeração: a que ficou não aparece duas vezes
+    bd.docs.delete('areasCliente/tokenH/guias/' + T + '-2026-12-58');
+    await mandar(bd, g(200, '10-01-2027'));
+    igual(tipo + ': tirada a antiga, a outra não dobra', guiasDe(bd).map(x => x[2]), [200, 300]);
+    // duas gravações ao mesmo tempo: nenhuma apaga a outra
+    const junto = bancoDeMentira({ 58: ['tokenI'] });
+    const avisos = [];
+    const direto = valor => N.gravarGuiaNaArea(junto, { tipo, valor, competencia: '2026-12', codigo: '58', vencimento: '10/01/2027' }, pdf, nada, avisos);
+    await Promise.all([direto(10), direto(20)]);
+    igual(tipo + ': duas ao mesmo tempo, as duas ficam e quem mandou recebe o aviso', [guiasDe(junto).map(x => x[2]).sort(), avisos.length, N.respostaDoImposto({ tipo, vencimento: '10/01/2027', valor: 20 }, 1, avisos).avisoDaGuia === avisos[0]], [[10, 20], 1, true]);
+  }
+  // o DAE mandado pela etapa "Subir a guia" (a tela leu): quem mandou também recebe o aviso
+  {
+    const daTela = bancoDeMentira({ 58: ['tokenJ'] });
+    const avisos = [];
+    for (const valor of ['100,00', '200,00']) await N.guiaNaAreaDoCliente(daTela, { guia: 'DAE', vencimento: '10/01/2027', valor, codigo: 58, competencia: '2026-12' }, pdf, nada, avisos);
+    igual('o DAE da etapa: os dois na Área, com o aviso', [guiasDe(daTela).map(x => x[2]), avisos.length], [[200, 100], 1]);
+  }
   // a parcela que já estava com o id do DAS do mês não aparece duas vezes
   const db7 = bancoDeMentira({ 58: ['tokenF'] });
   const parcela = { tipo: 'DAS', vencimento: '29/01/2027', valor: 300, competencia: '2026-12', codigo: '58' };

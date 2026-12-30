@@ -891,6 +891,23 @@ export const historicoDoAnexo = (acao: 'anexou' | 'tirou', nome: string, por: st
   ({ por, em, texto: (acao === 'anexou' ? 'Anexou o arquivo ' : 'Tirou o arquivo ') + nome });
 export const historicoDoParecer = (por: string, em: string): Nota => ({ por, em, texto: 'Escreveu um parecer' });
 
+/** quanto antes de concluir a observação ainda é o retorno (a tela grava as duas em seguida; a folga é para a internet lenta) */
+const FOLGA_DO_RETORNO = 2 * 60_000;
+/** Uma mensagem da conversa da tarefa; retorno = o que quem concluiu escreveu no "Mais algo que Fulano deva saber?". */
+export interface MensagemDaTarefa extends Nota { retorno: boolean }
+
+/**
+ * A conversa da tarefa, da mais velha para a mais nova (Vitor, 30/12/2026: "o que fulano precisa saber, coloque na parte da tarefa
+ * concluida e nas notificacoes"; "nao tem o chat, nem o retorno"). O retorno é reconhecido pelo histórico (o parecer de quem
+ * concluiu, escrito logo antes da conclusão que vale), então as tarefas já concluídas também mostram; reaberta, nada é retorno.
+ */
+export function conversaDaTarefa(t: Pick<TarefaDelegada, 'pareceres' | 'historico' | 'status'>): MensagemDaTarefa[] {
+  const conclusao = t.status !== 'concluida' ? undefined : [...t.historico].reverse().find(h => /^Concluiu |^Mudou o status de .+ para Concluída$/.test(h.texto));
+  const fim = conclusao ? Date.parse(conclusao.em) : NaN;
+  const retorno = conclusao && [...t.pareceres].reverse().find(p => !p.tipo && p.por === conclusao.por && Date.parse(p.em) <= fim && fim - Date.parse(p.em) <= FOLGA_DO_RETORNO);
+  return t.pareceres.map(p => ({ ...p, retorno: p === retorno })).sort((a, b) => a.em.localeCompare(b.em));
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // cobrar (13/11/2026: "Adiciona um icone de sino, nas tarefas delegadas, para meio que 'Cobrar' a tarefa e cobrar atualizacoes,
 // o usuario cobrado vai ter o botao, 'Responder cobranca'"). A cobrança e a resposta vão nos pareceres (o campo que o banco já
@@ -1616,6 +1633,9 @@ export function aoExcluirRecorrente(t: TarefaDelegada, lista: readonly TarefaDel
     acaba: t.status !== 'cancelada' && !!dela && !dela.jaTem && !temIgual,
   };
 }
+
+/** A ocorrência seguinte de quem é pulada ("só esta", 30/12/2026): a mesma que nasceria se ela fosse concluída, com o mesmo id fixo. */
+export const proximaAoPular = (t: TarefaDelegada): ProximaDaRecorrente | null => proximasDasRecorrentes([{ ...t, status: 'concluida' }])[0] || null;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // os dados das delegadas por pessoa (23/11/2026)

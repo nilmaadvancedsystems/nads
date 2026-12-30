@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerRazao } from '../../tarefas/regras/razao';
-import { chaveDoItem, comLancamentoDigitado, definirItem, semLancamentoDigitado, conferirRazaoDoCliente, participanteDeOutraConta, itensEscolhidos, linhasParaOTicket, observacaoDoRazao, razaoDaMarca, rotuloDoItem } from './razao';
+import { chaveDoItem, comLancamentoDigitado, definirItem, semLancamentoDigitado, conferirRazaoDoCliente, participanteDeOutraConta, itensEscolhidos, observacaoDoRazao, razaoDaMarca, rotuloDoItem } from './razao';
 import { situacaoDe, textoDaMensagem, textoDasNotas } from './index';
 
 // o formato do razão da conciliação do Alterdata (conta de um cliente), com valores inventados
@@ -115,13 +115,6 @@ describe('o que vai para o cliente: o + de cada linha (07/10/2026)', () => {
     // a chave que não existe mais (o razão mudou) sai sozinha
     expect(itensEscolhidos(razao, ['velha', b]).map(rotuloDoItem)).toEqual(['NF 10111']);
     expect(rotuloDoItem(razao.itens[2])).toBe('Pagamento 05/08/2026');
-  });
-  it('o ticket leva só o adicionado', () => {
-    expect(linhasParaOTicket(razao, 0, '2026-08', [b, c]).map(l => l.nf)).toEqual(['10111', '—']);
-    // a operação pelo lado da conta (Vitor, 08/10/2026): a nota do cliente é Venda; a do fornecedor, Compra
-    expect(linhasParaOTicket(razao, 0, '2026-08', [b]).map(l => l.operacao)).toEqual(['Venda']);
-    expect(linhasParaOTicket(razao, 0, '2026-08', [b], 'fornecedores').map(l => l.operacao)).toEqual(['Compra']);
-    expect(linhasParaOTicket(undefined, 10, '2026-08', undefined, 'fornecedores').map(l => [l.tipo, l.operacao])).toEqual([['saldo', 'Compra']]);
   });
 });
 

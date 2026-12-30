@@ -18,6 +18,20 @@ let falhas = 0, n = 0; const igual = (m, a, b) => { n++; if (JSON.stringify(a) !
   docs[4].x.status = 'pronto';
   igual('o que ficou dias rodando sai quando termina', (await vez(HOJE + 6 * DIA))[1].filter(p => p !== 'p5'), ['p0', 'p1', 'p2', 'p4']);
   fs.writeFileSync(marca, 'x'); igual('marca estragada: lê tudo de novo', (await vez(HOJE + 9 * DIA))[0], 5);
+  // a limpeza cortada no meio (o robô saiu, ou o banco caiu): a próxima ligada não relê
+  const marca2 = path.join(d, 'cortada.json'), AGORA = HOJE + 20 * DIA; let consultas = 0;
+  const cai = { where: () => cai, select: () => cai, get: async () => { consultas++; throw new Error('saiu no meio'); } }, ligar = ms => limparRazoesAntigos(cai, () => {}, ms, marca2);
+  await ligar(AGORA); await ligar(AGORA + 20e3); await ligar(AGORA + 40e3);
+  igual('cortada no meio: ligar três vezes seguidas consulta uma só', consultas, 1);
+  void limparRazoesAntigos({ where: () => ({ select: () => ({ get: () => new Promise(() => {}) }) }) }, () => {}, AGORA, path.join(d, 'presa.json'));
+  igual('a marca já está no disco enquanto a consulta ainda roda', fs.existsSync(path.join(d, 'presa.json')), true);
+  const vez2 = async ms => { lidos = 0; await limparRazoesAntigos(banco(), () => {}, ms, marca2); return lidos; };
+  docs.forEach(p => { delete p.x.partesApagadasEm; });
+  igual('no outro dia ela é refeita inteira, e não pula nenhum', [await vez2(AGORA + DIA), limpos().length], [5, 5]);
+  await ligar(AGORA + 2 * DIA);
+  igual('cortada depois de uma que terminou: o corte da que terminou continua valendo', JSON.parse(fs.readFileSync(marca2, 'utf8')).corte, new Date(AGORA + DIA - 7 * DIA).toISOString());
+  lidos = 0; await limparRazoesAntigos(banco(), () => {}, AGORA + 9 * DIA, d);
+  igual('sem conseguir gravar a marca, não lê', lidos, 0);
   fs.rmSync(d, { recursive: true, force: true });
   console.log(falhas ? falhas + ' FALHA(S) em ' + n : 'todos os ' + n + ' passaram (faxina dos razões)'); process.exit(falhas ? 1 : 0);
 })();

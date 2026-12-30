@@ -11,11 +11,11 @@ beforeEach(() => { toast.mockReset(); });
 afterEach(() => { cleanup(); });
 
 const AGORA = new Date('2026-12-10T14:00:00.000Z');
-function abrir(comoGuia = '') {
+function abrir(comoGuia = '', mais: { avisoDaGuia?: string } = {}) {
   const chamado = { id: 'c1', tipo: 'documento', titulo: 'Relatório', situacao: 'em andamento', empresa: 'ALFA TESTE LTDA', codigos: [9101], passos: {}, criadoEm: '2026-12-09T14:00:00.000Z', atualizadoEm: '2026-12-09T14:00:00.000Z',
     mensagens: [{ de: 'cliente', autor: '', texto: 'Relatório', em: '2026-12-09T14:00:00.000Z' }] };
   const acoes = {
-    enviarArquivo: vi.fn(async (f: File) => ({ nomeFinal: f.name, pasta: '', comoGuia })),
+    enviarArquivo: vi.fn(async (f: File) => ({ nomeFinal: f.name, pasta: '', comoGuia, ...mais })),
     responder: vi.fn(async () => {}), mudarSituacao: vi.fn(async () => {}),
   };
   const fonte = { chamados: [chamado], andamentoDoEnvio: { fase: 'parado' }, limparEnvio: () => {}, folhaDe: () => null, ...acoes } as unknown as FonteDoSetor;
@@ -56,6 +56,12 @@ it('outra área depois da falha: o arquivo sobe para ela', async () => {
   act(() => result.current.setArea('contabil'));
   await act(async () => { await result.current.responder(); });
   expect(enviarArquivo).toHaveBeenCalledTimes(2);
+});
+
+it('a guia que ficou ao lado de outra: o aviso vai para quem respondeu', async () => {
+  const { result } = abrir('DAE', { avisoDaGuia: 'ficou ao lado da de R$ 100,00' });
+  await act(async () => { await result.current.responder(); });
+  expect(avisos()[0]).toMatch(/Minhas guias\. Confira: ela ficou ao lado da de R\$ 100,00\.$/);
 });
 
 it('o aviso diz onde o arquivo aparece: a guia em Minhas guias, o resto em até 30 min', async () => {

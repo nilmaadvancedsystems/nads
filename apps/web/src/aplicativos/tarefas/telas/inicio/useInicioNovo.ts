@@ -356,7 +356,8 @@ export function useInicioNovo() {
       // a tarefa que acabaram de me passar diz isso, e não "atualizou"
       const nova = comNovas && x.textos.includes('Criou a tarefa');
       const f = nova ? { acao: x.tarefa.responsavel.uid === uid ? 'te passou' : 'marcou você em', depois: '', outros: [] as string[], detalhe: x.tarefa.descricao.split('\n')[0] }
-        : claras ? tarefas.notificacao.fraseDaAtualizacao(x.textos, x.tarefa.pareceres, x.por) : null;
+        // a conclusão e o que a pessoa escreveu saem com o texto para todos (Vitor, 30/12/2026); o resto, só com as claras
+        : claras || tarefas.notificacao.dizOQueEscreveu(x.textos) ? tarefas.notificacao.fraseDaAtualizacao(x.textos, x.tarefa.pareceres, x.por) : null;
       // o checklist (só no dev, 17/12/2026): as contas marcadas com o check e a observação entre aspas, no lugar das linhas
       // "Marcou…" e "Observou em…"; se o verbo da frase veio do checklist, o detalhe (os nomes) não se repete embaixo
       const ck = checklistNaNotificacao && !nova ? tarefas.notificacao.checklistDaAtualizacao(x.textos) : null;

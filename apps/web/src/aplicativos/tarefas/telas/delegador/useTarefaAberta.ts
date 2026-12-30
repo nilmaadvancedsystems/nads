@@ -16,6 +16,7 @@ import { useAcesso, useEntregasDeDocumentos, useRepo, useTarefasDelegadas } from
 import { bytesDoAnexo, encolherAnexo } from '../../dados/encolherAnexo';
 import { tamanhoDoArquivo, type ArquivoParaAnexar } from '../../dados/tarefasDelegadas';
 import { useEmpresasPermitidas } from '../empresas/andamento';
+import { criarAProxima } from '../inicio/useRecorrentes';
 import { useChaveDoWhatsapp } from '../suporte/useClientesNoWhatsapp';
 import { useAgoraDoExpediente } from './useAgoraDoExpediente';
 import { ALVO_RASCUNHO, apagarRascunho, guardarRascunho, rascunhoGuardado } from './rascunhosDaTarefa';
@@ -280,9 +281,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   /** pergunta antes de largar o que mudou (e o parecer escrito); sem mudança, segue direto */
   async function largar(depois: () => void) {
     if (parecerEscrito && !mudou) {
-      const r = await modal<'' | 'descartar' | 'gravar'>({ icone: 'alert', titulo: 'Salvar o parecer?', texto: 'O parecer que você escreveu ainda não foi salvo.',
+      const r = await modal<'' | 'descartar' | 'gravar'>({ icone: 'alert', titulo: 'Enviar a mensagem?', texto: 'O que você escreveu ainda não foi enviado.',
         botoes: [{ rotulo: 'Continuar editando', valor: '', variante: 'btn-outline' }, { rotulo: 'Descartar', valor: 'descartar', variante: 'btn-outline' },
-          { rotulo: 'Salvar parecer', valor: 'gravar', variante: 'btn-primary' }] });
+          { rotulo: 'Enviar', valor: 'gravar', variante: 'btn-primary' }] });
       if (!r || (r === 'gravar' && !(await gravarParecer()))) return;
     } else if ((mudou || parecerEscrito) && podeMudar) {
       const ok = await modal({ icone: 'alert', titulo: 'Descartar as mudanças?', texto: parecerEscrito ? 'O que você mudou nesta tarefa e o parecer não foram salvos.' : 'O que você mudou nesta tarefa não foi salvo.',
@@ -814,15 +815,24 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       // a recorrente que uma anterior concluída criaria de novo fica Cancelada em vez de sair do banco (30/12/2026)
       const { renasce, acaba } = d.aoExcluirRecorrente(tarefa, todas);
       if (renasce && tarefa.status === 'cancelada') { toast('Esta já está cancelada. Ela fica aqui para a repetição não criar a tarefa de novo.'); return; }
-      const nome = '"' + tarefa.titulo + '"', fim = acaba ? ' A repetição acaba: as próximas não nascem.' : '';
-      const ok = await modal({ icone: 'alert', titulo: 'Excluir a tarefa ' + tarefa.numero + '?',
-        texto: renasce ? nome + ' fica em Concluídas, como Cancelada.' + fim : nome + ' sai da Central de todos, com os anexos.' + fim + ' Não tem como desfazer.',
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
-      if (!ok) return;
+      const nome = '"' + tarefa.titulo + '"';
+      const destino = renasce ? nome + ' fica em Concluídas, como Cancelada.' : nome + ' sai da Central de todos, com os anexos.';
+      // só esta ou todas (30/12/2026, o dono): a próxima nasce em nome de quem criou, então só quem criou pula uma vez
+      const proxima = acaba && tarefa.criadaPor.uid === uid ? d.proximaAoPular(tarefa) : null;
+      const escolha = await modal<'' | 'esta' | 'todas'>({ icone: 'alert', titulo: proxima ? 'Excluir só esta ou todas?' : 'Excluir a tarefa ' + tarefa.numero + '?',
+        texto: destino + (proxima ? ' Só esta: a próxima fica para ' + d.prazoParaTela(proxima.r.prazo) + '. Todas: a repetição acaba.'
+          : acaba ? ' A repetição acaba: as próximas não nascem.' : '') + (renasce ? '' : ' Não tem como desfazer.'),
+        botoes: [{ rotulo: 'Cancelar', valor: '', variante: 'btn-outline' }, ...(proxima ? [{ rotulo: 'Só esta', valor: 'esta' as const, variante: 'btn-outline' as const }] : []),
+          { rotulo: proxima ? 'Todas' : 'Excluir', valor: 'todas', variante: 'btn-danger' }] });
+      if (!escolha) return;
+      const soEsta = escolha === 'esta' && !!proxima;
       setOcupado('excluir');
       try {
+        // a próxima primeiro: se a gravação cair no meio, a repetição não se perde, e tentar de novo não cria outra (o id é fixo)
+        if (soEsta) await criarAProxima(repo, proxima.r, proxima.id);
         if (renasce) await repo.salvar(tarefa.id, { status: 'cancelada' }); else await repo.excluir(tarefa.id);
-        toast(renasce ? (acaba ? 'Tarefa cancelada e repetição encerrada.' : 'Tarefa cancelada.') : 'Tarefa excluída.');
+        toast(soEsta ? 'Tarefa ' + (renasce ? 'cancelada' : 'excluída') + '. A próxima é para ' + d.prazoParaTela(proxima.r.prazo) + '.'
+          : renasce ? (acaba ? 'Tarefa cancelada e repetição encerrada.' : 'Tarefa cancelada.') : 'Tarefa excluída.');
         voltar();
       } catch (e) {
         // o admin que não é da tarefa pode apagar, mas o banco não o deixa cancelar
@@ -832,6 +842,11 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
 
     // ---- o parecer
     pareceres: (tarefa?.pareceres || []).map((p, i) => ({ id: String(i), por: p.por, quando: quando(p.em), texto: p.texto })).reverse(),
+    /** a conversa da tarefa, da mais velha para a mais nova, com o retorno de quem concluiu marcado (30/12/2026) */
+    conversa: !tarefa ? [] : d.conversaDaTarefa(tarefa).map((m, i) => {
+      const p = [tarefa.criadaPor, tarefa.responsavel, ...(tarefa.participantes || []), ...equipe].find(x => x.nome === m.por);
+      return { id: m.em + '|' + i, por: m.por, pessoa: pessoa(p || { uid: '', nome: m.por }), quando: quando(m.em), texto: m.texto, retorno: m.retorno };
+    }),
     parecer, setParecer,
     maiorParecer: d.MAIOR_PARECER,
     escrevendo: ocupado === 'parecer',

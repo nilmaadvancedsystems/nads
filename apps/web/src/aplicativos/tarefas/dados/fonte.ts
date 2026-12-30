@@ -33,7 +33,7 @@ import { criarCartasFiscalFirestore } from './cartasFiscal.firestore';
 import { criarCaixaMemoria, type RepoCaixa } from './caixa';
 import { criarCaixaFirestore } from './caixa.firestore';
 import { criarHonorariosMemoria, type RepoHonorarios } from './honorarios';
-import { criarBoletosMemoria, type RepoBoletos } from './boletos';
+import { criarBoletosMemoria, whatsappDoBoleto, type RepoBoletos } from './boletos';
 import { criarHonorariosFirestore } from './honorarios.firestore';
 import { criarContasPagarMemoria, type RepoContasPagar } from './contasPagar';
 import { criarCarteiraMemoria, type RepoCarteira } from './carteira';
@@ -565,7 +565,7 @@ let honorarios: RepoHonorarios | null = null;
 let boletos: RepoBoletos | null = null;
 /** O lote de boletos de honorários (10/11/2026): no banco, financeiroBoletos; nos exemplos, nada grava. */
 export function repoDeBoletos(): RepoBoletos {
-  if (!boletos) boletos = noBanco ? criarBoletosFirestore(quemPede, emailsDoContrato) : criarBoletosMemoria();
+  if (!boletos) boletos = noBanco ? criarBoletosFirestore(quemPede, emailsDoContrato, whatsappDoContrato) : criarBoletosMemoria();
   return boletos;
 }
 
@@ -581,6 +581,11 @@ async function emailsDoContrato(c: financeiro.ContratoDeHonorario): Promise<stri
   const doNads = [cad?.contato?.email || '', ...(cad?.contato?.outrosEmails || [])];
   const todos = doNads.some(x => x.trim()) ? doNads : [(await contatosDoEntregas()).get(codigo)?.email || ''];
   return financeiro.separarEmails(todos.join(' ')).filter(financeiro.emailValido);
+}
+
+/** O WhatsApp do cliente do boleto (30/12/2026), das listas que a tela já lê: '' = falta; null = não deu para saber. */
+async function whatsappDoContrato(c: financeiro.ContratoDeHonorario): Promise<string | null> {
+  return whatsappDoBoleto(c, repoDoCadastro().todos(), await clientesDoEntregas());
 }
 
 export function repoDeHonorarios(): RepoHonorarios {

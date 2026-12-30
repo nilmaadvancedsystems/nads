@@ -201,6 +201,10 @@ export interface RepoAreaCliente {
   baixarDocumentoDp(token: string, id: string): Promise<{ nome: string; arquivo: Blob } | null>;
   /** as notas emitidas de um mês da empresa (o relatório do dia; resumo/notas-{código}-{mês}); null = ainda não chegou */
   notasDoMes(token: string, codigo: number, mes: string): Promise<ac.NotaDoRelatorio[] | null>;
+  /** as notas de entrada do mês com a destinação de cada uma (30/12/2026; resumo/entradas-{código}-{mês}); null = não há */
+  entradasDoMes(token: string, codigo: number, mes: string): Promise<ac.EntradasDoMes | null>;
+  /** guarda a destinação das notas que mudaram (cada nota inteira; sem partes, volta a ficar sem destino). Erro: joga um Error em português */
+  destinarNotas(token: string, codigo: number, mes: string, mudou: ac.DestinosDoMes): Promise<void>;
   /** os lançamentos do mês pelos extratos (13/11/2026; resumo/extrato-{código}-{mês}); null = ainda não chegou */
   extratoDoMes(token: string, codigo: number, mes: string): Promise<{ lancamentos: ac.LancamentoDoCliente[]; cortados: number } | null>;
   /** a DANFE da nota (12/11/2026): pede ao robô pela caixa dos chamados e espera o PDF no espelho; ou o porquê de não vir */

@@ -155,8 +155,62 @@ function sinaisDeMuitas(alvo: readonly number[], partes: readonly (readonly numb
   return erroDaSoma(alvo, partes, sinais) <= FOLGA ? sinais : null;
 }
 
+const MUITAS_CONTAS = 400;   // até aqui, procura até 4 contas do lado errado (as contas crescem ao quadrado)
+
+/**
+ * Muitas contas novas, cada uma com o sinal do cadastro dela (30/12/2026, a 292: 50 clientes sem saldo anterior, com a primeira
+ * nota em novembro, apareciam credores): começa com todas do lado do grupo (cliente devedor) e procura o menor número de contas
+ * do outro lado, até 4, que fecha a soma em todas as colunas. Dois jeitos com o mesmo número de contas = não dá para saber (null).
+ */
+function sinaisComPoucasDoOutroLado(alvo: readonly number[], partes: readonly (readonly number[])[]): (1 | -1)[] | null {
+  const n = partes.length;
+  if (n > MUITAS_CONTAS) return null;
+  const cent = (x: number) => Math.round((x || 0) * 100);
+  const lado = alvo.map(x => ((x || 0) < 0 ? -1 : 1));
+  const base = partes.map(p => (p.reduce((t, x, c) => t + lado[c] * (x || 0), 0) < 0 ? -1 : 1) as 1 | -1);
+  // quanto cada conta tira da soma quando passa para o outro lado
+  const troca = partes.map((p, i) => alvo.map((_, c) => 2 * base[i] * cent(p[c])));
+  const sobra = alvo.map((x, c) => partes.reduce((t, p, i) => t + base[i] * cent(p[c]), 0) - cent(x || 0));
+  const chave = (v: readonly number[]) => v.join('|');
+  const menos = (a: readonly number[], b: readonly number[]) => a.map((x, c) => x - b[c]);
+  const comTrocas = (quais: readonly number[]) => {
+    const s = base.slice();
+    for (const i of quais) s[i] = -s[i] as 1 | -1;
+    return s;
+  };
+  if (sobra.every(x => x === 0)) return base;
+  const deUma = new Map<string, number[]>();
+  troca.forEach((t, i) => { const k = chave(t); deUma.set(k, [...(deUma.get(k) || []), i]); });
+  /** o único jeito, null quando há mais de um, undefined quando não há nenhum */
+  const unico = (achados: readonly number[][]) => {
+    const jeitos = new Map(achados.map(a => { const o = [...a].sort((x, y) => x - y); return [o.join(','), o] as const; }));
+    return jeitos.size === 0 ? undefined : jeitos.size === 1 ? comTrocas([...jeitos.values()][0]) : null;
+  };
+  const uma = unico((deUma.get(chave(sobra)) || []).map(i => [i]));
+  if (uma !== undefined) return uma;
+  const duas = unico(troca.flatMap((t, i) => (deUma.get(chave(menos(sobra, t))) || []).filter(j => j > i).map(j => [i, j])));
+  if (duas !== undefined) return duas;
+  // três e quatro: os pares, casados com uma conta ou com outro par
+  const pares = new Map<string, [number, number][]>();
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const k = chave(troca[i].map((x, c) => x + troca[j][c]));
+    const l = pares.get(k);
+    if (l) l.push([i, j]); else pares.set(k, [[i, j]]);
+  }
+  const tres = unico(troca.flatMap((t, i) => (pares.get(chave(menos(sobra, t))) || []).filter(p => !p.includes(i)).map(p => [i, ...p])));
+  if (tres !== undefined) return tres;
+  const quatro: number[][] = [];
+  for (const [k, ps] of pares) {
+    const outro = pares.get(chave(menos(sobra, k.split('|').map(Number))));
+    if (outro) for (const p of ps) for (const q of outro) if (p[1] < q[0] || (p[0] < q[0] && !q.includes(p[1]))) quatro.push([...p, ...q]);
+  }
+  return unico(quatro) ?? null;
+}
+
 function sinaisDasSoltas(alvo: readonly number[], partes: readonly (readonly number[])[]): (1 | -1)[] | null {
   if (partes.length <= MUITAS) return sinaisEmDuasMetades(alvo, partes);
+  const poucas = sinaisComPoucasDoOutroLado(alvo, partes);
+  if (poucas) return poucas;
   const colunas = alvo.map((_, c) => c);
   const soma = colunas.map(c => partes.reduce((t, p) => t + (p[c] || 0), 0));
   const fora = (base: 1 | -1) => colunas.filter(c => Math.abs((alvo[c] || 0) - base * soma[c]) > FOLGA);

@@ -242,6 +242,40 @@ function CobrancaDiscreta({ vm }: { vm: Vm }) {
   );
 }
 
+/**
+ * A conversa na tarefa concluída (Vitor, 30/12/2026: "nao tem o chat, nem o retorno"): o que cada um escreveu, com o retorno de
+ * quem concluiu marcado, e o campo para responder (só quem é da tarefa; o outro recebe a notificação com o texto).
+ */
+function ConversaDaTarefa({ vm, escreve }: { vm: Vm; escreve: boolean }) {
+  if (!vm.conversa.length && !escreve) return null;
+  const enviar = () => { if (vm.parecer.trim() && !vm.escrevendo) void vm.escreverParecer(); };
+  return (
+    <section className="tdl-conversa" aria-label="Conversa">
+      <h3 className="tdl-conversa-titulo">Conversa</h3>
+      {vm.conversa.length > 0 && (
+        <ol>
+          {vm.conversa.map(m => (
+            <li key={m.id}>
+              <FotoDaPessoa p={m.pessoa} />
+              <div>
+                <p className="tdl-conversa-quem"><b>{m.por}</b>{m.retorno && <span className="tdl-conversa-retorno"><Icone nome="check" />Retorno da conclusão</span>}<span className="fraco">{m.quando}</span></p>
+                <p className="tdl-conversa-texto">{m.texto}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {escreve && (
+        <div className="tdl-conversa-campo" data-sem-foco-inicial>
+          <textarea rows={1} value={vm.parecer} maxLength={vm.maiorParecer} placeholder="Escreva uma mensagem" aria-label="Escreva uma mensagem"
+            onChange={e => vm.setParecer(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviar(); } }} />
+          <button type="button" className="btn btn-primary btn-so-icone" title="Enviar" aria-label="Enviar" disabled={!vm.parecer.trim() || vm.escrevendo} onClick={enviar}><Icone nome="aviao" /></button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** as propriedades da tarefa (a nova e a coluna da esquerda da que existe) */
 function Propriedades({ vm }: { vm: Vm }) {
   const id = useId();
@@ -1065,7 +1099,8 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
         ) : (
           <>
             <div className="registro-corpo">
-              {cobrarLigado && <CobrancaDaTarefa vm={vm} />}
+              {/* na concluída, a cobrança e a resposta estão na conversa; aqui só o que ainda espera o ok */}
+              {cobrarLigado && (!concluida || vm.cobranca?.podeDarOk) && <CobrancaDaTarefa vm={vm} />}
               {deDocumentos && <p className="registro-dica"><Icone nome="clipe" />{vm.documentos.situacao}</p>}
               {/* o que faltou, para contestar o requerer (sem a conversa na janela, o motivo é escrito aqui; 13/11/2026) */}
               {vm.documentos.acoes.some(a => a.id === 'contestar') && (
@@ -1078,6 +1113,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
               {titulo}
               <Descricao vm={vm} />
               <Anexos vm={vm} />
+              {concluida && <ConversaDaTarefa vm={vm} escreve={aberta.podeMudar} />}
               <Propriedades vm={vm} />
               <DatasDaTarefa datas={vm.datas} envio={vm.documentos.ehEnvio} />
               {/* sem a frase da concluída (Vitor, 13/11/2026: "Tarefa concluída: fica só para consulta. remove essa frase") */}

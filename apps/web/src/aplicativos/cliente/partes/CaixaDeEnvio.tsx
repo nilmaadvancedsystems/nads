@@ -5,7 +5,7 @@
 import './caixaDeEnvio.css';
 import { Icone } from '@nads/ui';
 
-export interface AndamentoNaCaixa { /** '11/2026' */ mes: string; total: number; feitos: number; faltam: string[] }
+export interface AndamentoNaCaixa { /** '11/2026' */ mes: string; total: number; feitos: number; faltam: string[]; /** dos que faltam, os que o escritório exige */ obrigatorios?: string[] }
 
 /** A barra do mês: um pedaço por documento, verde o que já foi. */
 export function PassosDoEnvio({ total, feitos }: { total: number; feitos: number }) {
@@ -24,7 +24,9 @@ export function CaixaDeEnvio({ onClick, andamento }: { onClick: () => void; anda
       {botao}
     </button>
   );
-  const { mes, total, feitos, faltam } = andamento;
+  const { mes, total, feitos, faltam, obrigatorios = [] } = andamento;
+  // com obrigatório faltando, só ele aparece: é o que segura o envio
+  const mostra = obrigatorios.length ? obrigatorios : faltam;
   return (
     <button type="button" className={'cli-envio-caixa cli-ini-enviar com-andamento' + (faltam.length ? '' : ' completo')} onClick={onClick}>
       <span className="cli-envio-topo">
@@ -37,9 +39,9 @@ export function CaixaDeEnvio({ onClick, andamento }: { onClick: () => void; anda
       <PassosDoEnvio total={total} feitos={feitos} />
       {faltam.length > 0 && (
         <span className="cli-envio-faltam">
-          <em>Se tiver</em>
-          {faltam.slice(0, A_MOSTRA).map(r => <span key={r}>{r}</span>)}
-          {faltam.length > A_MOSTRA && <span>+{faltam.length - A_MOSTRA}</span>}
+          <em>{!obrigatorios.length ? 'Se tiver' : obrigatorios.length === 1 ? 'Obrigatório' : 'Obrigatórios'}</em>
+          {mostra.slice(0, A_MOSTRA).map(r => <span key={r}>{r}</span>)}
+          {mostra.length > A_MOSTRA && <span>+{mostra.length - A_MOSTRA}</span>}
         </span>
       )}
     </button>

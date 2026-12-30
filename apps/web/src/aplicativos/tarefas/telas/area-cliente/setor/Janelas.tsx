@@ -119,6 +119,28 @@ function Distribuicao({ d }: { d: NonNullable<ReturnType<typeof useArquivoAberto
   );
 }
 
+const reais = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** A destinação das notas de entrada: o que o cliente marcou em cada nota, com o valor e os itens. */
+function Destinos({ d }: { d: NonNullable<ReturnType<typeof useArquivoAberto>['destinos']> }) {
+  const totais = ac.DESTINOS_DA_NOTA.map(x => ({ rotulo: x.rotulo, valor: d.linhas.filter(l => l.destino === x.rotulo).reduce((s, l) => s + l.valor, 0) })).filter(t => t.valor > 0);
+  return (
+    <>
+      <p className="hint">{d.prontas} de {d.notas} {d.notas === 1 ? 'nota' : 'notas'} com destino · {totais.map(t => t.rotulo + ' R$ ' + reais(t.valor)).join(' · ')}</p>
+      <div className="table-wrap">
+        <table className="table-compact setor-destinos">
+          <thead><tr><th>Nota</th><th>Fornecedor</th><th>Destino</th><th>Itens</th><th className="num">Valor</th></tr></thead>
+          <tbody>
+            {d.linhas.map((l, i) => (
+              <tr key={i}><td>{l.numero}<br /><span className="hint">{l.data.split('-').reverse().join('/')}</span></td><td>{l.fornecedor}</td><td><b>{l.destino}</b></td><td>{l.itens || 'A nota toda'}</td><td className="num">R$ {reais(l.valor)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 /** O arquivo recebido: a janela de arquivo da Área do Cliente (o PDF em páginas), com o Aprovar e o Recusar no alto. */
 export function JanelaDoArquivoRecebido({ vm, soVer }: { vm: ReturnType<typeof useArquivoAberto>; /** o documento é de outro setor: quem confere é ele */ soVer?: string }) {
   const r = vm.aberto!, p = vm.previa;
@@ -144,6 +166,7 @@ export function JanelaDoArquivoRecebido({ vm, soVer }: { vm: ReturnType<typeof u
             {decisao}<button type="button" className="btn btn-outline" onClick={vm.fechar}>Fechar</button>
           </>}>
           {vm.distribuicao ? <Distribuicao d={vm.distribuicao} />
+            : vm.destinos ? <Destinos d={vm.destinos} />
             : vm.teste ? <p className="hint">Nos dados de teste não há arquivo de verdade para abrir. O Aprovar e o Recusar funcionam, só nesta tela.</p>
             : !p || p.estado === 'buscando' ? <p className="hint" role="status"><span className="btn-spinner" aria-hidden="true" /> {p?.texto || 'Buscando o arquivo no Drive…'}</p>
             : <p className="hint registro-dica-erro" role="alert">{p.texto}</p>}
@@ -188,7 +211,7 @@ function EnviarImpostos({ vm }: { vm: ReturnType<typeof useEnviarDoSetor> }) {
                 <b title={x.nome}>{x.nome}</b>
                 {x.problema ? <span className="fraco registro-dica-erro">{x.problema}</span>
                   : x.lendo ? <span className="fraco">Lendo a guia…</span>
-                    : x.enviado ? <span className="fraco">{[x.empresa && x.empresa.codigo + ' · ' + x.empresa.nome, x.aviso || x.guia].filter(Boolean).join(' · ')}</span>
+                    : x.enviado ? <span className="fraco">{[x.empresa && x.empresa.codigo + ' · ' + x.empresa.nome, x.aviso || x.guia, x.conferir].filter(Boolean).join(' · ')}</span>
                       : <>
                           {x.guia && <span className="fraco">{x.guia}</span>}
                           {x.subindo ? <span className="fraco">{x.empresa?.codigo} · {x.empresa?.nome}</span>
@@ -196,7 +219,7 @@ function EnviarImpostos({ vm }: { vm: ReturnType<typeof useEnviarDoSetor> }) {
                           {x.erro && <span className="fraco registro-dica-erro" role="alert">{x.erro}</span>}
                         </>}
               </div>
-              {x.enviado ? <Selo tom={x.aviso ? 'aviso' : 'ok'}>{x.aviso ? 'Só no Drive' : 'Enviado'}</Selo>
+              {x.enviado ? <Selo tom={x.aviso || x.conferir ? 'aviso' : 'ok'}>{x.aviso ? 'Só no Drive' : x.conferir ? 'Confira' : 'Enviado'}</Selo>
                 : x.subindo ? <span className="btn-spinner" role="status" aria-label="Enviando" />
                   : <button type="button" className="janela-x" aria-label={'Tirar ' + x.nome} title="Tirar" disabled={vm.ocupado} onClick={() => v.tirar(x.arquivo)}><Icone nome="x" width={16} height={16} /></button>}
             </li>

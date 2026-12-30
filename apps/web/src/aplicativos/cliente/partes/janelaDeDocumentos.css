@@ -18,9 +18,7 @@
 .cli-app .cli-docs-clip:hover{background:var(--cli-passa);}
 .cli-app .cli-docs-item label.cli-docs-clip:focus-within{outline:2px solid var(--accent);outline-offset:2px;}
 .cli-app .cli-docs-dist{display:flex;flex-direction:column;gap:12px;padding:8px 4px 16px;}
-.cli-app .cli-docs-nao{display:flex;align-items:center;gap:8px;font-size:14.5px;cursor:pointer;}
-.cli-app .cli-docs-nao input{width:18px;height:18px;accent-color:var(--accent);}
-.cli-app .cli-docs-campos{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.cli-app .cli-docs-campos{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;}
 .cli-app .cli-docs-campos input[type="text"]{width:132px;}
 .cli-app .cli-docs-campos .campo-reais{width:170px;min-height:40px;padding:0 12px;border-radius:8px;background:#fff;}
 .cli-app .cli-docs-campos .campo-reais input[type="text"]{width:100%;min-width:0;padding:0 0 0 6px;font-size:14px;}
@@ -84,3 +82,35 @@
 .cli-app.cli-rec.cli-docs > footer .cli-docs-contabilidade.cli-docs-branco{background:var(--surface);border:1px solid var(--border);}
 .cli-app.cli-rec.cli-docs > footer .cli-docs-contabilidade.cli-docs-branco:hover:not(:disabled){border-color:var(--ink-muted);}
 @media (max-width:520px){.cli-app.cli-rec.cli-docs > footer .cli-docs-contabilidade{order:-1;flex:1 0 100%;}}
+
+/* a distribuição de lucro (30/12/2026: "ficou confuso"): a pergunta, o formulário ou o que foi mandado, um de cada vez */
+.cli-app .cli-docs-dist > p:not(.cli-rec-erro){margin:4px 0 0;font-size:16px;}
+.cli-app .cli-docs-pergunta{display:flex;gap:8px;}
+.cli-app .cli-docs-pergunta .cli-q-pilula{min-height:44px;min-width:132px;border:1px solid var(--border);background:var(--surface);}
+.cli-app .cli-docs-pergunta .cli-q-pilula:hover{border-color:var(--ink-muted);}
+.cli-app .cli-docs-campo{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.cli-app .cli-docs-campo > span:first-child{color:var(--ink-muted);font-size:13px;}
+.cli-app .cli-docs-campos :is(input,button):not(.cli-docs-tirar),.cli-app .cli-docs-campos .campo-reais{min-height:44px;height:44px;box-sizing:border-box;}
+.cli-app .cli-docs-campos .campo-reais input{height:auto;min-height:0;}
+.cli-app .cli-docs-tirar{display:flex;align-items:center;justify-content:center;width:36px;height:40px;padding:0;border:0;background:none;color:var(--ink-muted);cursor:pointer;}
+.cli-app .cli-docs-botoes{align-items:center;}
+.cli-app .cli-docs-botoes em{display:inline-flex;flex:1;align-items:center;gap:6px;font-style:normal;font-size:14px;color:var(--ink-muted);}
+.cli-app .cli-docs-dist > .cli-docs-botoes em:has(svg){color:var(--success);font-weight:600;}
+.cli-app .cli-docs-lucros li{display:flex;align-items:center;gap:16px;min-height:52px;border-bottom:1px solid var(--cli-linha);font-size:15px;}
+.cli-app .cli-docs-lucros li > .cli-docs-logo{margin:0;}
+.cli-app .cli-docs-lucros li > span:not(.cli-docs-logo){display:flex;flex:1;flex-direction:column;}
+.cli-app .cli-docs-lucros small{color:var(--ink-muted);font-size:13px;}
+.cli-app .cli-docs-lucros b{font-weight:600;font-variant-numeric:tabular-nums;}
+/* o andamento de cada arquivo (30/12/2026) */
+.cli-app .cli-docs-arquivos li em{display:inline-flex;flex:none;align-items:center;gap:5px;font-style:normal;font-size:13px;color:var(--success);white-space:nowrap;}
+.cli-app .cli-docs-subindo li{flex-wrap:wrap;}
+.cli-app .cli-docs-subindo li:is(.esperando,.enviando) em{color:var(--ink-muted);}
+.cli-app .cli-docs-subindo li em .btn-spinner{width:13px;height:13px;}
+.cli-app .cli-docs-subindo li.erro > span{color:var(--ink);white-space:normal;}
+.cli-app .cli-docs-subindo li.erro small{display:block;color:var(--accent);font-size:13px;}
+.cli-app .cli-docs-arquivos li > .cli-docs-barra{flex:1 0 100%;height:4px;margin-bottom:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent);}
+.cli-app .cli-docs-barra i{display:block;height:100%;border-radius:inherit;background:var(--success);transition:width .25s ease;}
+@media (max-width:520px){.cli-app .cli-docs-pergunta .cli-q-pilula{flex:1;min-width:0;}}
+/* o que o escritório exige antes do "Enviar para a contabilidade" (30/12/2026) */
+.cli-app .cli-docs i.cli-docs-obrigatorio,.cli-app.cli-docs i.cli-docs-obrigatorio{margin-left:8px;color:var(--accent);font-size:13px;font-style:normal;font-weight:500;}
+.cli-app .cli-rec-nome small.cli-docs-obrigatorio{color:var(--accent);}

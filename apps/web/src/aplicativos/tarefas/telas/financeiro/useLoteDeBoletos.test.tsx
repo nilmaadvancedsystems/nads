@@ -2,22 +2,22 @@
 // Subir de novo os mesmos PDFs não põe o boleto em dobro, e a falha no meio diz quantos entraram.
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { financeiro } from '@nads/core';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLoteDeBoletos } from './useLoteDeBoletos';
 
 const LINHA = '00190000090123456789701234567897512340000015075';
-const { toast, repo, textos } = vi.hoisted(() => ({
-  toast: vi.fn(), textos: { ler: (_b: Uint8Array): string => '' },
+const { toast, modal, cena, repo, textos } = vi.hoisted(() => ({
+  toast: vi.fn(), modal: vi.fn(async (_j: unknown): Promise<boolean> => true), cena: { contratos: [] as unknown[], diretor: false }, textos: { ler: (_b: Uint8Array): string => '' },
   repo: {
     exemplos: false, pdfInteiro: async (id: string) => id !== 'semPdf', lista: [] as unknown[], adicionar: vi.fn(), excluirVarios: vi.fn(), emailsDoContrato: async () => [],
     boletos: () => ({ carregada: true, erro: '', lista: repo.lista }), whatsappLigado: () => ({ carregado: true, ligado: false, liberado: false }),
   } as Record<string, unknown> & { lista: unknown[]; adicionar: ReturnType<typeof vi.fn>; excluirVarios: ReturnType<typeof vi.fn> },
 }));
 const VAZIA = { carregada: true, erro: '', lista: [] };
-vi.mock('@nads/ui', () => ({ useRetorno: () => ({ toast, modal: async () => true }) }));
+vi.mock('@nads/ui', () => ({ useRetorno: () => ({ toast, modal }) }));
 vi.mock('../../casca/operador', () => ({ useOperador: () => ({ operador: { nome: 'Ana' } }) }));
-vi.mock('../../casca/navegacao', () => ({ temNivelDiretor: () => false }));
-vi.mock('../../dados/repo', () => ({ useBoletos: () => repo, useHonorarios: () => ({ contratos: () => VAZIA, recebimentos: () => VAZIA }) }));
+vi.mock('../../casca/navegacao', () => ({ temNivelDiretor: () => cena.diretor }));
+vi.mock('../../dados/repo', () => ({ useBoletos: () => repo, useHonorarios: () => ({ contratos: () => ({ ...VAZIA, lista: cena.contratos }), recebimentos: () => VAZIA }) }));
 vi.mock('../../dados/fonte', () => ({ dadosDaEmpresaNoEntregas: async () => new Map(), empresasNovas: () => [], repoDoCadastro: () => ({ todos: () => ({ porId: new Map() }) }) }));
 vi.mock('./EscolhaDaViaDoBoleto', () => ({ EscolhaDaViaDoBoleto: () => null }));
 vi.mock('./useJanelaDaContaAPagar', () => ({ textoDoPdf: async (b: Uint8Array) => textos.ler(b) }));
@@ -78,4 +78,53 @@ it('o que deu erro ou ficou sem o PDF inteiro pode subir de novo, para consertar
     await subir([arquivo('mesmo.pdf', LINHA)]);
     expect(subidos()).toEqual(['mesmo.pdf']);
   }
+});
+
+// 30/12/2026: só pelo WhatsApp, o cliente sem o telefone ia para a fila e voltava com erro; agora a janela diz antes
+describe('o disparo pelo WhatsApp', () => {
+  const contrato = (id: string, codigo: string, nome: string) => ({ id, clienteId: '', codigo, nome, cnpj: '', valor: 0, ativo: true, criadoEm: '', criadoPor: '' });
+  const doCliente = (id: string, contratoId: string) => guardado({ id, contratoId, vencimento: '2099-01-10', destinatarios: ['a@exemplo.com.br'] });
+  const disparar = vi.fn(async (_b: { id: string }[], _v: string) => undefined);
+  let semWhatsapp: string[] = [];
+  /** a pessoa escolhe a via e confirma */
+  const escolher = (via: string) => modal.mockImplementation(async j => {
+    const { props } = (j as { corpo: { props: { semWhatsapp: string[]; aoMudar: (v: string) => void } } }).corpo;
+    semWhatsapp = props.semWhatsapp;
+    props.aoMudar(via);
+    return true;
+  });
+  const pedir = async () => { const { result } = renderHook(() => useLoteDeBoletos()); await act(() => result.current.disparar()); };
+  const mandados = () => disparar.mock.calls.map(([bs, via]) => [bs.map(b => b.id), via]);
+  const whatsapps: Record<string, string | null> = { h1: '5538999990001', h2: '', h3: null };
+  beforeEach(() => {
+    disparar.mockClear();
+    cena.diretor = true;
+    cena.contratos = [contrato('h1', '901', 'Alfa'), contrato('h2', '902', 'Beta'), contrato('h3', '903', 'Gama')];
+    Object.assign(repo, { disparar, whatsappLigado: () => ({ carregado: true, ligado: true, liberado: false }), whatsappDoContrato: async (c: { id: string }) => whatsapps[c.id] });
+  });
+
+  it('diz quem está sem WhatsApp; esse fica de fora, e o que não deu para conferir vai', async () => {
+    repo.lista = [doCliente('b1', 'h1'), doCliente('b2', 'h2'), doCliente('b3', 'h3')];
+    escolher('whatsapp');
+    await pedir();
+    expect(semWhatsapp).toEqual(['Beta']);
+    expect(mandados()).toEqual([[['b1', 'b3'], 'whatsapp']]);
+    expect(toast).toHaveBeenLastCalledWith('1 boleto não foi: sem WhatsApp no cadastro (Empresas › Contato).');
+  });
+
+  it('nos dois, o sem WhatsApp vai pelo e-mail', async () => {
+    repo.lista = [doCliente('b1', 'h1'), doCliente('b2', 'h2')];
+    escolher('ambos');
+    await pedir();
+    expect(semWhatsapp).toEqual(['Beta']);
+    expect(mandados()).toEqual([[['b1', 'b2'], 'ambos']]);
+  });
+
+  it('só com quem está sem WhatsApp, nada vai para a fila', async () => {
+    repo.lista = [doCliente('b2', 'h2')];
+    escolher('whatsapp');
+    await pedir();
+    expect(disparar).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenLastCalledWith('Beta está sem WhatsApp no cadastro (Empresas › Contato): nada foi enviado.');
+  });
 });

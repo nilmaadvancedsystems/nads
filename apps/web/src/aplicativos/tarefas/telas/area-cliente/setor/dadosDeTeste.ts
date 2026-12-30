@@ -134,6 +134,11 @@ export function dadosDeTeste(cenario: CenarioDeTeste, agora: Date): DadosDeTeste
   ] : [
     // 9101: chegou quase tudo hoje e nada foi conferido; falta o Itaú
     recebido(9101, daRelacao('entradas', '312 arquivos.zip'), 'nota', ha(0, 5), { tamanho: 4_800_000 }),
+    { ...recebido(9101, ac.nomeDoDestinoDasNotas(mes), 'nota', ha(0, 5), { tamanho: 0, pastaDrive: '', arquivoDrive: '', notasDoMes: 3, notasDestinadas: 2, destinos: [
+      { fornecedor: 'Distribuidora Central Ltda', numero: '700', data: mes + '-28', destino: 'Revenda', valor: 1240, itens: 'Camiseta básica' },
+      { fornecedor: 'Distribuidora Central Ltda', numero: '700', data: mes + '-28', destino: 'Consumo', valor: 2021.9, itens: 'Calça jeans, Detergente neutro 5L' },
+      { fornecedor: 'Papelaria do Centro', numero: '701', data: mes + '-26', destino: 'Consumo', valor: 279.9, itens: '' },
+    ] }), id: 'teste-destinos' },
     recebido(9101, daRelacao('saidas', 'notas de saida.zip'), 'nota', ha(0, 5)),
     recebido(9101, daRelacao('extrato-sicoob', 'extrato sicoob.pdf'), 'extrato', ha(0, 5)),
     recebido(9101, daRelacao('comprovantes-sicoob', 'comprovantes sicoob.pdf'), 'comprovante', ha(0, 5)),

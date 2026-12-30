@@ -156,7 +156,7 @@ export function areaDeExemplo(hoje: Date): EstadoDaArea {
       { id: 'p2', tipo: 'DCTFWeb', nome: 'INSS da folha (DCTFWeb)', competencia: ac.competenciaDoMesDeVencimento(mesDe(emDias(hoje, -28))), valor: 1980.3, pagoEm: br(emDias(hoje, -28)), temComprovante: true },
     ],
     documentos: documentosDeExemplo(hoje),
-    relacao: { segmentos: ['comercio', 'servico'], bancos: [{ id: 'bb', marca: 'banco-do-brasil', nome: 'Banco do Brasil' }, { id: demo.BANCO_DEMO.id, marca: 'sicoob', nome: 'Sicoob' }], desmarcados: [], conferidos: [] },
+    relacao: { segmentos: ['comercio', 'servico'], bancos: [{ id: 'bb', marca: 'banco-do-brasil', nome: 'Banco do Brasil' }, { id: demo.BANCO_DEMO.id, marca: 'sicoob', nome: 'Sicoob' }], desmarcados: [], obrigatorios: ['saidas', 'extrato-bb', 'extrato-' + demo.BANCO_DEMO.id], conferidos: [] },
     certificado: { tipo: 'A1', titular: 'PERSONALY COMPANY LTDA', validoAte: iso(emDias(hoje, 25)) },
     pessoal: pessoalDeExemplo(hoje), documentosDp: documentosDpDeExemplo(hoje), faturamento: faturamentoDeExemplo(hoje), logo: LOGO_DE_EXEMPLO,
     danfes: [
@@ -282,6 +282,23 @@ const LOGO_DE_EXEMPLO = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://
 
 /** Uma chave de exemplo: MG, out/2026, o CNPJ de exemplo, o modelo e o número no lugar certo (o resto zerado). */
 const chaveDeExemplo = (modelo: string, numero: number) => '31' + '2610' + '00000000000191' + modelo + '001' + String(numero).padStart(9, '0') + '1' + '00000000' + '0';
+
+/** As notas de entrada de exemplo, com os produtos (30/12/2026): fornecedores e valores inventados. */
+function entradasDeExemplo(mes: string): ac.NotaDeEntrada[] {
+  const fornecedores: [string, [string, number][]][] = [
+    ['DISTRIBUIDORA CENTRAL LTDA', [['CAMISETA BASICA ALGODAO', 1240], ['CALCA JEANS SLIM', 1890.5], ['DETERGENTE NEUTRO 5L', 86.4]]],
+    ['PAPELARIA DO CENTRO', [['PAPEL A4 CX 10 RESMAS', 279.9]]],
+    ['TECIDOS BOM FIO SA', [['TECIDO VISCOSE ESTAMPADA', 2310], ['LINHA DE COSTURA 120', 148.7], ['ZIPER 20CM PRETO', 96]]],
+    ['ATACADO NORTE DE CONFECCOES', [['VESTIDO MIDI', 960], ['SAIA PLISSADA', 720], ['BLUSA CROPPED', 540], ['CINTO COURO', 310], ['MEIA CANO CURTO', 120]]],
+    ['LIMPA BEM PRODUTOS DE LIMPEZA', [['SABAO EM PO 5KG', 64.5], ['AGUA SANITARIA 5L', 38]]],
+    ['EMBALAGENS RAPIDAS ME', [['SACOLA KRAFT M', 415]]],
+  ];
+  return Array.from({ length: 13 }, (_, i) => {
+    const [fornecedor, itens] = fornecedores[i % fornecedores.length];
+    const valor = Math.round((itens.reduce((s, x) => s + x[1], 0) + (i % 3 ? 0 : 45)) * 100) / 100;
+    return { chave: chaveDeExemplo('55', 700 + i), data: String(28 - i * 2).padStart(2, '0') + '/' + mes.slice(5, 7) + '/' + mes.slice(0, 4), numero: String(700 + i), fornecedor, valor, itens: itens.map(([nome, v]) => ({ nome, valor: v })) };
+  });
+}
 
 /** As notas de exemplo do relatório do dia: a venda de cada dia em notas (o atacado em NF-e, o balcão em NFC-e). */
 function notasDoDiaDeExemplo(n: ac.NotasDoMes): ac.NotaDoRelatorio[] {
@@ -510,6 +527,7 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
     estados.set(token, f(atual));
     ouvintes.get(token)?.forEach(o => o());
   };
+  const destinosDeExemplo = new Map<string, ac.DestinosDoMes>();
   let proximo = 100;
   // o id não repete nem depois de recarregar (o que foi para a ponte do exemplo continua lá)
   const novoId = (letra: string) => letra + Date.now().toString(36) + proximo++;
@@ -534,7 +552,11 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
     },
     async enviar(token, tipo, arquivos) {
       const recebidoEm = agora().toISOString();
-      const novos = arquivos.map(a => ({ id: novoId('e'), nome: a.name, tipo, tamanho: a.size, recebidoEm }));
+      await new Promise(r => setTimeout(r, 500));
+      const novos = await Promise.all(arquivos.map(async a => {
+        const distribuicao = ac.distribuicaoDoArquivo(a.name) ? ac.lancamentosDoPdf(new TextDecoder('latin1').decode(await a.arrayBuffer())) : [];
+        return { id: novoId('e'), nome: a.name, tipo, tamanho: a.size, recebidoEm, ...(distribuicao.length ? { distribuicao } : {}) };
+      }));
       mudar(token, e => ({ ...e, envios: [...novos, ...e.envios] }));
       if (ligado(token)) ponteDaAreaDeExemplo.mudar(p => ({ ...p, arquivos: [...novos, ...p.arquivos] }));
     },
@@ -616,6 +638,16 @@ export function criarRepoAreaClienteMemoria(agora: () => Date = () => new Date()
     async notasDoMes(token, codigo, mes) {
       const m = de(token)?.faturamento?.empresas.find(e => e.codigo === codigo)?.meses.find(x => x.competencia === mes);
       return m?.notasDoMes ? notasDoDiaDeExemplo(m.notasDoMes) : null;
+    },
+    async entradasDoMes(token, codigo, mes) {
+      if (!de(token)) return null;
+      const notas = entradasDeExemplo(mes);
+      return { notas, destinos: ac.juntarDestinos(notas, {}, destinosDeExemplo.get(token + codigo + mes) ?? {}) };
+    },
+    async destinarNotas(token, codigo, mes, mudou) {
+      await new Promise(r => setTimeout(r, 500));
+      const k = token + codigo + mes;
+      destinosDeExemplo.set(k, ac.juntarDestinos(entradasDeExemplo(mes), destinosDeExemplo.get(k) ?? {}, mudou));
     },
     async baixarDocumentoDp(token, id) {
       const d = de(token)?.documentosDp.find(x => x.id === id);

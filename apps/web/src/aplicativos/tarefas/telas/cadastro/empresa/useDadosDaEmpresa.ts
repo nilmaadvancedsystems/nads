@@ -366,7 +366,7 @@ export function useDadosDaEmpresa(rota: string) {
       const novo = empresas.cadastro.definirLembreteDeVencimento(c.cadastro, escolha, c.por, new Date());
       if (novo !== c.cadastro) c.salvar(novo);
     },
-    /** o e-mail e o WhatsApp da empresa (Vitor, 07/10/2026): para onde o Mandei manda as perguntas de Clientes e Fornecedores */
+    /** o e-mail e o WhatsApp da empresa (Vitor, 07/10/2026) */
     email: c.cadastro.contato?.email || '',
     whatsapp: c.cadastro.contato?.whatsapp || '',
     /** abrir a conversa no WhatsApp do nads (19/12/2026); null = sem o botão (não usa o WhatsApp ou sem número no cadastro) */

@@ -22,6 +22,10 @@ interface Regra {
 }
 
 const sem = (s: string) => s.trim();
+const PARECER = 'Escreveu um parecer';
+
+/** A leva tem algo que a pessoa escreveu ou a conclusão da tarefa (a notificação diz isso, com o texto, para todos). */
+export const dizOQueEscreveu = (textos: readonly string[]): boolean => textos.some(t => t === PARECER || /^Concluiu |^Mudou o status de .+ para Concluída$/.test(t));
 
 const REGRAS: readonly Regra[] = [
   { peso: 1, re: /^Concluiu (a tarefa|pela Rota.*)$/, um: m => ({ acao: 'concluiu', detalhe: m[1].startsWith('pela Rota') ? 'Pela Rota: ' + sem(m[1].replace(/^pela Rota:?/, '')) : '' }) },
@@ -82,11 +86,16 @@ export function fraseDaAtualizacao(textos: readonly string[], pareceres: readonl
   let detalhe = iguais.length > 1 && principal.regra.varios
     ? iguais.map(x => principal.regra.um(x.texto.match(principal.regra.re)!).detalhe || '').filter(Boolean).join(', ')
     : um.detalhe || '';
-  if (principal.regra.re.source === '^Escreveu um parecer$') {
-    const p = [...pareceres].reverse().find(x => !x.tipo && (!por || x.por === por));
-    if (p) detalhe = '“' + p.texto.replace(/\s+/g, ' ').trim() + '”';
-  }
   const ficam = new Set(principal.regra.varios ? iguais.map(x => x.texto) : [principal.texto]);
+  // o que a pessoa escreveu aparece por inteiro, também ao concluir (Vitor, 30/12/2026: "o que fulano precisa saber, coloque na
+  // parte da tarefa concluida e nas notificacoes"), no lugar da linha "Escreveu um parecer"
+  if (textos.includes(PARECER)) {
+    const p = [...pareceres].reverse().find(x => !x.tipo && (!por || x.por === por));
+    if (p) {
+      detalhe = [detalhe, '“' + p.texto.replace(/\s+/g, ' ').trim() + '”'].filter(Boolean).join(' · ');
+      ficam.add(PARECER);
+    }
+  }
   return { acao, depois: um.depois || '', detalhe, outros: textos.filter(t => !ficam.has(t)) };
 }
 

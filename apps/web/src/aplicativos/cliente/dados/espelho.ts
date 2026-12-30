@@ -413,7 +413,7 @@ export function lerRecibo(id: string, x: unknown): ac.ReciboDeEnvio | null {
   const recusa = objeto(e.recusa);
   // a aprovação do escritório (27/11/2026: "Conferido e cliente vê"), que o robô da nuvem anota no recibo
   const aprovado = objeto(e.aprovado);
-  return ac.reciboDoEnvio({ id, nome: texto(e.nome), tipo: texto(e.tipo), tamanho, recebidoEm: instante(e.recebidoEm), ...(recusa ? { recusa: { motivo: texto(recusa.motivo), em: instante(recusa.em) } } : {}), ...(aprovado ? { aprovado: { em: instante(aprovado.em) } } : {}) });
+  return ac.reciboDoEnvio({ id, nome: texto(e.nome), tipo: texto(e.tipo), tamanho, recebidoEm: instante(e.recebidoEm), ...(Array.isArray(e.distribuicao) ? { distribuicao: e.distribuicao.map(l => ({ data: texto(objeto(l)?.data), valor: texto(objeto(l)?.valor), banco: texto(objeto(l)?.banco) })) } : {}), ...(recusa ? { recusa: { motivo: texto(recusa.motivo), em: instante(recusa.em) } } : {}), ...(aprovado ? { aprovado: { em: instante(aprovado.em) } } : {}) });
 }
 
 /** chamados/{id}: { id, tipo, titulo, situacao, mensagens: [{ de, autor, texto, em }] } (do escritório, o primeiro nome de quem respondeu ou "Escritório"). */

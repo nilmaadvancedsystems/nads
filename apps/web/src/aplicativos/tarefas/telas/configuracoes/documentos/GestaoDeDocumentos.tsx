@@ -77,13 +77,14 @@ function Empresa({ vm, l }: { vm: Vm; l: Vm['linhas'][number] }) {
           {vm.segmentos.map(s => <Marca key={s.id} on={l.segmentos.includes(s.id)} rotulo={s.rotulo} onClick={() => vm.alternarSegmento(l, s.id)} />)}
         </span>
       </div>
+      <Legenda />
       {l.blocos.filter(b => b.id !== 'outros').map(b => (
         <div key={b.id} className="gd-bloco">
           <span className="gd-nome">{b.id.startsWith('banco-') ? <LogoBanco banco={b.marca ?? ''} cor /> : <Icone nome={ICONES[b.id] ?? 'fileText'} />}{b.nome}</span>
           <span className="gd-opcoes" role="group" aria-label={b.nome}>
             {b.opcoes.map(o => (nomes && o.marcado && ac.podeRenomearNaRelacao(o)
               ? <Nome key={o.id} atual={o.curto ?? o.rotulo} salvar={n => vm.renomear(l, o, n)} />
-              : <Marca key={o.id} on={o.marcado} rotulo={b.opcoes.length === 1 ? 'Pedir todo mês' : o.curto ?? o.rotulo} onClick={() => vm.marcar(l, o)} />))}
+              : <Documento key={o.id} pedido={ac.pedidoDoItem(o)} rotulo={b.opcoes.length === 1 ? 'Pedir todo mês' : o.curto ?? o.rotulo} mudar={p => vm.pedir(l, o, p)} />))}
           </span>
         </div>
       ))}
@@ -100,7 +101,11 @@ function Empresa({ vm, l }: { vm: Vm; l: Vm['linhas'][number] }) {
         <span className="gd-opcoes" role="group" aria-label="Outros documentos">
           {l.blocos.find(b => b.id === 'outros')?.opcoes.map(o => (nomes
             ? <Nome key={o.id} atual={o.rotulo} salvar={n => vm.renomear(l, o, n)} />
-            : <button key={o.id} type="button" className="chip-f on gd-proprio" title={'Tirar ' + o.rotulo} aria-label={'Tirar ' + o.rotulo} onClick={() => { void vm.marcar(l, o); }}>{o.rotulo}<Icone nome="x" /></button>))}
+            : <span key={o.id} className="gd-proprio">
+              {/* o próprio some da lista quando sai: o clique só troca opcional e obrigatório, e o x tira */}
+              <Documento pedido={ac.pedidoDoItem(o)} rotulo={o.rotulo} mudar={p => vm.pedir(l, o, p === 'nao' ? 'opcional' : p)} />
+              <button type="button" className="gd-tirar" title={'Tirar ' + o.rotulo} aria-label={'Tirar ' + o.rotulo} onClick={() => { void vm.pedir(l, o, 'nao'); }}><Icone nome="x" /></button>
+            </span>))}
           <NovoDocumento criar={n => vm.criar(l, n)} />
         </span>
       </div>
@@ -110,6 +115,17 @@ function Empresa({ vm, l }: { vm: Vm; l: Vm['linhas'][number] }) {
 
 const Marca = ({ on, rotulo, onClick }: { on: boolean; rotulo: string; onClick: () => void }) => (
   <button type="button" className={'chip-f' + (on ? ' on' : '')} aria-pressed={on} onClick={onClick}>{rotulo}</button>
+);
+
+const PEDIDO: Record<ac.PedidoNaRelacao, string> = { nao: 'não pede', opcional: 'opcional', obrigatorio: 'obrigatório' };
+/** Cada clique muda o pedido: branco, opcional e obrigatório, este todo em vermelho (30/12/2026: "deixa clicar 3 vezes"). */
+const Documento = ({ pedido, rotulo, mudar }: { pedido: ac.PedidoNaRelacao; rotulo: string; mudar: (p: ac.PedidoNaRelacao) => unknown }) => (
+  <button type="button" className={'chip-f' + (pedido === 'nao' ? '' : ' on') + (pedido === 'obrigatorio' ? ' gd-obrigatorio' : '')} title={rotulo + ': ' + PEDIDO[pedido]} aria-label={rotulo + ': ' + PEDIDO[pedido]}
+    onClick={() => { void mudar(ac.proximoPedido(pedido)); }}>{rotulo}</button>
+);
+/** O que cada cor quer dizer, em cima dos documentos. */
+const Legenda = () => (
+  <p className="gd-legenda" aria-hidden="true">Clique para trocar<span className="chip-f">Não pede</span><span className="chip-f on">Opcional</span><span className="chip-f on gd-obrigatorio">Obrigatório</span></p>
 );
 
 /** O nome do documento virado campo: salva ao sair ou no Enter; vazio volta ao nome de sempre. */

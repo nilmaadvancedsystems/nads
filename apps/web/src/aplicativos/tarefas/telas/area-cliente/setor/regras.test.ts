@@ -246,7 +246,7 @@ describe('os dados de teste da tela', () => {
 
     const fiscal = filaDoSetor({ setor: 'fiscal', chamados: d.chamados, recebidos: d.recebidos, agora: AGORA, banco });
     expect(fiscal.pedidos.map(p => p.oQue)).toEqual(['Recálculo de guia', 'Recálculo de guia', 'Pedido']);
-    expect(fiscal.meses.map(m => m.codigo + ' ' + m.paraConferir + (m.avisoId ? ' aviso' : ''))).toEqual(['9103 3', '9101 5 aviso']);
+    expect(fiscal.meses.map(m => m.codigo + ' ' + m.paraConferir + (m.avisoId ? ' aviso' : ''))).toEqual(['9103 3', '9101 6 aviso']);
     expect(fiscal.meses[1].documentos).toContain('Extrato Sicoob');
     expect(fiscal.arquivos.map(a => a.codigo)).toEqual([9105, 9101]);
     expect(fiscal.comOCliente).toHaveLength(1);

@@ -21,6 +21,8 @@ export interface RelacaoNoEspelho {
   desmarcados: string[];
   /** os documentos a mais que ela manda (EXTRAS_DA_RELACAO); sem o campo, nenhum */
   extras?: string[];
+  /** os que ela precisa mandar antes do "Enviar para a contabilidade"; sem o campo, nenhum */
+  obrigatorios?: string[];
   /** os nomes que o escritório trocou; sem o campo, os de sempre */
   nomes?: NomeNaRelacao[];
   /** o visto da equipe, só dos meses que o cliente ainda escolhe: '2026-11:entradas' */
@@ -31,7 +33,7 @@ export interface RelacaoNoEspelho {
 export const MESES_DA_RELACAO_NO_ESPELHO = 12;
 const MAX_BANCOS = 60, MAX_ITENS = 200, MAX_VISTOS = 2000;
 
-type DoCadastro = Pick<CadastroDaEmpresa, 'codigo' | 'bancos' | 'fiscal' | 'prestaServico' | 'relacaoNaArea' | 'relacaoDesmarcados' | 'relacaoExtras' | 'relacaoNomes' | 'relacaoConferidos'>;
+type DoCadastro = Pick<CadastroDaEmpresa, 'codigo' | 'bancos' | 'fiscal' | 'prestaServico' | 'relacaoNaArea' | 'relacaoDesmarcados' | 'relacaoExtras' | 'relacaoObrigatorios' | 'relacaoNomes' | 'relacaoConferidos'>;
 
 /** Do cadastro do nads para o espelho; null = desligada no cadastro (o cliente segue na janela de sempre). `conhecidos`: os
  *  bancos de quem ainda não tem a lista gravada no cadastro. */
@@ -51,6 +53,7 @@ export function relacaoDoCadastro(c: DoCadastro | null | undefined, hoje: Date, 
     bancos,
     desmarcados: (c.relacaoDesmarcados || []).slice(0, MAX_ITENS),
     ...(c.relacaoExtras?.length ? { extras: c.relacaoExtras.filter(ehExtraDaRelacao) } : {}),
+    ...(c.relacaoObrigatorios?.length ? { obrigatorios: c.relacaoObrigatorios.slice(0, MAX_ITENS) } : {}),
     ...(c.relacaoNomes?.length ? { nomes: c.relacaoNomes.slice(0, MAX_ITENS).map(n => ({ id: n.id, nome: n.nome })) } : {}),
     conferidos: (c.relacaoConferidos || []).filter(v => /^\d{4}-\d{2}:./.test(v) && v.slice(0, 7) >= desde).slice(-MAX_VISTOS),
   };
@@ -96,6 +99,7 @@ export function lerRelacaoDoEspelho(x: unknown): RelacaoNoEspelho | null {
     bancos,
     desmarcados: lista(o.desmarcados, MAX_ITENS, s => !!s),
     ...(Array.isArray(o.extras) && o.extras.length ? { extras: lista(o.extras, MAX_ITENS, ehExtraDaRelacao) } : {}),
+    ...(Array.isArray(o.obrigatorios) && o.obrigatorios.length ? { obrigatorios: lista(o.obrigatorios, MAX_ITENS, s => !!s) } : {}),
     ...(nomes.length ? { nomes } : {}),
     conferidos: lista(o.conferidos, MAX_VISTOS, s => /^\d{4}-(0[1-9]|1[0-2]):./.test(s)),
   };

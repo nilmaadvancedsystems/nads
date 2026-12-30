@@ -15,7 +15,7 @@ import { useOperador } from '../../casca/operador';
 import { useAcesso, useRepo, useRepoPessoal } from '../../dados/repo';
 import { roboDePcDoUsuario } from '../../dados/notasDoFiscal.firestore';
 import { copiarTexto } from '../dp/copiarTexto';
-import { eComEsta, redirecionadaAOutro, useOlhandoONads, type EventoDoZap, type PartesDoAviso } from './avisoDoComputador';
+import { eComEsta, estaComOutro, useOlhandoONads, type EventoDoZap, type PartesDoAviso } from './avisoDoComputador';
 import { buscarEmTodas, termoDaBusca } from './buscaNasConversas';
 import { linksDoTexto, semPrefixoDeArquivo } from './formatoDoZap';
 import { salvarLink, salvarTexto } from './gravador';
@@ -240,7 +240,11 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const porVer = esperando.filter(c => !visto(c) && !silenciadas.includes(c.id));
   const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
   // as que avisam: as desta pessoa, e só depois que a IA teve a vez dela (22/12/2026)
-  const avisam = porVer.filter(c => eComEsta(c.atendimento, meuUid) && !redirecionadaAOutro(c, meuUid));
+  // quem saiu, foi desativado ou não abre mais o Nadszap não recebe: a conversa dele avisa quem vê todas (30/12/2026). Sem a lista da
+  // equipe (ainda carregando), ninguém é dado como fora
+  const daEquipe = acesso.equipe().lista;
+  const recebe = (uid: string) => !daEquipe.length || daEquipe.some(u => u.uid === uid && u.ativo && (robos.NADSZAP_PARA_A_EQUIPE || abrem.has(uid)));
+  const avisam = porVer.filter(c => eComEsta(c.atendimento, meuUid, recebe) && !estaComOutro(c, meuUid, recebe));
   const novo = avisam.find(c => !fechados.includes(marca(c)) && robos.esperaAIaAte(c) <= Date.now());
   const ver = (lista: robos.ConversaNaTela[]) => setVistos(v => [...new Set([...v, ...lista.map(marca)])].slice(-500));
   // com a conversa na tela, a mensagem que chega já foi vista; 22/12/2026: só com a pessoa olhando (com o nads minimizado, a

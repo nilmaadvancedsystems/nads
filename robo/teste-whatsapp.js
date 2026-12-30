@@ -195,6 +195,30 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('mensagem de grupo: ignorada', Object.keys(db._docs.get(caminho).respostas).length, 2);
   }
 
+  // ---------- 2a. o boleto do contrato criado pela tela, sem o clienteId (30/12/2026) ----------
+  {
+    const { db, sock } = cenario({ boletos: true });
+    db._docs.set('financeiroHonorarios/h1', { codigo: '123', nome: 'Padaria Boa', clienteId: '' });
+    const mandar = async (quem, extra) => {
+      const w = await Z.pedirPeloWhatsapp(db, 'boletos', { cliente: 'Padaria Boa', ...quem, mensagem: () => 'o boleto', extra: { origem: 'boleto', boleto: 'b1', ...extra } });
+      const [caminho, p] = pendentes(db).find(([k]) => k.endsWith('/' + w.pedido));
+      return Z.atenderPedido(p, db.doc(caminho), null).then(r => r.status, e => e.message);
+    };
+    igual('sem o clienteId, o código confere e o PDF sai; com a trava fechada, ao escritório', [await mandar({ clienteId: 'c1' }), sock.mandadas.map(m => m.para)], ['enviado', [ESCRITORIO]]);
+    db._docs.set('cadastro/k2', { codigo: 456, contato: { whatsapp: '38988887777' } });
+    igual('o boleto de um não vai a outro cliente', [await mandar({ clienteId: 'c2' }), sock.mandadas.length], ['o boleto não é do cliente do pedido', 1]);
+  }
+  {
+    const { db, sock } = cenario({ boletos: true, liberado: true });
+    db._docs.set('financeiroHonorarios/h1', { codigo: '789', nome: 'Só no Cadastro', clienteId: '' });
+    db._docs.set('cadastro/k9', { codigo: 789, contato: { whatsapp: '38988886666' } });
+    sock.onWhatsApp = async jid => [{ exists: true, jid }];
+    const w = await Z.pedirPeloWhatsapp(db, 'boletos', { cliente: 'Só no Cadastro', codigo: '789', mensagem: () => 'o boleto', extra: { origem: 'boleto', boleto: 'b1', codigo: '789' } });
+    const [caminho, p] = pendentes(db).find(([k]) => k.endsWith('/' + w.pedido));
+    await Z.atenderPedido(p, db.doc(caminho), null);
+    igual('quem só está no Cadastro recebe no WhatsApp do Contato', sock.mandadas.map(m => m.para), ['5538988886666']);
+  }
+
   // ---------- 2b. o WhatsApp do Contato da empresa vem na frente; sem WhatsApp, nem entra na fila (09/12/2026, a RDS) ----------
   {
     const { db, sock } = cenario({ documentosDp: true, liberado: true });
