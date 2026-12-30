@@ -135,6 +135,28 @@ describe('muitos clientes, uns com o sinal contrário em todos os meses (a 55, 2
   });
 });
 
+// a 292 (30/12/2026): 50 clientes sem saldo anterior, com a primeira nota no último mês, uns com cada sinal, e um só credor;
+// passava de 30 contas em dúvida e os devedores apareciam credores (aqui, clientes e valores inventados)
+const cinquenta = Array.from({ length: 50 }, (_, i) => ({
+  certo: [0, i % 3 === 0 ? 0 : 310.07 + i * 41.13, i % 5 === 1 ? 0 : 95.41 + i * i * 7.19], contrario: i >= 16,
+}));
+
+describe('muitos clientes novos, com a primeira nota no último mês (a 292, 30/12/2026)', () => {
+  it('todos devedores: nenhum credor', () => {
+    const d = comClientes([...vinte, ...cinquenta]);
+    expect(credoresNoPeriodo(d, '2026-02')).toEqual([]);
+    expect(osClientes(d)).toEqual([...vinte, ...cinquenta].map(k => k.certo.map(x => expect.closeTo(x, 1))));
+  });
+
+  it('de 1 a 4 credores de verdade: só eles aparecem, venham com que sinal vierem', () => {
+    const quais = [15, 22, 31, 44];
+    for (const quantos of [1, 2, 3, 4]) for (const contrario of [false, true]) {
+      const lista = cinquenta.map((k, i) => (quais.slice(0, quantos).includes(i) ? { certo: [0, -(1688.58 + i * 3.7), -(630.16 + i * 1.9)], contrario } : k));
+      expect(credoresNoPeriodo(comClientes([...vinte, ...lista]), '2026-02').map(k => k.codigo)).toEqual(quais.slice(0, quantos).map(i => String(5021 + i)));
+    }
+  });
+});
+
 describe('um grupo que não fecha não troca o sinal dos outros (22/12/2026)', () => {
   it('a diferença num fornecedor: os clientes devedores continuam devedores e o fornecedor, credor', () => {
     const d = comClientes([{ certo: [100, 197, 210], contrario: true }, { certo: [50, 303, 800], contrario: true }], 7);
