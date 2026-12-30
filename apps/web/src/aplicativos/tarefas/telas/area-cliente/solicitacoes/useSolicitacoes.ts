@@ -53,7 +53,7 @@ export function useSolicitacoes() {
   // guia a guia e o ponto em que o cliente vê o pedido: só no dev
   const legivel = useNovidade('chegada-da-area-do-cliente');
   // a guia recalculada é do Fiscal (o pedido chega como "documento", que cairia no Societário)
-  const area = areaEscolhida ?? (aberto ? (legivel && ac.ehRecalculo(aberto) ? 'fiscal' : areaDoAnexo(aberto.tipo)) : 'societario');
+  const area = areaEscolhida ?? (aberto ? (legivel && (ac.ehRecalculo(aberto) || ac.ehEnvioDeDocumentos(aberto)) ? 'fiscal' : areaDoAnexo(aberto.tipo)) : 'societario');
 
   // o Hoje leva para ?abrir=<id do chamado> (26/11/2026): abre o painel uma vez, tira o parâmetro do endereço e, se a
   // solicitação não cabe no filtro atual, passa para "Todas"

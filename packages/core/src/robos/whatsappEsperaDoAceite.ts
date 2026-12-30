@@ -3,6 +3,7 @@
 // "se o Vitor estiver em outro atendimento, vai falar que está em fila", com a mesma pergunta aos 5 minutos. Vale até alguém aceitar, só
 // dentro do expediente. Só a lógica: robo/whatsapp.js guarda a espera no arquivo local, olha o relógio e manda.
 import { foraDoHorario } from './whatsappAtendimento';
+import { ENCERRAR_ATENDIMENTO } from './whatsappEncerrar';
 import type { EnqueteDoRobo } from './whatsappEnquete';
 import { dizer, semAcento, vozDaSona, type Voz } from './whatsappJeitoDaSona';
 import type { AtendimentoComProtocolo } from './whatsappProtocolo';
@@ -110,7 +111,7 @@ const comMaiuscula = (t: string): string => t.replace(/^(\*?)(\p{Ll})/u, (_, a: 
 export const fraseDaEspera = (frases: readonly string[], nome: string, voz: Voz = vozDaSona()): string => comMaiuscula(dizer(voz, frases, { nome: nome ? '*' + nome + '*' : 'a equipe' }));
 export function enqueteDaEspera(e: Pick<EsperaDoAceite, 'nome'>, naFila: boolean, voz: Voz = vozDaSona(), sexo?: SexoDeQuemAtende | null, minutos = 5): EnqueteDoRobo {
   const pergunta = comMaiuscula(dizer(voz, naFila ? PERGUNTAS_DA_ESPERA_NA_FILA : PERGUNTAS_DA_ESPERA, { nome: e.nome || 'a equipe' })).replace('5 minutos', minutos + ' minutos');
-  return { tipo: 'espera', pergunta, opcoes: (e.nome ? [euAguardo(e.nome, sexo), ME_ENCAMINHA] : [AGUARDO_A_EQUIPE, NAO_POSSO_AGORA]).map(rotulo => ({ rotulo, digita: rotulo })) };
+  return { tipo: 'espera', pergunta, opcoes: [...(e.nome ? [euAguardo(e.nome, sexo), ME_ENCAMINHA] : [AGUARDO_A_EQUIPE, NAO_POSSO_AGORA]), ENCERRAR_ATENDIMENTO].map(rotulo => ({ rotulo, digita: rotulo })) };
 }
 
 const NAO_ESPERA = /\b(nao (posso|consigo|da|quero|vou|tenho)|encaminh\w*|outra pessoa|outro atendente|qualquer (um|uma|pessoa)|pressa|urgente|urgencia)\b/;
@@ -120,6 +121,8 @@ const SO_SIM = /^((sim|s|ss|ok|okay|ta|tudo|bem|bom|claro|posso|pode|ser|consigo
 export function respostaDaEspera(texto: string): 'aguarda' | 'encaminha' | null {
   const t = semAcento(texto).replace(/[^a-z0-9]+/g, ' ').trim();
   if (!t || t.split(' ').length > 15) return null;
+  // o número da opção no lugar do toque (29/12/2026)
+  if (t === '1' || t === '2') return t === '1' ? 'aguarda' : 'encaminha';
   if (NAO_ESPERA.test(t)) return 'encaminha';
   if (ESPERA_SIM.test(t) || SO_SIM.test(t)) return 'aguarda';
   return /^(nao|n|nn)( obrigad[oa])?$/.test(t) ? 'encaminha' : null;

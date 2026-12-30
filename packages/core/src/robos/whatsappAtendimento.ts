@@ -8,6 +8,7 @@
 //     próprio pedido que ele respondeu (sem coleção nova no banco);
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
+import { pedeParaEncerrar } from './whatsappEncerrar';
 import { limparDocumento } from '../formatos/documento';
 import type { Detalhe } from './whatsappDocumento';
 import { mesmoNumero, paraBase64 } from './whatsapp';
@@ -91,6 +92,8 @@ export interface ChavesDoWhatsapp {
   documentosDp: boolean;
   /** avisar quando a equipe responde ou conclui o pedido da Área do Cliente (28/12/2026) */
   avisoPedidos: boolean;
+  /** a confirmação do Enviar para a contabilidade (30/12/2026) */
+  avisoEnvios: boolean;
   /** o Pix copia e cola logo depois do PDF da guia que a Sona manda (28/12/2026) */
   pixNasGuias: boolean;
   /** o resumo do dia, às 18h, no WhatsApp do escritório (28/11/2026) */
@@ -113,10 +116,10 @@ export interface ChavesDoWhatsapp {
   atualizadoPor: string;
 }
 
-export type ChaveDoWhatsapp = 'avisoPedidos' | 'pixNasGuias' | 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'enquetes' | 'iaCuida' | 'liberado';
+export type ChaveDoWhatsapp = 'avisoPedidos' | 'avisoEnvios' | 'pixNasGuias' | 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'enquetes' | 'iaCuida' | 'liberado';
 
 export const CHAVES_DESLIGADAS: ChavesDoWhatsapp = {
-  avisoPedidos: false, pixNasGuias: false, guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, enquetes: false, iaCuida: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
+  avisoPedidos: false, avisoEnvios: false, pixNasGuias: false, guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, enquetes: false, iaCuida: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
 };
 
 export const MAX_NUMEROS_DE_TESTE = 5;
@@ -152,6 +155,7 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   { chave: 'enquetes', rotulo: 'Menu em enquete', explica: 'Mandar o menu e as perguntas como enquete (o cliente toca na opção); em teste' },
   { chave: 'resumoDoDia', rotulo: 'Resumo do dia', explica: 'Às 18h, o robô manda ao WhatsApp do escritório quantos clientes falaram, o que pediram à equipe, os arquivos que chegaram e as notas do dia.' },
   { chave: 'avisoPedidos', rotulo: 'Aviso de pedido respondido', explica: 'Quando a equipe responde ou conclui um pedido da Área do Cliente, a Sona avisa no WhatsApp de quem pediu (ou no do cadastro), só no horário do escritório. Vai o assunto e o link, nunca a resposta.' },
+  { chave: 'avisoEnvios', rotulo: 'Confirmação dos documentos', explica: 'Quando o cliente toca em Enviar para a contabilidade, na Área do Cliente, a Sona confirma no WhatsApp do cadastro que os documentos do mês chegaram, e quantos arquivos foram.' },
   { chave: 'pixNasGuias', rotulo: 'Pix junto com a guia', explica: 'Depois do PDF de uma guia que ainda não venceu, a Sona manda o Pix copia e cola lido na própria guia, sozinho numa mensagem. Se o código não estiver na guia, ou não conferir com o valor, não manda nada.' },
   { chave: 'liberado', rotulo: 'Liberar para clientes', explica: 'Desligada, tudo vai só para os números de teste (o que iria a um cliente vai ao escritório como TESTE).' },
 ];
@@ -164,7 +168,7 @@ export function lerChaves(bruto: unknown): ChavesDoWhatsapp {
   const d = bruto as Record<string, unknown>;
   const empresa = texto(d.empresaDeTeste).trim();
   return {
-    avisoPedidos: d.avisoPedidos === true, pixNasGuias: d.pixNasGuias === true,
+    avisoPedidos: d.avisoPedidos === true, avisoEnvios: d.avisoEnvios === true, pixNasGuias: d.pixNasGuias === true,
     guias: d.guias === true, boletos: d.boletos === true, mandei: d.mandei === true, respostas: d.respostas === true,
     autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, documentosDp: d.documentosDp === true, resumoDoDia: d.resumoDoDia === true, enquetes: d.enquetes === true, iaCuida: d.iaCuida === true, liberado: d.liberado === true,
     empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : '',
@@ -180,7 +184,7 @@ export function chavesParaGravar(c: ChavesDoWhatsapp, quem: string, agoraIso: st
   const ruins = c.numerosDeTeste.filter(n => n.trim() && !numeroDoWhatsapp(n));
   if (ruins.length) throw new Error('Número de teste inválido: ' + ruins.join(', ') + ' (use DDD + número).');
   return {
-    avisoPedidos: c.avisoPedidos, pixNasGuias: c.pixNasGuias,
+    avisoPedidos: c.avisoPedidos, avisoEnvios: c.avisoEnvios, pixNasGuias: c.pixNasGuias,
     guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, documentosDp: c.documentosDp, resumoDoDia: c.resumoDoDia, enquetes: c.enquetes, iaCuida: c.iaCuida, liberado: c.liberado,
     empresaDeTeste: empresa, numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste), atualizadoEm: agoraIso, atualizadoPor: quem.slice(0, 80),
   };
@@ -975,7 +979,8 @@ export function passoDoAtendimento(
     return { responder: textoDoMenu(escolhida, agora), acao: null, conversa: { ...c, ...esperando, etapa: 'menu', empresa: escolhida, menuEm: agora } };
   }
   // o 0 encerra a conversa aberta (o "obrigado" que vem depois não puxa o menu: menuEm = agora)
-  if (t === '0' && c.etapa !== '') return { responder: TEXTO_DE_ENCERRAR, acao: null, conversa: { ...c, etapa: '', aguardando: false, invalidas: 0, menuEm: agora } };
+  // o pedido escrito vale como o 0 (29/12/2026: "quero encerrar o atendimento" recebia "não entendi")
+  if ((t === '0' && c.etapa !== '') || pedeParaEncerrar(recebido) === 'encerra') return { responder: TEXTO_DE_ENCERRAR, acao: null, conversa: { ...c, etapa: '', aguardando: false, invalidas: 0, menuEm: agora } };
   if (n && vale && c.etapa === 'menu' && empresa) {
     const opcao = OPCOES[n - 1];
     if (!opcao) return naoEntendeu();
@@ -1214,7 +1219,7 @@ const MAX_LETRAS_PARA_O_CLAUDE = 500;
 /** O texto livre que vale perguntar ao Claude: não é número, não é "menu"/"oi", e tem alguma palavra. */
 export function vaiAoClaude(recebido: string): boolean {
   const t = normal(recebido);
-  return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t);
+  return !!t && !/^\d{1,2}$/.test(t) && !PEDE_MENU.test(t) && /[a-z]{2,}/.test(t) && pedeParaEncerrar(recebido) !== 'encerra';
 }
 
 /** Com a IA cuidando do atendimento (a chave iaCuida, 21/12/2026): o cumprimento também vai a ela; só o "menu" (e as palavras
@@ -1222,7 +1227,7 @@ export function vaiAoClaude(recebido: string): boolean {
 const PEDE_AS_OPCOES = /^(menu|inicio|opcoes|voltar)$/;
 export function vaiAIaQueCuida(recebido: string, c?: Pick<ConversaDoAtendimento, 'menuEm' | 'iaEm'> | null): boolean {
   const t = normal(recebido);
-  if (!t || PEDE_AS_OPCOES.test(t) || pediuOMenu(recebido)) return false;
+  if (!t || PEDE_AS_OPCOES.test(t) || pediuOMenu(recebido) || pedeParaEncerrar(recebido) === 'encerra') return false;
   // 21/12/2026: o número sozinho é resposta à IA se ela falou depois do menu ("Quantos funcionários?" → "2" não é o boleto)
   if (/^\d{1,2}$/.test(t)) return !!c && Number(c.iaEm || 0) > Number(c.menuEm || 0);
   return /[a-z0-9]/.test(t);
@@ -2424,7 +2429,7 @@ export type GrupoDaChave = 'atendimento' | 'escritorio' | 'avisos' | 'trava';
 export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string; chaves: ChaveDoWhatsapp[] }[] = [
   { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'iaCuida', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao', 'enquetes', 'pixNasGuias'] },
   { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'documentosDp', 'mandei', 'cobranca'] },
-  { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'avisoPedidos', 'resumoDoDia'] },
+  { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'avisoPedidos', 'avisoEnvios', 'resumoDoDia'] },
   { id: 'trava', titulo: 'Trava e testes', dica: 'Quem pode receber', chaves: ['liberado'] },
 ];
 
@@ -2454,7 +2459,7 @@ export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {
   chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', documentosDp: 'Os PDFs do DP para quem tem Entrega = WhatsApp', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
   guias: 'Aviso das guias do lote do Fiscal', boletos: 'Boleto de honorários em PDF', mandei: 'Link do Mandei depois do e-mail',
   avisoGuias: 'Lembra a guia 2 dias antes de vencer', avisoCertificado: 'Avisa o certificado a 15, 5 e 1 dia', avisoBoleto: 'Manda a 2ª via do boleto vencido',
-  avisoPedidos: 'Avisa que o pedido da Área foi respondido', pixNasGuias: 'Manda o Pix copia e cola com a guia',
+  avisoPedidos: 'Avisa que o pedido da Área foi respondido', avisoEnvios: 'Confirma os documentos que o cliente enviou', pixNasGuias: 'Manda o Pix copia e cola com a guia',
   resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', enquetes: 'O menu e a nota como enquete (em teste)', iaCuida: 'A IA atende tudo e só chama a equipe se precisar', liberado: 'Desligada, só os números de teste recebem',
 };
 

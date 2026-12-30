@@ -12,7 +12,14 @@ const E = require('./enviado-ao-cliente');
 
 // dominio: a equipe da FITO escreve de fiscal@, financeiro@ e marcos@, e o cadastro só tem contato@ (a primeira busca, de
 // 28/12/2026, achou 7 e-mails); no domínio há duas empresas, e o nome no assunto (ou o CNPJ no PDF) diz de qual é
-const PEDIDOS = [{ id: 'fito-309-2026-dominio', codigo: '309', desde: '2026-01-01', dominio: 'fitoalimentos.ind.br' }];
+// 30/12/2026 ("Deixa esses ja disponiveis, puxa tudo o que der"; "vera reflorestamento tbm"): a 292, a 237 e a 417. As duas últimas
+// têm e-mail comum (Gmail, Outlook), então valem só os endereços do cadastro, nunca o domínio
+const PEDIDOS = [
+  { id: 'fito-309-2026-dominio', codigo: '309', desde: '2026-01-01', dominio: 'fitoalimentos.ind.br' },
+  { id: 'fito-292-2026-dominio', codigo: '292', desde: '2026-01-01', dominio: 'fitoalimentos.ind.br' },
+  { id: 'berizal-237-2026', codigo: '237', desde: '2026-01-01' },
+  { id: 'vera-417-2026', codigo: '417', desde: '2026-01-01' },
+];
 const JA_TEM_LUGAR = /boleto|^fatura_|honor[aá]rio|^nfs-?e\b|danfs-?e/i;
 // a foto de papel que o cliente mandou vale; a imagem pequena é logo ou assinatura
 const FOTO = /\.(jpe?g|png)$/i;

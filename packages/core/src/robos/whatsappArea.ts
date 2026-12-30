@@ -56,6 +56,28 @@ export function mensagemDoPedidoDaArea(d: { cliente: string; titulo: string; tip
   return aberturaCom(d.cliente, sem) + ' ' + meio + ' ' + d.link + '\n\n' + rodapeDasMensagens(atende, sem);
 }
 
+/**
+ * A confirmação do Enviar para a contabilidade (30/12/2026: "alem da sona mandar uma confirmacao no whatsapp da pessoa"). É a Sona
+ * que fala: sem link, sem MENU, sem dois-pontos nem ponto no final.
+ */
+export function mensagemDoEnvioRecebido(d: { cliente: string; mes: string; total: number; sal?: string }): string {
+  const sem = 'envio|' + d.cliente + '|' + d.mes + '|' + d.total + (d.sal || '');
+  const n = d.cliente.trim() || 'cliente', arquivos = d.total === 1 ? '1 arquivo' : d.total.toLocaleString('pt-BR') + ' arquivos';
+  const oi = umaDas(sem + '|oi', ['Oi, ' + n, 'Olá, ' + n, 'Oi, pessoal da ' + n, 'Olá, pessoal da ' + n]);
+  const chegou = umaDas(sem + '|chegou', [
+    'recebemos os seus documentos de ' + d.mes + ', ' + arquivos + ' no total, e já estão com a contabilidade',
+    'os documentos de ' + d.mes + ' chegaram direitinho, ' + arquivos + ', e a contabilidade já pode olhar',
+    'passando para confirmar que os documentos de ' + d.mes + ' chegaram, foram ' + arquivos,
+    'já estamos com os seus documentos de ' + d.mes + ', ' + arquivos + ' ao todo, obrigada por enviar',
+    'está tudo aqui, os documentos de ' + d.mes + ' chegaram com ' + arquivos,
+  ]);
+  const depois = umaDas(sem + '|depois', [
+    'Se lembrar de mais algum, é só mandar pela Área do Cliente', 'Se faltou algum, pode enviar depois, sem problema',
+    'Dá para acompanhar em Solicitações, na Área do Cliente', 'Se precisar mandar mais algum, a Área do Cliente continua aberta',
+  ]);
+  return oi + ', ' + chegou + ' 😊\n\n' + depois;
+}
+
 // ---------- o link e a senha ----------
 
 /** A entrada de todo mundo: o e-mail e a senha. É a única que a Sona passa na conversa (o link com o código abre sem senha). */

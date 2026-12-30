@@ -37,7 +37,7 @@ export function CaixaDeEnvio({ onClick, andamento }: { onClick: () => void; anda
       <PassosDoEnvio total={total} feitos={feitos} />
       {faltam.length > 0 && (
         <span className="cli-envio-faltam">
-          <em>Falta</em>
+          <em>Se tiver</em>
           {faltam.slice(0, A_MOSTRA).map(r => <span key={r}>{r}</span>)}
           {faltam.length > A_MOSTRA && <span>+{faltam.length - A_MOSTRA}</span>}
         </span>

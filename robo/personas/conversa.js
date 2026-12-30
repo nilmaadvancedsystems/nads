@@ -16,6 +16,8 @@
 //   "semana": "2027-01-11"       a segunda-feira da semana simulada (sem isso, a de 14/12/2026: uma semana comum, sem feriado;
 //                                a do Natal, com o dia 24 até as 11h e o 25 feriado, é "2026-12-21")
 //   "consultoria": { ... }       a oferta da consultoria (config/whatsapp › consultoria)
+//   "empresas": ["Padaria Boa"]  o número é de cliente cadastrado, com essas empresas (sem isso, número sem cadastro); o Claude do
+//                                escritório fica calado no teste, e vale o que o robô faz sozinho
 //   "saber": "aprovado"          a base de conhecimento toda aprovada, com a reforma
 //   "semente": 7                 as frases sorteadas saem sempre iguais
 // Cada passo é um destes:
@@ -232,6 +234,7 @@ async function rodar(roteiro, opcoes = {}) {
       }
       return c;
     };
+    for (const [i, nome] of (roteiro.empresas || []).entries()) db._docs.set('clientes/c' + (i + 1), { codigoOrigem: String(101 + i), nome: String(nome), ativo: true, telefone: principal.numero.replace(/^55/, '') });
     const mandadas = [];
     let falaDoAudio = '', iaChamada = 0;
     const sock = {
@@ -403,7 +406,7 @@ async function rodar(roteiro, opcoes = {}) {
       nads();
     }
     passoAtual = 0;
-    if (iaChamada) erro('aviso', 'a IA foi chamada ' + iaChamada + ' vez(es): não devia, sem cadastro');
+    if (iaChamada && !(roteiro.empresas || []).length) erro('aviso', 'a IA foi chamada ' + iaChamada + ' vez(es): não devia, sem cadastro');
     const linhas = [];
     const aoOutro = e => (e.para ? 'ao outro cliente, ' + e.para : '');
     for (const e of eventos) {

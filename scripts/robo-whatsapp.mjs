@@ -57,6 +57,8 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappTrocaDeEscolha.ts') + ';',
   // o resumo para quem assume e a ameaça que vai sempre a uma pessoa (22/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappTransbordo.ts') + ';',
+  // o cliente encerra o próprio atendimento (29/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappEncerrar.ts') + ';',
   // o menu e a nota como enquete (21/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappEnquete.ts') + ';',
   // a base de conhecimento da IA e a Legislação do DP (21/12/2026)
