@@ -93,12 +93,13 @@ export function valorDosItens(nota: NotaDeEntrada, partes: readonly Destinacao[]
   const falta = faltaDestinar(nota, partes), livres = itensLivres(nota, partes);
   const levaTudo = (i: number) => itens.includes(i) && (quantidades[i] === undefined || milesimos(quantidades[i]) >= milesimos(quantidadeLivre(nota, partes, i) ?? 0));
   if (livres.every(levaTudo)) return falta;
-  const doItem = (i: number) => {
-    const { valor = 0, quantidade = 0 } = nota.itens[i] ?? {};
-    const q = quantidades[i] ?? quantidadeLivre(nota, partes, i);
-    return centavos(quantidade && q ? valor * Math.min(1, q / quantidade) : quantidades[i] === undefined ? valor : 0);
-  };
-  return Math.min(falta, itens.reduce((s, i) => s + doItem(i), 0) / 100);
+  return Math.min(falta, itens.reduce((s, i) => s + centavos(valorDoItem(nota, partes, i, quantidades[i])), 0) / 100);
+}
+/** O que o item custa na quantidade dada (sem ela, no que ainda resta dele). */
+export function valorDoItem(nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly Destinacao[], i: number, escolhida?: number): number {
+  const { valor = 0, quantidade = 0 } = nota.itens[i] ?? {};
+  const q = escolhida ?? quantidadeLivre(nota, partes, i);
+  return centavos(quantidade && q ? valor * Math.min(1, q / quantidade) : escolhida === undefined ? valor : 0) / 100;
 }
 /** A nota fica com mais de um destino: já tem outro, ou este não leva o valor todo. */
 export const divideANota = (nota: Pick<NotaDeEntrada, 'valor'>, partes: readonly Destinacao[], valor: number): boolean => partes.length > 0 || centavos(valor) < centavos(nota.valor);

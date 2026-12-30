@@ -120,7 +120,7 @@ function NovaDestinacao({ nota, partes, adicionar, cancelar }: { nota: ac.NotaDe
                       <span>de {ac.quantidadeDoItem(item, livre)}</span>
                     </span>
                   ) : <span className="cli-dest-qtd"><span>{ac.quantidadeDoItem(item, livre || undefined)}</span></span>}
-                  <span className="cli-dest-valor">{reais(marcado && livre ? ac.valorDosItens({ ...nota, valor: Infinity }, partes, [i], quantidadesDe([i], escritas)) : item.valor)}</span>
+                  <span className="cli-dest-valor">{reais(marcado && livre ? ac.valorDoItem(nota, partes, i, quantidadesDe([i], escritas)[i]) : item.valor)}</span>
                 </div>
               );
             })}

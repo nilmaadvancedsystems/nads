@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NotaDoSieg } from '../tarefas/sieg';
 import { arquivoDaRelacao } from './chegada';
-import { comOsItens, destinosDoPedido, divideANota, ehDestinoDasNotas, entradasDoMes, erroDaDestinacao, faltaDestinar, itensDaEntrada, itensLivres, juntarDestinos, lerEntradasDoEspelho, linhasDeDestino, nomeDoDestinoDasNotas, notaDestinada, quantidadeDoItem, quantidadeLivre, quantidadesParciais, pedidosDeDestino, valorDosItens, type Destinacao, type NotaDeEntrada } from './destinosDasNotas';
+import { comOsItens, destinosDoPedido, divideANota, ehDestinoDasNotas, entradasDoMes, erroDaDestinacao, faltaDestinar, itensDaEntrada, itensLivres, juntarDestinos, lerEntradasDoEspelho, linhasDeDestino, nomeDoDestinoDasNotas, notaDestinada, quantidadeDoItem, quantidadeLivre, quantidadesParciais, valorDoItem, pedidosDeDestino, valorDosItens, type Destinacao, type NotaDeEntrada } from './destinosDasNotas';
 
 const chave = (n: number) => '3126110000000000019155001' + String(n).padStart(9, '0') + '1000000010';
 const sieg = (n: number, mais: Partial<NotaDoSieg> = {}) => ({ tipo: 'NF-e', chave: chave(n), numero: String(n), serie: '1', data: '10/11/2026', emitente: { doc: '00000000000191', nome: 'FORNECEDOR ' + n }, destinatario: { doc: '', nome: '' }, valor: 100, ...mais }) as NotaDoSieg;
@@ -68,6 +68,8 @@ describe('a quantidade de cada item', () => {
   });
   it('o item se divide pela quantidade, e o resto continua livre', () => {
     expect(valorDosItens(comQtd, [], [0], { 0: 6 })).toBe(36);
+    expect(valorDoItem({ itens: [{ nome: 'UM SO', valor: 15.99, quantidade: 1 }] }, [], 0, 1)).toBe(15.99);
+    expect([valorDoItem(comQtd, [], 0), valorDoItem(comQtd, [seis], 0), valorDoItem(comQtd, [], 0, 3)]).toEqual([60, 24, 18]);
     expect(quantidadeLivre(comQtd, [seis], 0)).toBe(4);
     expect(itensLivres(comQtd, [seis])).toEqual([0, 1]);
     expect(valorDosItens(comQtd, [seis], [0], { 0: 4 })).toBe(24);
