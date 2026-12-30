@@ -231,7 +231,10 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
       collection: sub => ({ doc: id => ref(caminho + '/' + sub + '/' + id) }),
     });
     const dbA = { collection: nome => ({ doc: id => ref(nome === 'driveIndice' ? id : nome + '/' + id) }) };
-    const r = await di.atenderPedidoDoMapa(dbA, () => {}, { dono: new Map() }, { pastaId: 'A25', criadoPor: 'teste' });
+    // o robô já rodando: o marcador e os anos ao vivo na memória (recém-ligado, lê também esses, uma vez; 30/12/2026)
+    const hojeB = di.hojeEmBrasilia();
+    const rodando = { dono: new Map(), token: 't', pastaId: 'A26', anoDaRaiz: '2026', raizes: { de: hojeB.ano + '-' + hojeB.mes, em: Date.now(), falta: false, lista: [{ ano: '2026', id: 'A26', nova: false }] } };
+    const r = await di.atenderPedidoDoMapa(dbA, () => {}, rodando, { pastaId: 'A25', criadoPor: 'teste' });
     igual('ano anterior: as pastas de cliente e os arquivos dentro delas', r, { pastas: 2, arquivos: 3 });
     igual('ano anterior: 1 leitura da raiz + 1 por pasta de cliente', leu.length, 3);
     igual('ano anterior: 2 gravações por pasta de cliente + a raiz do ano, e só no índice', gravou.sort(), ['c1', 'c1/partes/0', 'c2', 'c2/partes/0', 'raiz-2025']);

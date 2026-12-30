@@ -117,6 +117,19 @@ describe('o contábil', () => {
       // os brindes do mês anterior, já pagos, não servem de par para a baixa
       expect(outros(mes(1, l(brindes, aPagar, 400)), mes(2, l(aPagar, banco, 400)), mes(3, ...lanca.slice(0, 1), l(brindes, aPagar, 50), l(aPagar, fornecedor, 400), l(aPagar, banco, 650)))).toEqual([0, 400, 50]);
     });
+    it('o pagamento do mesmo valor da despesa sem coluna é dela, e a baixa seguinte não se engana', () => {
+      const outros = (...m: ReturnType<typeof mes>[]) => ver(...m).slice(0, 3).map(x => x[1]);
+      // a internet de janeiro passa ao fornecedor em fevereiro; os brindes foram pagos em janeiro
+      const depois = [mes(2, l(internet, aPagar, 1000), l(aPagar, fornecedor, 450)), mes(3, l(aPagar, banco, 1000))];
+      expect(outros(mes(1, l(internet, aPagar, 450), l(brindes, aPagar, 950), l(aPagar, banco, 950)), ...depois)).toEqual([950, 0, 0]);
+      // com outra conta paga no mesmo mês, vale o valor de cada pagamento, e não a soma
+      expect(outros(mes(1, l(internet, aPagar, 450), l(internet, aPagar, 300), l(brindes, aPagar, 950), l(aPagar, banco, 300), l(aPagar, banco, 950)), ...depois)).toEqual([950, 0, 0]);
+      // o pagamento dos brindes que o banco devolveu, no mesmo mês ou no seguinte, conta quando é refeito
+      expect(outros(mes(1, l(internet, aPagar, 1000), l(brindes, aPagar, 950), l(aPagar, banco, 1000), l(aPagar, banco, 950), l(banco, aPagar, 950)), mes(2, l(aPagar, banco, 950)))).toEqual([0, 950, 0]);
+      expect(outros(mes(1, l(internet, aPagar, 450), l(brindes, aPagar, 950), l(aPagar, banco, 950)), mes(2, l(banco, aPagar, 950)), mes(3, l(aPagar, banco, 950)))).toEqual([950, -950, 950]);
+      // uma dívida de cada com o mesmo valor: sem saber qual foi paga, abate primeiro
+      expect(outros(mes(1, l(internet, aPagar, 400), l(brindes, aPagar, 400), l(aPagar, banco, 400)), mes(2, l(aPagar, banco, 400)))).toEqual([0, 400, 0]);
+    });
     it('a retenção na mesma partida da nota não é descontada duas vezes', () => {
       const servico = lado(27, '3.2.008', 'Serviços de Terceiros'), iss = lado(19, '2.1.4.002', 'ISS retido a recolher');
       const ver2 = (...nota: LancamentoDaDefis[]) => { const m = apurarDefis(2026, [mes(1, ...nota), mes(2, l(aPagar, banco, 950), l(iss, banco, 50))]).meses; return [m[0].servicosTomados, m[0].outros, m[1].outros]; };

@@ -45,6 +45,8 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
   const [aberto, setAberto] = useState(false);
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [clientesIds, setClientesIds] = useState<string[]>([]);
+  /** a pasta aberta que não está na lista (a empresa que só tem pasta num ano antigo) */
+  const [foraDaLista, setForaDaLista] = useState<e.PastaDeCliente | null>(null);
   const [meses, setMeses] = useState<string[]>([]);
   const [envios, setEnvios] = useState<EnvioNaTela[]>([]);
   const [subindo, setSubindo] = useState(false);
@@ -62,7 +64,7 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
 
   const clientes = e.buscarClientes(e.clientesDosAnos(repo.mapa), '');
   const mesDaFila = e.competenciaDe(new Date());
-  const escolhidos = clientesIds.flatMap(id => clientes.filter(c => c.id === id));
+  const escolhidos = clientesIds.flatMap(id => clientes.find(c => c.id === id) || (foraDaLista?.id === id ? foraDaLista : []));
   const daAjuda: e.ClienteDaAjuda[] = escolhidos.map(c => ({ nome: c.nome, cliente: c.nomePasta || c.nome, codigo: c.codigo || '' }));
   const mesesDaAjuda = meses;
   const lista = arquivos.map(f => ({ nome: f.name, tamanho: e.tamanhoLegivel(f.size), problema: problema(f) }));
@@ -167,7 +169,10 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     abrir(fs: File[] = []) {
       setArquivos([]);
       juntar(fs);
-      setClientesIds(clienteAberto ? [clienteAberto.id] : []);
+      // na virada, a mesma empresa tem uma pasta em cada ano, e a lista só traz a da raiz: vale a de mesmo código (30/12/2026)
+      const daLista = clienteAberto && (clientes.find(c => c.id === clienteAberto.id) || clientes.find(c => c.codigo && c.codigo === clienteAberto.codigo));
+      setForaDaLista(daLista ? null : clienteAberto);
+      setClientesIds(clienteAberto ? [(daLista || clienteAberto).id] : []);
       setMeses([]);
       setAberto(true);
     },

@@ -993,9 +993,10 @@ async function relerPastas(db, estado, log, mapas, ids, nomes, pageToken) {
   const lidas = [];
   const lidasIds = new Set();
   let erro = null;
-  for (const daEmpresa of porEmpresa(pastas).values()) {
+  // uma empresa inteira por vez em cada leitura: as listas do mês juntam as pastas dos dois anos dela
+  await emParalelo([...porEmpresa(pastas).values()], LEITURAS_EM_PARALELO, async daEmpresa => {
     const mudaram = daEmpresa.filter(p => ids.has(p.id));
-    if (!mudaram.length) continue;
+    if (!mudaram.length) return;
     try {
       const r = await releituraDoCliente(db, mudaram, daEmpresa.filter(p => !ids.has(p.id)), [...mapas.keys()], porCodigo, log, soEnsaio, estado);
       if (r.erro) erro = r.erro;
@@ -1003,13 +1004,13 @@ async function relerPastas(db, estado, log, mapas, ids, nomes, pageToken) {
         const m = mapas.get(l.ano);
         m.clientes.set(l.id, l.resumo);
         m.mudou = true;
-        lembrarDonos(estado, l.id, l.itens);
+        lembrarDonos(estado, l.id, l.itens, !pageToken);
         lidas.push(l.resumo);
         lidasIds.add(l.id);
         if (estado.falhas) estado.falhas.delete(l.id);
       }
     } catch (err) { erro = err; log('pasta', mudaram[0].name, 'não foi relida:', err.message); }
-  }
+  });
   // a que falhou fica no mapa (a próxima mudança nela a relê) e é tentada de novo
   for (const p of pastas) {
     if (!ids.has(p.id) || lidasIds.has(p.id)) continue;
@@ -1038,25 +1039,32 @@ async function conferirMudancas(db, estado, log) {
   const relistar = new Set(raizes.filter(r => r.nova).map(r => r.ano));
   let token = inicial;
   let proximo = null;
+  const mudancas = [];
   do {
     const r = await getDrive().changes.list({
       pageToken: token, pageSize: 1000, includeRemoved: true, spaces: 'drive',
       fields: 'nextPageToken, newStartPageToken, changes(fileId, removed, file(id, parents, trashed))',
     });
-    for (const ch of r.data.changes || []) {
-      const pais = (ch.file && ch.file.parents) || [];
-      pais.forEach(p => { if (anoDaPasta.has(p)) relistar.add(anoDaPasta.get(p)); });     // pasta de cliente criada/renomeada
-      // Apagado ou tirado de lugar: o cache de onde ele estava diz a quem pertencia.
-      const antiga = estado.dono.get(ch.fileId);
-      if (antiga) sujas.add(antiga);
-      if (!ch.removed && ch.file && !ch.file.trashed) {
-        const dono = await pastaDoClienteDe(ch.fileId, idsDasRaizes, estado.pais);
-        if (dono) sujas.add(dono);
-      }
-    }
+    mudancas.push(...(r.data.changes || []));
     token = r.data.nextPageToken;
     proximo = r.data.newStartPageToken || proximo;
   } while (token);
+  // onde cada um está agora, todos antes de procurar os donos: o que mudou de pasta já visto na antiga ficava com o dono velho
+  for (const ch of mudancas) {
+    if (ch.removed) estado.pais.delete(ch.fileId);
+    else if (ch.file && ch.file.parents) estado.pais.set(ch.fileId, ch.file.parents[0] || null);
+  }
+  for (const ch of mudancas) {
+    const pais = (ch.file && ch.file.parents) || [];
+    pais.forEach(p => { if (anoDaPasta.has(p)) relistar.add(anoDaPasta.get(p)); });     // pasta de cliente criada/renomeada
+    // Apagado ou tirado de lugar: o cache de onde ele estava diz a quem pertencia.
+    const antiga = estado.dono.get(ch.fileId);
+    if (antiga) sujas.add(antiga);
+    if (!ch.removed && ch.file && !ch.file.trashed) {
+      const dono = await pastaDoClienteDe(ch.fileId, idsDasRaizes, estado.pais);
+      if (dono) sujas.add(dono);
+    }
+  }
   pastasARefazer(estado).forEach(id => sujas.add(id));
 
   if (!sujas.size && !relistar.size) {
@@ -1080,10 +1088,11 @@ async function conferirMudancas(db, estado, log) {
 }
 
 // Guarda "este arquivo é daquele cliente" pra saber a quem avisar quando ele
-// for apagado (o Drive não diz mais onde ele estava).
-function lembrarDonos(estado, clienteId, itens) {
+// for apagado (o Drive não diz mais onde ele estava). soNovos: no ⟳ de uma pasta, o arquivo que veio de outra continua com o
+// dono antigo até a conferência de mudanças, que relê as duas (senão a de origem ficava com ele na lista até a madrugada).
+function lembrarDonos(estado, clienteId, itens, soNovos) {
   if (!itens) return;
-  itens.forEach(i => estado.dono.set(i.i, clienteId));
+  itens.forEach(i => { if (!soNovos || !estado.dono.has(i.i)) estado.dono.set(i.i, clienteId); });
 }
 
 // ---------- ligar no robô ----------
@@ -1101,11 +1110,15 @@ async function atenderPedidoDoMapa(db, log, estado, pedido) {
   const raiz = (await db.collection(COLECAO).doc('raiz').get()).data() || {};
   const pastaId = String(pedido.pastaId || '');
   const anos = Array.isArray(raiz.anos) ? raiz.anos : [];
+  // os anos ao vivo: a memória está vazia com o robô recém-ligado e logo depois da releitura completa, e só com a raiz os
+  // arquivos do mês que estão na pasta do outro ano sairiam das listas
+  const marcador = pastaId ? await lerMarcador(db, estado) : null;
+  const aoVivo = pastaId && estado.pastaId ? await raizesAoVivo(db, estado, log) : [];
   // um ano anterior inteiro (o seletor de ano da tela)
   const ano = pastaId && anos.find(a => a.id === pastaId);
   if (ano) {
     // o outro ano que está ao vivo é relido por inteiro, com o DP, as guias e a marcação
-    const viva = estado.raizes && estado.raizes.lista.find(r => r.id === pastaId);
+    const viva = marcador && aoVivo.find(r => r.id === pastaId);
     if (viva) {
       viva.nova = true;
       await conferirMudancas(db, estado, log);
@@ -1117,9 +1130,7 @@ async function atenderPedidoDoMapa(db, log, estado, pedido) {
     return r;
   }
   if (pastaId && raiz.pastaId) {
-    const anoDaRaiz = estado.anoDaRaiz = String(raiz.pastaNome || hojeEmBrasilia().ano);
-    const vivas = estado.raizes ? estado.raizes.lista.filter(r => !r.nova) : [{ ano: anoDaRaiz, id: raiz.pastaId, nova: false }];
-    const mapas = await lerMapas(db, vivas, anoDaRaiz);
+    const mapas = await lerMapas(db, aoVivo.filter(r => !r.nova), estado.anoDaRaiz);
     if (![...mapas.values()].some(m => m.clientes.has(pastaId))) {
       const antigo = await relerClienteDeAnoAnterior(db, anos, pastaId);
       if (!antigo) throw new Error('essa pasta de cliente não está no mapa');

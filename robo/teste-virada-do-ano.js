@@ -157,6 +157,57 @@ const EXTRATO_01 = A27 + '/CONTÁBIL/EXTRATOS/2027/01/BANCÁRIOS/SICOOB/01-2027.
   igual('⟳ na pasta de 2026: janeiro continua', lista('dpArquivos', '2027-01').length, 3);
   igual('⟳ no ano 2027 inteiro', [await di.atenderPedidoDoMapa(db, log, e2, { pastaId: '2027' }), lista('dpArquivos', '2026-12').length], [{ pastas: 1, arquivos: 6 }, 2]);
 
+  // ⟳ sem a lista dos anos na memória (30/12/2026): o robô recém-ligado e logo depois da releitura completa
+  const dezembro = () => lista('dpArquivos', '2026-12').sort(), AMBAS = [FOLHA_12, TARDE_12].sort();
+  await di.atenderPedidoDoMapa(db, log, novoEstado(), { pastaId: A26 });
+  igual('robô recém-ligado, ⟳ em 2026: dezembro com as duas pastas', dezembro(), AMBAS);
+  await di.varreduraCompleta(db, log, e2);
+  await di.atenderPedidoDoMapa(db, log, e2, { pastaId: A26 });
+  igual('logo depois da releitura completa, ⟳ em 2026: dezembro com as duas pastas', dezembro(), AMBAS);
+  const pedidoFrio = async (pastaId, nome) => {
+    const i = A27 + '/DEPARTAMENTO PESSOAL/01/' + nome;
+    arq[i] = { id: i, name: nome, parents: [A27 + '/DEPARTAMENTO PESSOAL/01'], mimeType: 'application/pdf', size: '9' };
+    await di.atenderPedidoDoMapa(db, log, novoEstado(), { pastaId });
+    const entrou = lista('dpArquivos', '2027-01').includes(i);
+    delete arq[i];
+    return [entrou, !!raiz('2027').varreduraEm, dezembro()];
+  };
+  igual('robô recém-ligado, ⟳ na pasta de 2027: o DP atualiza na hora', await pedidoFrio(A27, 'Frio1.pdf'), [true, true, AMBAS]);
+  igual('robô recém-ligado, ⟳ no ano 2027 inteiro: o DP atualiza na hora', await pedidoFrio('2027', 'Frio2.pdf'), [true, true, AMBAS]);
+  await di.varreduraCompleta(db, log, e2);
+
+  // o arquivo que o robô já tinha visto muda de pasta (30/12/2026)
+  const TROCADO = A26 + '/DEPARTAMENTO PESSOAL/12/Rescisao trocada.pdf';
+  por(TROCADO);
+  await di.conferirMudancas(db, e2, log);
+  await di.conferirMudancas(db, e2, log);
+  igual('no lugar errado: em dezembro', [lista('dpArquivos', '2026-12').includes(TROCADO), lista('dpArquivos', '2027-01').includes(TROCADO)], [true, false]);
+  arq[TROCADO].parents = [A27 + '/DEPARTAMENTO PESSOAL/01']; mudou(TROCADO);
+  await di.conferirMudancas(db, e2, log);
+  igual('arrastado para 2027: sai de dezembro e entra em janeiro no mesmo minuto', [lista('dpArquivos', '2026-12').includes(TROCADO), lista('dpArquivos', '2027-01').includes(TROCADO)], [false, true]);
+  // arrastado de volta e, antes da conferência de mudanças, o ⟳ na pasta de destino: a de origem também é relida
+  arq[TROCADO].parents = [A26 + '/DEPARTAMENTO PESSOAL/12']; mudou(TROCADO);
+  await di.atenderPedidoDoMapa(db, log, e2, { pastaId: A26 });
+  await di.conferirMudancas(db, e2, log);
+  igual('arrastado e ⟳ no destino: sai da lista de origem', [lista('dpArquivos', '2026-12').includes(TROCADO), lista('dpArquivos', '2027-01').includes(TROCADO)], [true, false]);
+  arq[TROCADO].parents = [A27 + '/DEPARTAMENTO PESSOAL/01']; mudou(TROCADO);
+  await di.conferirMudancas(db, e2, log);
+  // a pasta e o arquivo dela mudam juntos, o arquivo primeiro e a pasta em outra página da resposta
+  const PST = A26 + '/DEPARTAMENTO PESSOAL/12/Avulsos';
+  por(PST + '/Aviso.pdf');
+  await di.conferirMudancas(db, e2, log);
+  await di.conferirMudancas(db, e2, log);
+  arq[PST].parents = [A27 + '/DEPARTAMENTO PESSOAL/01'];
+  const umaPagina = drive.changes.list;
+  drive.changes.list = async ({ pageToken }) => ({ data: pageToken === 'p2'
+    ? { newStartPageToken: String(mudancas.length), changes: [{ fileId: PST, file: arq[PST] }] }
+    : { nextPageToken: 'p2', changes: [{ fileId: PST + '/Aviso.pdf', file: arq[PST + '/Aviso.pdf'] }] } });
+  await di.conferirMudancas(db, e2, log);
+  drive.changes.list = umaPagina;
+  igual('a pasta arrastada para 2027, em outra página: sai de 2026 e entra em 2027', [raiz().clientes, raiz('2027').clientes].map(l => l.find(c => c.codigo === '9001').arquivos), [2, 8]);
+  [TROCADO, PST + '/Aviso.pdf', PST].forEach(tirar);
+  await di.conferirMudancas(db, e2, log);
+
   // ---------- abril ----------
   em('2027-04-02T07:00:00Z');
   await di.varreduraCompleta(db, log, e2);
@@ -166,6 +217,8 @@ const EXTRATO_01 = A27 + '/CONTÁBIL/EXTRATOS/2027/01/BANCÁRIOS/SICOOB/01-2027.
   await di.varreduraCompleta(db, log, e2);
   igual('abril, noite seguinte: 2026 não é relido inteiro', leituras.includes('driveIndice/2026/9002 - OFICINA INVENTADA'), false);
   igual('abril: a folha de 12/2026 que está nas duas pastas não é trocada pela metade', lista('dpArquivos', '2026-12').length, 2);
+  await di.atenderPedidoDoMapa(db, log, e2, { pastaId: A27 });
+  igual('abril, logo depois da releitura completa, ⟳ em 2027: a folha que está em 2026 continua', dezembro(), AMBAS);
   await di.conferirMudancas(db, e2, log);
   por(A26 + '/DEPARTAMENTO PESSOAL/12/Tardio.pdf');
   await di.conferirMudancas(db, e2, log);
@@ -242,6 +295,24 @@ const EXTRATO_01 = A27 + '/CONTÁBIL/EXTRATOS/2027/01/BANCÁRIOS/SICOOB/01-2027.
   await di.mapearAnoAnterior(db, calado, { nome: '2025', id: '2025' });
   falhar('2025/9003'); await di.mapearAnoAnterior(db, calado, { nome: '2025', id: '2025' }); bom();
   igual('o ano congelado: a que falhou continua', resumoDe('2025'), [['9003', 1], ['9004', 1]]);
+
+  // ---------- ⟳ no ano ao vivo inteiro: várias empresas ao mesmo tempo, uma empresa inteira por leitura (30/12/2026) ----------
+  docs = { 'config/indiceDrive': { marcar: true, contas: false } }; arq = {}; mudancas = [];
+  em('2027-01-12T12:00:00Z');
+  const emp = (a, k) => a + '/' + (9100 + k) + ' - EMPRESA INVENTADA ' + k;
+  for (let k = 0; k < 12; k++) {
+    docs['clientes/m' + k] = { ativo: true, codigoOrigem: String(9100 + k), nome: 'EMPRESA INVENTADA ' + k };
+    por(emp('2026', k) + '/DEPARTAMENTO PESSOAL/12/Folha.pdf'); por(emp('2027', k) + '/SOCIETÁRIO/FOLHA DE PAGAMENTO/2026/12/Compl.pdf');
+  }
+  const g = novoEstado();
+  await di.varreduraCompleta(db, calado, g);
+  await di.conferirMudancas(db, g, calado);
+  let agora = 0, maximo = 0;
+  drive.files.list = async a => { maximo = Math.max(maximo, ++agora); try { await new Promise(r => setTimeout(r, 2)); if (a.q.includes("'" + emp('2027', 5))) throw new Error('cota de mentira'); return await listar(a); } finally { agora--; } };
+  const todas = await di.atenderPedidoDoMapa(db, calado, g, { pastaId: '2027' });
+  bom();
+  igual('⟳ no ano inteiro: seis pastas ao mesmo tempo', maximo, 6);
+  igual('e o mapa e as listas certos, com a que falhou como estava', [todas, raiz('2027').clientes.map(c => c.arquivos), [...Array(12).keys()].map(k => lista('dpArquivos', '2026-12', String(9100 + k)).length)], [{ pastas: 12, arquivos: 12 }, Array(12).fill(1), Array(12).fill(2)]);
 
   // ---------- as listas por mês, direto ----------
   em('2027-01-05T12:00:00Z');

@@ -20,7 +20,7 @@ export function useAnoDoLcdpr() {
   const versao = repo.versao();
   const dados = useMemo(() => {
     // escondido, não lê o ano nem confere (10/12/2026: "o lcdpr trava toda vez que abro ele")
-    if (empresa == null || !ano || escondido) return { meses: [], carregando: true };
+    if (empresa == null || !ano || escondido) return { meses: [], carregando: true, erro: '' };
     const d = new Date();
     const hoje = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     const meses = lcdpr.mesesDoAno(ano + '-12').filter(m => m <= hoje);
@@ -28,14 +28,17 @@ export function useAnoDoLcdpr() {
     const doNads = [...lcdpr.mesesAte(ano + '-01', 4).slice(1), ...meses].map(m => [m, repo.mes(empresa, m)] as const);
     const alterdata = repo.alterdata(empresa), folha = folhaQueFalta(repo, empresa);
     // a conferência do ano só com tudo lido: antes ela rodava de novo a cada mês que chegava, com a tela ainda em "Carregando"
-    if (!alterdata.carregado || doNads.some(([, x]) => !x.carregado)) return { meses: [], carregando: true };
-    return { meses: lcdpr.anoDoLcdpr(meses, new Map(doNads.map(([m, x]) => [m, x.mes.lancamentos])), alterdata.anos, folha.itens), carregando: false };
+    // o mês que não abriu apareceria como "Puxar do SIEG": no lugar do ano, o erro
+    const erro = doNads.find(([, x]) => !x.carregado && x.erro)?.[1].erro || folha.erro;
+    if (erro) return { meses: [], carregando: false, erro };
+    if (!alterdata.carregado || doNads.some(([, x]) => !x.carregado)) return { meses: [], carregando: true, erro: '' };
+    return { meses: lcdpr.anoDoLcdpr(meses, new Map(doNads.map(([m, x]) => [m, x.mes.lancamentos])), alterdata.anos, folha.itens), carregando: false, erro: '' };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a versão muda quando qualquer mês ou o Alterdata muda
   }, [repo, empresa, ano, versao, escondido]);
 
   const valor = (v: number) => formatos.brl(Number(v) || 0);
   return {
-    ano, carregando: dados.carregando, escondido,
+    ano, carregando: dados.carregando, erro: dados.erro, escondido,
     alternar: () => setEscondido(!escondido),
     linhas: dados.meses.map(m => {
       const lancado = m.lancados.length > 0;

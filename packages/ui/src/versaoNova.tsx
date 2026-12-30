@@ -114,7 +114,7 @@ export function TravaDeVersaoNova({ atual }: { atual: string }) {
     <div className="versao-trava" role="alertdialog" aria-modal="true" aria-labelledby="versaoTravaTitulo">
       <div className="versao-trava-caixa">
         <h3 id="versaoTravaTitulo">Saiu uma versão nova</h3>
-        <p className="hint">Versão {atual} → <b>{nova}</b>. Nada do que você fez na tela se perde.</p>
+        <p className="hint">Versão {atual} → <b>{nova}</b>. O que você digitou volta depois.</p>
         {espera && <p className="hint">{espera}</p>}
         <button type="button" className="btn btn-primary" autoFocus disabled={!!espera} title={espera || undefined} onClick={atualizarVersao}>Atualizar</button>
       </div>

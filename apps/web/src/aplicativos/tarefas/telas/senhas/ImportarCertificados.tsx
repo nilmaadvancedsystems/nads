@@ -71,8 +71,9 @@ export function ImportarCertificados({ cofre, fechar }: { cofre: VmCofre; fechar
                   <Senha valor={x.senha} onMudar={v => vm.senha(x.id, v)} rotulo={'Senha de ' + x.nomeArquivo} />
                   {x.lendo ? <span className="fraco">Lendo…</span>
                     : x.erro ? <span className="cert-erro"><Icone nome="alert" />{x.erro}</span>
-                      : x.validade ? <span className="badge badge-ok">Até {data(x.validade)}</span>
+                      : x.validade ? <span className={'badge ' + (x.vencido ? 'badge-bad' : 'badge-ok')}>{x.vencido ? 'Venceu em ' : 'Até '}{data(x.validade)}</span>
                         : <span className="fraco">Digite a senha</span>}
+                  {x.motivo && <span className="cert-erro"><Icone nome="alert" />{x.motivo}</span>}
                 </div>
                 {x.lendo && <span className="cert-cartao-brilho" aria-hidden="true" />}
               </li>

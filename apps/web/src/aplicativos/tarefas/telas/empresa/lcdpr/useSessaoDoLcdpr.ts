@@ -6,7 +6,7 @@
 import { lcdpr } from '@nads/core';
 import { useSyncExternalStore } from 'react';
 import { repoDoLcdpr } from '../../../dados/fonte';
-import type { MesNoBanco } from '../../../dados/lcdpr';
+import { MES_NAO_CHEGOU, type MesNoBanco } from '../../../dados/lcdpr';
 import { useLcdpr } from '../../../dados/repo';
 
 /** Um arquivo lido (ou um "Puxar do SIEG"), com o mês em que ficou. */
@@ -95,20 +95,21 @@ export function mudarTela(f: (t: Tela) => Tela): void {
 
 /**
  * Muda um dos meses abertos e grava. Mudou algum lançamento: a planilha baixada antes deixa de valer (o mês volta a
- * "pronto para baixar"). O erro da gravação chega em aoFalhar.
+ * "pronto para baixar"). O erro da gravação chega em aoFalhar; o mês que ainda não chegou do banco não muda (f nem roda).
  */
 export function mudarMes(competencia: string, f: (m: lcdpr.MesDoLcdpr) => lcdpr.MesDoLcdpr, aoFalhar: (msg: string) => void): void {
   if (tela.empresa == null || !tela.meses.includes(competencia)) return;
-  const atual = repoDoLcdpr().mes(tela.empresa, competencia).mes;
+  const { carregado, mes: atual } = repoDoLcdpr().mes(tela.empresa, competencia);
+  if (!carregado) { aoFalhar(MES_NAO_CHEGOU); return; }
   const novo = f(atual);
   if (novo === atual) return;
   const mudouLancamento = novo.lancamentos !== atual.lancamentos;
   repoDoLcdpr().salvarMes(mudouLancamento ? { ...novo, baixadaEm: '', baixadaPor: '' } : novo, aoFalhar);
 }
 
-/** Muda todos os meses abertos (a mesma conta em cada um). */
+/** Muda todos os meses abertos que já chegaram do banco (a mesma conta em cada um). */
 export function mudarCadaMes(f: (m: lcdpr.MesDoLcdpr) => lcdpr.MesDoLcdpr, aoFalhar: (msg: string) => void): void {
-  for (const m of tela.meses) mudarMes(m, f, aoFalhar);
+  for (const m of tela.meses) if (tela.empresa != null && repoDoLcdpr().mes(tela.empresa, m).carregado) mudarMes(m, f, aoFalhar);
 }
 
 /** O mês de um lançamento (pelo id; o que não tem o mês no id fica no primeiro mês aberto). */
@@ -122,6 +123,31 @@ export function trocarLancamentos(novos: readonly lcdpr.Lancamento[], aoFalhar: 
     porMes.set(m, (porMes.get(m) || new Map()).set(l.id, l));
   }
   for (const [mes, porId] of porMes) mudarMes(mes, x => ({ ...x, lancamentos: x.lancamentos.map(l => porId.get(l.id) ?? l) }), aoFalhar);
+}
+
+const mesmoValor = (a: unknown, b: unknown) => (a ?? '') === (b ?? '');
+
+/**
+ * O lançamento de agora sem o que a ação mudou nele (30/12/2026: o Desfazer da classificação trocava o lançamento inteiro
+ * pela cópia de antes, e o pagamento marcado depois sumia). Volta só o campo que a ação mudou e que ainda está como ela
+ * deixou. Se a classificação foi trocada depois, nada volta: metade de uma e metade da outra não serve.
+ * Com o pagamento marcado depois da ação, o banco é o do pagamento, mesmo que seja o que a ação pôs.
+ */
+export function semAMudanca(agora: lcdpr.Lancamento, antes: lcdpr.Lancamento, depois: lcdpr.Lancamento): lcdpr.Lancamento {
+  const de = (l: lcdpr.Lancamento) => l as unknown as Record<string, unknown>;
+  const mudados = [...new Set([...Object.keys(antes), ...Object.keys(depois)])].filter(k => !mesmoValor(de(antes)[k], de(depois)[k]));
+  const pagoDepois = !mesmoValor(agora.emissao, depois.emissao) || !mesmoValor(agora.data, depois.data);
+  const daAcao = (k: string) => mesmoValor(de(agora)[k], de(depois)[k]) && !(k === 'contaCred' && pagoDepois);
+  if (['categoria', 'contaDeved'].some(k => mudados.includes(k) && !daAcao(k))) return agora;
+  const r = { ...de(agora) };
+  for (const k of mudados.filter(daAcao)) { if (de(antes)[k] === undefined) delete r[k]; else r[k] = de(antes)[k]; }
+  return r as unknown as lcdpr.Lancamento;
+}
+
+/** Desfaz uma ação em vários lançamentos (a nota que foi para outro mês tem outro id e fica como está). */
+export function desfazerMudanca(antes: readonly lcdpr.Lancamento[], depois: readonly lcdpr.Lancamento[], aoFalhar: (msg: string) => void): void {
+  const a = new Map(antes.map(l => [l.id, l])), d = new Map(depois.map(l => [l.id, l]));
+  trocarLancamentos(lerSessao().lancamentos.flatMap(l => { const x = a.get(l.id), y = d.get(l.id); return x && y ? [semAMudanca(l, x, y)] : []; }), aoFalhar);
 }
 
 /** Tira estes lançamentos dos meses deles. */

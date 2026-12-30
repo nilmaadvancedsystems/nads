@@ -10,10 +10,11 @@ import { slugArquivoLegado } from './consultaCsv';
 
 type Celula = string | number;
 const MOEDA = '#,##0.00';
+const INTEIRO = '#,##0';
 const centavos = (v: number) => Math.round(v * 100) / 100;
 
-/** Uma aba: o cabeçalho, as linhas, as colunas de valor (formato de moeda) e a largura de cada coluna. */
-function aba(cab: string[], linhas: Celula[][], larguras: number[], total?: { rotulo: string; coluna: number }): XLSX.WorkSheet {
+/** Uma aba: o cabeçalho, as linhas, as colunas de valor (formato de moeda), a largura de cada coluna e a coluna de contagem (sem centavos). */
+function aba(cab: string[], linhas: Celula[][], larguras: number[], total?: { rotulo: string; coluna: number }, contagem = -1): XLSX.WorkSheet {
   const corpo: Celula[][] = [cab, ...linhas];
   if (total && linhas.length) {
     const t: Celula[] = cab.map(() => '');
@@ -27,7 +28,7 @@ function aba(cab: string[], linhas: Celula[][], larguras: number[], total?: { ro
   for (const ref of Object.keys(ws)) {
     if (ref.startsWith('!')) continue;
     const c = ws[ref] as XLSX.CellObject;
-    if (c.t === 'n') c.z = MOEDA;
+    if (c.t === 'n') c.z = XLSX.utils.decode_cell(ref).c === contagem ? INTEIRO : MOEDA;
   }
   return ws;
 }
@@ -41,6 +42,8 @@ export interface InfoDaPlanilha {
 /** O .xlsx do resultado (as abas sem nada ficam de fora; o Resumo vai sempre). */
 export function planilhaVerificacao(r: ResultadoVerificacao, info: InfoDaPlanilha): Uint8Array {
   const t = totaisVerificacao(r);
+  // o ICMS-ST que completa a nota lançada em duas partes não explica diferença nenhuma (como na tela e no CSV)
+  const icmsNaNota = r.icmsNaNota || 0;
   const multi = !!(r.contas && r.contas.length > 1);
   const comConta = (l: { conta?: string }, resto: Celula[]): Celula[] => (multi ? [l.conta || '', ...resto] : resto);
   const cabConta = (cab: string[]) => (multi ? ['Conta', ...cab] : cab);
@@ -48,6 +51,7 @@ export function planilhaVerificacao(r: ResultadoVerificacao, info: InfoDaPlanilh
   const wb = XLSX.utils.book_new();
 
   // ── Resumo ──
+  const CAB_EXPLICA = ['O que explica a diferença', 'Valor', 'Quantidade'];
   const resumo: Celula[][] = [
     ['Verificar por conta'],
     [],
@@ -61,18 +65,19 @@ export function planilhaVerificacao(r: ResultadoVerificacao, info: InfoDaPlanilh
     ['Notas fiscais', centavos(r.somaFiscal)],
     ['Diferença', centavos(t.diferenca)],
     [],
-    ['O que explica a diferença', 'Valor', 'Quantidade'],
+    CAB_EXPLICA,
     ['Faltando na conta', centavos(t.faltando), r.faltando.length],
     ...(valorMenorDe(r).length ? [['Lançadas por menos', centavos(t.valorMenor), valorMenorDe(r).length] as Celula[]] : []),
     ['Duplicadas na conta', centavos(t.duplicadas), r.duplicada.length],
     ['Operação incorreta', centavos(t.operacaoIncorreta), operacaoIncorretaDe(r).length],
     ['A mais na conta', centavos(t.aMais), r.aMais.length],
-    ['ICMS', centavos(t.icms), r.icms.length],
+    ['ICMS', centavos(t.icms - icmsNaNota), r.icms.length],
     ...(honorarioSemNotaDe(r).length ? [['Honorário sem nota', centavos(t.honorarioSemNota), honorarioSemNotaDe(r).length] as Celula[]] : []),
     ...(Math.abs(t.semExplicacao) >= 0.005 ? [['Sem explicação', centavos(t.semExplicacao), ''] as Celula[]] : []),
+    ...(icmsNaNota ? [[], ['ICMS que já faz parte das notas (fora da soma acima)', centavos(icmsNaNota), '']] as Celula[][] : []),
     ...((r.foraDoContabil || []).length ? [[], ['Não vão para o Contábil (fora da soma das notas)', centavos((r.foraDoContabil || []).reduce((s, n) => s + n.valor, 0)), (r.foraDoContabil || []).length] as Celula[]] : []),
   ];
-  XLSX.utils.book_append_sheet(wb, aba(resumo[0].map(String), resumo.slice(1), [44, 60, 12]), 'Resumo');
+  XLSX.utils.book_append_sheet(wb, aba(resumo[0].map(String), resumo.slice(1), [44, 60, 12], undefined, CAB_EXPLICA.indexOf('Quantidade')), 'Resumo');
 
   // ── Faltando na conta: a nota inteira ──
   const notas = (ls: LinhaTabela[]) => ls.map(l => [l.data, l.nota || '', l.part || '', l.operacao || '', l.cfop || '', l.exportado || '', centavos(l.valor)] as Celula[]);
@@ -97,7 +102,7 @@ export function planilhaVerificacao(r: ResultadoVerificacao, info: InfoDaPlanilh
       }
     }
     const cab = cabConta(['Nota', 'Vezes no relatório', 'Data', 'Participante', 'Contrapartida', 'Operação', 'Histórico', 'Lançado a mais']);
-    XLSX.utils.book_append_sheet(wb, aba(cab, linhas, larg([12, 10, 12, 40, 14, 11, 70, 14]), { rotulo: 'Total a mais', coluna: cab.length - 1 }), 'Duplicadas');
+    XLSX.utils.book_append_sheet(wb, aba(cab, linhas, larg([12, 10, 12, 40, 14, 11, 70, 14]), { rotulo: 'Total a mais', coluna: cab.length - 1 }, cab.indexOf('Vezes no relatório')), 'Duplicadas');
   }
 
   // ── as linhas do relatório: A mais, Operação incorreta e ICMS (com o histórico inteiro) ──

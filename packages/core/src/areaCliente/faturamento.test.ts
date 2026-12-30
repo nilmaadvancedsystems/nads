@@ -124,6 +124,15 @@ describe('o painel do Faturamento', () => {
     expect([linhas[5][0], linhas[5][1], linhas[5][4], linhas[5][6]]).toEqual(['09/2026', 1234.5, 10, 1234.5]);
     expect((ws.G6 as XLSX.CellObject).z).toBe('"R$" #,##0.00');
   });
+
+  it('a planilha tem uma largura por coluna, e as de valor cabem o milhão (30/12/2026: a NFS-e saía ########)', () => {
+    const ws = XLSX.read(planilhaDoFaturamento({ nome: 'EMPRESA TESTE', meses: [mes('2026-09', 1234.5)] }, 'SIEG'), { type: 'array', cellStyles: true }).Sheets.Faturamento;
+    const cab = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1 })[3];
+    const larguras = (ws['!cols'] || []).map(c => Math.round(c?.wch ?? 0));
+    expect(larguras).toHaveLength(cab.length);
+    for (const c of ['NF-e', 'NFC-e', 'NFS-e', 'Total']) expect(larguras[cab.indexOf(c)]).toBeGreaterThanOrEqual('R$ 1.234.567,89'.length);
+    cab.forEach((c, k) => expect(larguras[k]).toBeGreaterThanOrEqual(c.length));
+  });
 });
 
 describe('o detalhamento do mês (o clique na tabela ou no gráfico)', () => {

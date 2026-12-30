@@ -51,7 +51,7 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada 
   let carregando = false, erro = '', achados: lcdpr.Lancamento[] = [];
   const em = (cs: readonly string[]) => cs.flatMap(c => {
     const m = mes(c);
-    if (m && !m.carregado) carregando = true;
+    if (m && !m.carregado && !m.erro) carregando = true;
     if (m?.erro) erro = m.erro;
     return m?.mes.lancamentos || [];
   });

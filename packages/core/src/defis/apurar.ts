@@ -282,15 +282,16 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   const doAno = porMes.filter((m): m is MesDoAlterdata => !!m);
   const plano = planoDe(doAno);
 
-  const pagos = new Map<number, { lado: LadoDaDefis; meses: number[] }>();
+  const pagos = new Map<number, { lado: LadoDaDefis; meses: number[]; cada: number[][] }>();
   const estornos: { lado: LadoDaDefis; mes: number; valor: number }[] = [];
   const naoRepartido = doze();
   let capital = 0, emprestimos = 0;
 
   const pagar = (lado: LadoDaDefis, mes: number, valor: number) => {
     let p = pagos.get(lado.reduzida);
-    if (!p) pagos.set(lado.reduzida, p = { lado, meses: doze() });
+    if (!p) pagos.set(lado.reduzida, p = { lado, meses: doze(), cada: doze().map(() => []) });
     p.meses[mes] += valor;
+    p.cada[mes].push(valor);
   };
   /** entrou no caixa ou no banco, vindo desta conta */
   const entrar = (lado: LadoDaDefis, mes: number, valor: number) => {
@@ -408,7 +409,14 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   });
 
   // o dinheiro que voltou de uma conta paga no ano é estorno: abate. De outra conta (venda, recebimento) não mexe em nada.
-  for (const e of estornos) { const p = pagos.get(e.lado.reduzida); if (p) p.meses[e.mes] -= e.valor; }
+  for (const e of estornos) {
+    const p = pagos.get(e.lado.reduzida);
+    if (!p) continue;
+    p.meses[e.mes] -= e.valor;
+    // o pagamento devolvido no próprio mês não pagou nenhuma dívida
+    const devolvido = p.cada[e.mes].indexOf(e.valor);
+    if (devolvido >= 0) p.cada[e.mes].splice(devolvido, 1);
+  }
 
   const valores = competencias.map(() => Object.fromEntries(COLUNAS_DA_DRE.map(c => [c.id, 0])) as Record<ColunaDaDre, number>);
   const fornecedores = doze(), emprestimosPagos = doze();
@@ -485,7 +493,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
    * do ano anterior sai na mesma proporção: era despesa do ano passado. O que sobra é despesa sem coluna, e conta no pagamento.
    * A baixa sem dinheiro só é da dívida que não tinha contado quando há sinal disso: o estorno dela ou o mesmo valor (30/12/2026).
    */
-  const semOJaLancado = (lado: LadoDaDefis, meses: number[]): number[] => {
+  const semOJaLancado = (lado: LadoDaDefis, meses: number[], cada: number[][]): number[] => {
     const daConta = [...movimentos.get(lado.reduzida) ?? []].sort((a, b) => a.mes - b.mes || a.data.localeCompare(b.data));
     if (!daConta.some(x => x.tipo === 'contada')) return meses;
     const jaLancado = daConta.reduce((s, x) => s + (x.tipo === 'contada' ? x.valor : 0), 0);
@@ -536,13 +544,22 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
         const volta = Math.min(-v, abatido);
         aAbater += volta;
         abatido -= volta;
+        if (v + volta < 0) dividas.push({ conta: false, resta: -v - volta, outros: [] });
         return v + volta;
       }
-      const abate = Math.max(0, Math.min(v, aAbater));
+      // o pagamento do mesmo valor de uma dívida que não tinha contado é dela, e não abate (30/12/2026)
+      let daSemContar = 0;
+      const ehDela = (valor: number) => temDe(false, valor) && !temDe(true, valor);
+      for (const valor of ehDela(v) ? [v] : cada[i]) {
+        if (daSemContar + valor > v || !ehDela(valor)) continue;
+        tirar(false, valor);
+        daSemContar += valor;
+      }
+      const abate = Math.max(0, Math.min(v - daSemContar, aAbater));
       aAbater -= abate;
       abatido += abate;
       tirar(true, abate);
-      tirar(false, v - abate);
+      tirar(false, v - daSemContar - abate);
       return v - abate;
     });
   };
@@ -555,7 +572,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     const destino = ajustes[p.lado.reduzida] ?? (jaContado ? 'fora' : peloNome ?? destinoDoResto(plano, p.lado));
     // a conta a pagar com outro nome (a "Água e Luz" paga em "Energia a pagar") contava duas vezes (30/12/2026)
     const abate = ajustes[p.lado.reduzida] === undefined && destino !== 'fora' && destino !== 'fornecedores' && destino !== 'emprestimo' && !PREVISTAS.has(destino);
-    const meses = abate ? semOJaLancado(p.lado, p.meses) : p.meses;
+    const meses = abate ? semOJaLancado(p.lado, p.meses, p.cada) : p.meses;
     if (p.meses.some(Boolean) && !meses.some(Boolean)) return { reduzida: p.lado.reduzida, classificador: p.lado.classificador, descricao: p.lado.descricao, destino: 'fora', base: 'pago', meses: p.meses.map(emReais), total: somaDe(p.meses) };
     meses.forEach((v, i) => {
       if (destino === 'fornecedores') fornecedores[i] += v;

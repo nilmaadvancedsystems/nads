@@ -34,22 +34,38 @@ export function useComprovantes(meses: readonly string[], bancos: readonly Banco
   const vivo = useRef(true);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
   const pode = acesso.entrou || drive.exemplos;
+  // os anos do Drive que os meses pedem: mudou o ano com a tela aberta, a pasta é lida de novo (30/12/2026)
+  const anos = cr.anosParaProcurar(meses).join(',');
+  const chave = s.codigo + '|' + anos;
+  // a competência de agora: o acompanhamento dos envios e a volta do login chamam a leitura de um desenho antigo
+  const agora = useRef({ meses, chave });
+  useEffect(() => { agora.current = { meses, chave }; });
+  /** a leitura em curso: a resposta de uma mais velha é descartada */
+  const leitura = useRef<{ chave: string } | null>(null);
 
   async function ler(atualizar = false) {
+    const { meses: osMeses, chave: daVez } = agora.current;
+    // já está lendo a mesma pasta (o Buscar no Drive também abre a faixa): não passa por cima da que atualiza o mapa
+    if (!atualizar && leitura.current?.chave === daVez) return;
+    const esta = { chave: daVez };
+    leitura.current = esta;
+    const vale = () => vivo.current && leitura.current === esta;
     setLendo(true); setErro('');
     try {
-      let p = await drive.pastaDoCliente(s.codigo, meses);
-      if (atualizar && p?.raiz && drive.atualizarMapaDoCliente) { await drive.atualizarMapaDoCliente(p.raiz); p = await drive.pastaDoCliente(s.codigo, meses); }
-      if (!vivo.current) return;
+      let p = await drive.pastaDoCliente(s.codigo, osMeses);
+      if (atualizar && p?.raiz && drive.atualizarMapaDoCliente && vale()) { await drive.atualizarMapaDoCliente(p.raiz); p = await drive.pastaDoCliente(s.codigo, osMeses); }
+      if (!vale()) return;
       setPasta(p ? { raiz: p.raiz, itens: p.itens } : null);
       if (!p) setErro('A pasta desta empresa não está no mapa do Drive.');
-    } catch (e) { if (vivo.current) setErro(mensagemDeErro(e)); } finally { if (vivo.current) setLendo(false); }
+    } catch (e) { if (vale()) setErro(mensagemDeErro(e)); } finally { if (vale()) { leitura.current = null; setLendo(false); } }
   }
   // a pasta só é lida quando a pessoa abre a faixa ou pede (01/12/2026, Vitor, na 66: "está puxando comprovantes por quê?"): os
   // comprovantes são opcionais, e abrir a Importação não vai mais ao Drive atrás deles
   const [pedido, setPedido] = useState(false);
-  useEffect(() => { setPedido(false); setPasta(null); }, [s.codigo]);
-  useEffect(() => { if (pode && pedido) void ler(); }, [pode, pedido, s.codigo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPedido(false); }, [s.codigo]);
+  // a pasta do outro ano não serve para os meses de agora: sai, para o mês não aparecer como faltando
+  useEffect(() => { leitura.current = null; setPasta(null); setErro(''); setLendo(false); }, [chave]);
+  useEffect(() => { if (pode && pedido) void ler(); }, [pode, pedido, chave]); // eslint-disable-line react-hooks/exhaustive-deps
   const comLogin = (f: () => void) => { if (!pode) { pedirLogin(f); return; } f(); };
 
   /** o comprovante vai para o Drive pelo robô do arquivamento (a pasta COMPROVANTES do banco no mês) */
@@ -75,8 +91,8 @@ export function useComprovantes(meses: readonly string[], bancos: readonly Banco
     const t = setInterval(() => {
       void drive.situacaoDosEnvios?.(ids.split(',')).then(sit => {
         if (!vivo.current) return;
-        const agora = Date.now();
-        const acabou = (e: { id: string; em: number }) => ['pronto', 'erro'].includes(sit[e.id]?.status || '') || agora - e.em > DESISTE_MS;
+        const hora = Date.now();
+        const acabou = (e: { id: string; em: number }) => ['pronto', 'erro'].includes(sit[e.id]?.status || '') || hora - e.em > DESISTE_MS;
         const algum = Object.values(mandando).flat().some(acabou);
         if (!algum) return;
         const erros = Object.values(mandando).flat().filter(e => sit[e.id]?.status === 'erro');

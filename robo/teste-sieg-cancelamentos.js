@@ -176,8 +176,19 @@ igual('as canceladas de um resumo do nads', S.canceladasDoResumo({ emitidas: [{ 
   igual('Drive pelo mapa: as canceladas contam como já salvas', [...g2.nomes].sort(), [sx.nomeDoArquivo(canc1), sx.nomeDoArquivo(canc2)].sort());
 
   // na virada, a raiz pode ser a do outro ano: o mapa do mês está em raiz-AAAA (30/12/2026)
-  const mapa2026 = db.collection().doc('raiz'), dbVirada = { collection: () => ({ doc: id => (id === 'raiz' ? doc({ pastaNome: '2027', clientes: [] }) : id === 'raiz-2026' ? mapa2026 : doc({})) }) };
+  const DataReal = Date, noDia = iso => { global.Date = class extends DataReal { constructor(...a) { if (a.length) super(...a); else super(iso); } static now() { return DataReal.parse(iso); } }; };
+  let congelado = {};
+  const mapa2026 = { get: async () => ({ exists: true, data: () => Object.assign({ pastaNome: '2026', varreduraEm: '2027-01-05T06:00:00Z', clientes: [{ codigo: 380, id: 'c', nomePasta: '380 - LEONARDO' }] }, congelado) }) };
+  const dbVirada = { collection: () => ({ doc: id => (id === 'raiz' ? doc({ pastaNome: '2027', clientes: [] }) : id === 'raiz-2026' ? mapa2026 : doc({})) }) };
+  noDia('2027-01-05T12:00:00Z');
   igual('Drive pelo mapa do ano que não está na raiz', [...(await S.xmlsJaNoDrive('380', 'LEONARDO', '2026-10', dbVirada)).nomes].sort(), [...g2.nomes].sort());
+  // o ano congelado do seletor não tem o que chegou depois (a nota 101 só está no disco): vale a leitura pelo G: (30/12/2026)
+  congelado = { varreduraEm: undefined };
+  igual('mapa congelado do seletor: lê pelo G:', [...(await S.xmlsJaNoDrive('380', 'LEONARDO', '2026-10', dbVirada)).nomes].sort(), [...g.nomes].sort());
+  congelado = {};
+  noDia('2028-02-01T12:00:00Z');
+  igual('o ano que deixou de ser acompanhado, ainda com varreduraEm: lê pelo G:', [...(await S.xmlsJaNoDrive('380', 'LEONARDO', '2026-10', dbVirada)).nomes].sort(), [...g.nomes].sort());
+  global.Date = DataReal;
 
   // ---------- o CNPJ com letras (28/12/2026): a chave e o documento inteiros ----------
   {
