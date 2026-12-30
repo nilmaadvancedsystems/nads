@@ -6,9 +6,9 @@
 //                 troca é o serviço de contas (Apps Script do Entregas), cujo endereço vem no próprio convite
 // Vale 24 horas e uma vez só. A página do convite é pública (sem login); tudo roda numa instância à parte do Firebase.
 import { usuarios } from '@nads/core';
-import { createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { createUserWithEmailAndPassword, deleteUser, getAuth, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { doc, getDoc, initializeFirestore, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
-import { bancoDoEntregas, comAppAParte } from './entregas.firestore';
+import { bancoDoEntregas, comAppAParte, recusadoPeloBanco } from './entregas.firestore';
 
 /** O começo do endereço do serviço de contas (Apps Script publicado como aplicativo web). */
 const SERVICO_DE_CONTAS = 'https://script.google.com/macros/s/';
@@ -57,11 +57,16 @@ const mensagemDoAuth = (e: unknown) => {
         : 'Não deu certo (' + (c || String((e as Error)?.message || e)) + ').';
 };
 
+const NAO_VALE_MAIS = 'Este link venceu ou já foi usado. Peça um link novo ao administrador.';
+
 /** O convite 'novo': cria o login e o cadastro da pessoa e queima o convite. Devolve o nome com que ela entra.
  *  O login já nasce com o e-mail pessoal (08/12/2026); o nome também entra, pelo índice loginPorNome. */
 export async function aceitarCadastro(c: ConviteDoNads, nome: string, sobrenome: string, emailPessoal: string, senha: string): Promise<string> {
   const limpo = nome.trim().replace(/\s+/g, ' ');
   const email = emailPessoal.trim().toLowerCase();
+  // relê antes de criar o login: o convite pode ter vencido, ou sido usado, com a página aberta
+  const agoraEsta = await lerConvite(c.codigo).catch(e => { throw new Error('Não consegui conferir o convite. Tente de novo.', { cause: e }); });
+  if (!agoraEsta || agoraEsta.usado || agoraEsta.vencido) throw new Error(NAO_VALE_MAIS);
   return comAppAParte(async app => {
     const auth = getAuth(app);
     const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
@@ -69,12 +74,17 @@ export async function aceitarCadastro(c: ConviteDoNads, nome: string, sobrenome:
     // (loginPorNome, o índice que o robô mantém); sem o índice, o Firebase Auth recusa o nome@nilma.local repetido
     const ocupado = await getDoc(doc(db, 'loginPorNome', usuarios.chaveDoNome(limpo))).then(d => d.exists(), () => false);
     if (ocupado) throw new Error('Já existe um acesso com esse nome. Escolha outro (por exemplo, com o sobrenome).');
-    let uid: string;
-    try { uid = (await createUserWithEmailAndPassword(auth, email, senha)).user.uid; } catch (e) { throw new Error(mensagemDoAuth(e), { cause: e }); }
+    let pessoa: User;
+    try { pessoa = (await createUserWithEmailAndPassword(auth, email, senha)).user; } catch (e) { throw new Error(mensagemDoAuth(e), { cause: e }); }
     const agora = new Date().toISOString();
-    await setDoc(doc(db, 'usuarios', uid), {
+    await setDoc(doc(db, 'usuarios', pessoa.uid), {
       nome: limpo, sobrenome, email, roles: c.roles, codigoConvite: c.codigo, ativo: true, criadoEm: agora,
       ...(c.departamento ? { departamento: c.departamento } : {}), ...(c.nivel ? { nivel: c.nivel } : {}),
+    }).catch(async e => {
+      // recusado: o login recém-criado sai, para a pessoa poder tentar com o mesmo e-mail. Em falha de rede fica (pode ter gravado)
+      if (!recusadoPeloBanco(e)) throw e;
+      await deleteUser(pessoa).catch(() => undefined);
+      throw new Error(NAO_VALE_MAIS, { cause: e });
     });
     await updateDoc(doc(db, 'convites', c.codigo), { usado: true, usadoEm: agora, nome: limpo }).catch(() => undefined);
     await signOut(auth).catch(() => undefined);

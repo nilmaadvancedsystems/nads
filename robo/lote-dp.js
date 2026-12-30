@@ -343,6 +343,7 @@ async function dispararLote(db, ref, lote, deps) {
         const r = await require('./envios-do-nads').guiasDoLoteNaArea(db, itens, anexos.map(a => a.buffer), log, ['DARF']);
         if (r.gravadas) resultado.areaDoCliente = r.gravadas;
         if (r.semArea.length) resultado.semAreaDoCliente = r.semArea;
+        if (r.avisos) resultado.avisosDaAreaDoCliente = r.avisos;
         // o que não é DARF nem fica na pasta DEPARTAMENTO PESSOAL (essa o robô do PC já publica no Registro), 28/12/2026
         const outros = itens.map((i, k) => ({ i, nome: i.vai.nome, buffer: anexos[k].buffer }))
           .filter(x => !(String(x.i.vai.tipo || '').toUpperCase() === 'DARF' && require('./envios-do-nads').guiaDoLote(x.i.vai, x.i.leitura)) && !(x.i.vai.destino || []).some(p => /^departamento pessoal$/i.test(String(p).trim())));

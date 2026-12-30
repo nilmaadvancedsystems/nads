@@ -318,9 +318,10 @@ if (modulo) igual('o area-cliente.js carrega e exporta o iniciar', typeof modulo
 
 // ---------- 13. o espelho do link revogado (ou trocado) sai, com as subcoleções ----------
 // um banco de mentira: listDocuments traz os links vivos e os tokens sem documento que ainda têm subcoleções
+const semDocs = { get: async () => ({ docs: [] }), where: () => semDocs };
 function bancoDeMentira(existem, faltam) {
   const apagados = [];
-  const ref = id => ({ id, get: async () => ({ exists: existem.includes(id) }), collection: () => ({ doc: () => ({ get: async () => ({ exists: false }) }) }) });
+  const ref = id => ({ id, get: async () => ({ exists: existem.includes(id) }), collection: () => ({ doc: () => ({ get: async () => ({ exists: false }) }), ...semDocs }) });
   return {
     apagados,
     collection: nome => ({ listDocuments: async () => (nome === 'areasCliente' ? [...existem, ...faltam].map(ref) : []), doc: ref }),
@@ -346,7 +347,7 @@ if (modulo) {
     docs.set('areasCliente/' + TROCADO + '/resumo/atendimentos', { itens: [item('2026-000001', 58), item('2026-000002', 59), item('2026-000003', 58)] });
     docs.set('areasCliente/' + NOVO + '/resumo/atendimentos', { itens: [Object.assign(item('2026-000003', 58), { situacao: 'concluido' })] });
     docs.set('areasClientePorEmpresa/58', { token: NOVO });
-    const doc = caminho => ({ id: caminho.split('/').pop(), get: async () => ({ exists: docs.has(caminho), data: () => docs.get(caminho) }), collection: n => ({ doc: i => doc(caminho + '/' + n + '/' + i) }), gravar: d => docs.set(caminho, d) });
+    const doc = caminho => ({ id: caminho.split('/').pop(), get: async () => ({ exists: docs.has(caminho), data: () => docs.get(caminho) }), collection: n => ({ doc: i => doc(caminho + '/' + n + '/' + i), ...semDocs }), gravar: d => docs.set(caminho, d) });
     const db = { collection: n => ({ doc: i => doc(n + '/' + i) }), recursiveDelete: async r => { sairam.push(r.id); }, runTransaction: async f => f({ get: r => r.get(), set: (r, d) => r.gravar(d) }) };
     const erros = [];
     esperar.push(modulo.limparEspelhosOrfaos(db, new Set([NOVO]), (...m) => erros.push(m.join(' ')), { so: [TROCADO], pausaMs: 0 }).then(() => {

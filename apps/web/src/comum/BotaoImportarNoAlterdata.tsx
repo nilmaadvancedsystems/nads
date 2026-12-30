@@ -132,19 +132,21 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   async function importar() {
     const pl = p.planilha();
     if (!pl || !pl.linhas || !p.codigo) return;
+    // a tentativa anterior falhou depois do Concluir: pode ter entrado, e mandar de novo sem olhar lançaria em dobro
+    const conferir = estado?.podeTerImportado === true;
     const ok = await modal<boolean>({
-      icone: 'upload', titulo: 'Importar no Alterdata?',
-      html: 'O robô vai importar <b>' + pl.linhas.toLocaleString('pt-BR') + (pl.linhas === 1 ? ' lançamento' : ' lançamentos') + '</b> na empresa <b>'
+      icone: 'upload', titulo: conferir ? 'Já conferiu no Alterdata?' : 'Importar no Alterdata?',
+      html: (conferir ? 'A importação anterior <b>pode ter entrado</b>. Confira o lote no Alterdata: se ela entrou, importar de novo lança em dobro.<br><br>' : '') + 'O robô vai importar <b>' + pl.linhas.toLocaleString('pt-BR') + (pl.linhas === 1 ? ' lançamento' : ' lançamentos') + '</b> na empresa <b>'
         + String(p.codigo) + '</b>, no lote <b>MOVIMENTO</b> do ano dos lançamentos, o que já existe no Alterdata (o robô não cria outro lote; sem ele, para e avisa).'
         // as linhas que já foram e ficaram de fora (17/12/2026), antes de a pessoa confirmar
         + (pl.aviso ? '<br><br>' + escaparHtml(pl.aviso.charAt(0).toUpperCase() + pl.aviso.slice(1)) + '.' : ''),
-      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Importar', valor: true, variante: 'btn-primary' }],
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: conferir ? 'Conferi, importar de novo' : 'Importar', valor: true, variante: 'btn-primary' }],
     });
     if (!ok) return;
     setMandando(true);
     conexao.limpar();
     try {
-      const novo = await pedirImportacao({ codigo: p.codigo, empresa: p.empresa, lote: p.lote, origem: p.origem, planilha: pl.bytes, linhas: pl.linhas }, p.quem || '');
+      const novo = await pedirImportacao({ codigo: p.codigo, empresa: p.empresa, lote: p.lote, origem: p.origem, planilha: pl.bytes, linhas: pl.linhas, ...(conferir ? { conferido: true } : {}) }, p.quem || '');
       lembrar(k, novo);
       if (p.aoConcluir) guardarPendente(lugar, { id: novo, linhas: pl.linhas, ...(pl.chaves ? { chaves: [...pl.chaves] } : {}) });
       if (!novo.startsWith('exemplo-')) marcarPedidoFeito(novo);
@@ -273,6 +275,7 @@ function SituacaoDaImportacao({ e }: { e: ImportacaoNoAlterdata }) {
   if (e.status === 'pronto') {
     return <span className="badge badge-ok" role="status" title={e.resultado}><Icone nome="check" width={13} height={13} />{e.mesmoQue ? 'Já estava importada' : 'Importado no Alterdata'}</span>;
   }
+  if (e.podeTerImportado) return <span className="badge badge-warn" role="status" title={e.erro}>Pode ter importado: confira o lote no Alterdata</span>;
   if (e.status === 'cancelado') return <span className="hint">Cancelado</span>;
   return <span className="badge badge-warn" role="status" title={e.erro}>Não importou: {e.erro.replace(/^o Alterdata não importou:\s*/i, '').slice(0, 160)}</span>;
 }

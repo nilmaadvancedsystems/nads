@@ -38,6 +38,8 @@ export interface RepoCarteira {
   bytesDoComprovante(contaId: string, anexoId: string): Promise<Uint8Array>;
   // ── o Financeiro ──
   comissoesDoMes(competencia: string): ListaAoVivo<carteira.Comissao>;
+  /** as dos serviços feitos no mês (a data, AAAA-MM), em qualquer mês de pagamento: uma leitura só, sem escuta */
+  comissoesFeitasEm(mes: string): Promise<carteira.Comissao[]>;
   documentosDoMes(competencia: string): ListaAoVivo<carteira.DocumentoDaCarteira>;
   decidirComissoes(ids: string[], situacao: Decisao, motivo?: string): Promise<void>;
   /** a comissão que o Financeiro registra para a pessoa (a retroativa, em qualquer mês): já entra aprovada */
@@ -161,6 +163,7 @@ export function criarCarteiraMemoria(quem: QuemNaCarteira, oculta = false): Repo
     async tirarDaMinhaTela(id) { documentos = documentos.map(x => (x.id === id && x.uid === eu().uid ? { ...x, impressoEm: agora() } : x)); mudou(); },
     async bytesDoComprovante() { return pdf; },
     comissoesDoMes: competencia => lista(comissoes.filter(x => x.competencia === competencia)),
+    comissoesFeitasEm: async m => comissoes.filter(x => x.data.startsWith(m)),
     documentosDoMes: competencia => lista(documentos.filter(x => x.competencia === competencia)),
     async decidirComissoes(ids, situacao, motivo) {
       for (const id of ids) trocar(id, o => ({ ...o, situacao, decididoPor: eu().nome, decididoEm: agora(), motivo: situacao === 'recusada' ? motivo : undefined, pagoEm: situacao === 'paga' ? agora() : undefined }));

@@ -66,7 +66,7 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
     })),
     ...vm.docsNaLista.map((doc): Item => (vm.comBaixa && doc.tipo === 'holerite' ? {
       // o holerite a receber e a baixa dele na mesma linha (Vitor, 17/12/2026: "holerite entra a receber e vc paga com o comprovante")
-      chave: 'd' + doc.id, data: doc.enviadoEm.slice(0, 10), icone: 'recibo' as NomeIcone, tom: 'salario', titulo: 'Holerite',
+      chave: 'd' + doc.id, data: formatos.diaEmBrasilia(doc.enviadoEm), icone: 'recibo' as NomeIcone, tom: 'salario', titulo: 'Holerite',
       sub: 'Salário' + (!vm.baixa.pago ? ' · aguardando o comprovante' : vm.baixa.como === 'caixa' ? ' · pago pelo Caixa' : ' · comprovante anexado') + (vm.baixa.pagoEm ? ' em ' + ddmmaaaa(vm.baixa.pagoEm) : ''),
       valor: doc.valor != null ? valor(doc.valor) : '',
       status: vm.baixa.pago ? <span className="badge badge-ok">Pago</span> : <span className="badge badge-suave badge-info">A receber</span>,
@@ -80,7 +80,7 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
           ]} />
       ),
     } : {
-      chave: 'd' + doc.id, data: doc.enviadoEm.slice(0, 10), icone: (doc.tipo === 'holerite' ? 'recibo' : 'checkCircle') as NomeIcone, tom: 'salario',
+      chave: 'd' + doc.id, data: formatos.diaEmBrasilia(doc.enviadoEm), icone: (doc.tipo === 'holerite' ? 'recibo' : 'checkCircle') as NomeIcone, tom: 'salario',
       titulo: doc.tipo === 'holerite' ? 'Holerite' : carteira.rotuloDoDocumento(doc.tipo), sub: 'Salário', valor: doc.valor != null ? valor(doc.valor) : '',
       status: <span className="fraco">PDF</span>, abrir: () => vm.abrirDocumento(doc),
       mais: doc.tipo === 'holerite' ? (

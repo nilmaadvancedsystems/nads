@@ -127,7 +127,7 @@ function leituraDaGuia(d, guia, entrada, grupo) {
   // o DARF com mais de um tributo (05/11/2026): cada parte na coluna dela; sem coluna para alguma, vale o total numa coluna só
   const partes = (guia.partes || []).map(p => ({ tributo: p.tributo, valor: p.valor, coluna: colunaDaGuia(grupo, d.tipo, p.tributo, guia.parcelamento, '') }));
   const divide = partes.length > 1 && partes.every(p => p.coluna);
-  return Object.assign(l, { tributo: guia.tributo, valor: guia.valor, vencimento: guia.vencimento, competencia, receita: guia.receita || '', coluna: colunaDaGuia(grupo, d.tipo, guia.tributo, guia.parcelamento, guia.receita), partes: divide ? partes : [] });
+  return Object.assign(l, { tributo: guia.tributo, valor: guia.valor, vencimento: guia.vencimento, competencia, receita: guia.receita || '', ...(guia.parcelamento ? { parcelamento: true } : {}), coluna: colunaDaGuia(grupo, d.tipo, guia.tributo, guia.parcelamento, guia.receita), partes: divide ? partes : [] });
 }
 
 /**
@@ -600,6 +600,7 @@ async function dispararLote(db, ref, lote, deps) {
       const r = await NADS.guiasDoLoteNaArea(db, itens, bufs, log);
       if (r.gravadas) resultado.areaDoCliente = r.gravadas;
       if (r.semArea.length) resultado.semAreaDoCliente = r.semArea;
+      if (r.avisos) resultado.avisosDaAreaDoCliente = r.avisos;
       // o que foi por e-mail ou WhatsApp e não é guia, ou é guia sem vencimento ou valor lido (28/12/2026), vai para os Documentos da Área
       if (via === 'email' || via === 'zap') {
         const outros = itens.map((i, k) => ({ guia: NADS.guiaDoLote(i.vai, i.leitura), nome: i.vai.nome, buffer: bufs[k] })).filter(x => !x.guia);

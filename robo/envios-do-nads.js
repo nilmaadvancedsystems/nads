@@ -192,8 +192,49 @@ const tributoNoId = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036
 /**
  * "dae-2026-09-58", "darf-inss-2026-10-58": o mesmo mês e empresa sobrescreve a guia (a nova substitui a velha). O
  * tributo entra no id da DARF (plano do Acessórias, 17/11/2026, ficha todas-as-guias; frase do dono: "Todas as guias (robô)"), senão a do INSS apaga a do IRRF do mesmo mês.
+ * A parcela do parcelamento do Simples tem o id dela ("das-parcelamento-2026-12-58"): não apaga o DAS do mês.
+ * n > 1: outra guia do mesmo mês e tipo ("dae-2-2026-12-58"); o fim do id continua sendo o mês e o código.
  */
-function idDaGuiaDoCliente(g) { return [g.tipo.toLowerCase(), tributoNoId(g.tributo)].filter(Boolean).join('-') + '-' + g.competencia + '-' + g.codigo; }
+function idDaGuiaDoCliente(g, n = 1) {
+  return [g.tipo.toLowerCase(), tributoNoId(g.tributo), g.tipo === 'DAS' && g.parcelamento ? 'parcelamento' : '', n > 1 ? n : ''].filter(Boolean).join('-') + '-' + g.competencia + '-' + g.codigo;
+}
+
+/** A mesma guia: o mesmo valor e o mesmo vencimento. */
+const mesmaGuia = (a, b) => a.vencimento === b.vencimento && Math.abs(Number(a.valor) - Number(b.valor)) < 0.005;
+
+/**
+ * O id de cada guia do mesmo mês e tipo, mandadas juntas, diante das que o link já tem (existentes: [{ id, valor, vencimento }]).
+ * Mandadas no mesmo lote são guias diferentes (o ICMS normal e o ST): ficam lado a lado. Mandada depois, com outro valor, é a
+ * refeita: a nova substitui a velha, como sempre, mas agora com aviso. Com mais de uma no lugar, só troca a de mesmo
+ * vencimento; na dúvida fica ao lado, também com aviso. Devolve [{ id, aviso }], na ordem das guias.
+ */
+function idsDasGuiasDoMes(guias, existentes) {
+  const r = guias.map(() => null);
+  const usados = new Set();
+  const pendentes = [];
+  guias.forEach((g, k) => {
+    const igual = existentes.find(e => mesmaGuia(e, g));
+    if (igual) { r[k] = { id: igual.id, aviso: '' }; usados.add(igual.id); } else pendentes.push(k);
+  });
+  const ocupados = new Set(existentes.map(e => e.id));
+  const reais = e => 'R$ ' + (Number(e.valor) || 0).toFixed(2).replace('.', ',') + ' (vence ' + e.vencimento + ')';
+  pendentes.forEach((k, i) => {
+    const g = guias[k];
+    // repetida dentro do próprio lote: é a mesma guia
+    const jaVai = pendentes.slice(0, i).find(j => mesmaGuia(guias[j], g));
+    if (jaVai !== undefined) { r[k] = { id: r[jaVai].id, aviso: '' }; return; }
+    const livres = existentes.filter(e => !usados.has(e.id));
+    const doVencimento = livres.filter(e => e.vencimento === g.vencimento);
+    const sai = livres.length && livres.length <= pendentes.length - i ? livres[0] : doVencimento.length === 1 ? doVencimento[0] : null;
+    if (sai) { r[k] = { id: sai.id, aviso: 'substituiu a guia de ' + reais(sai) + ' do mesmo mês' }; usados.add(sai.id); return; }
+    let n = 1;
+    while (ocupados.has(idDaGuiaDoCliente(g, n))) n++;
+    const id = idDaGuiaDoCliente(g, n);
+    ocupados.add(id); usados.add(id);
+    r[k] = { id, aviso: livres.length ? 'ficou ao lado de ' + livres.map(reais).join(' e ') + ' do mesmo mês' : '' };
+  });
+  return r;
+}
 
 /** 'a vencer' | 'vence hoje' | 'vencida' pela data de hoje (quem mostra recalcula). */
 function situacaoDaGuia(vencimento, hoje) {
@@ -236,19 +277,61 @@ async function guiaNaAreaDoCliente(db, envio, buffer, log) {
  * da empresa (sem link, nada). Usada pelo envio do nads e pelos lotes do Fiscal e do DP (plano do Acessórias, 17/11/2026, ficha todas-as-guias; frase do dono: "Todas as guias (robô)").
  */
 async function gravarGuiaNaArea(db, g, buffer, log) {
-  const tokens = await tokensDaEmpresa(db, g.codigo);
-  const doc = docDaGuiaDoCliente(g);
-  const pedacos = pedacosDoPdfCliente(buffer);
-  for (const token of tokens) {
-    const ref = db.collection('areasCliente').doc(token).collection('guias').doc(doc.id);
-    // o PDF antes da guia (a guia diz temPdf); pedaços velhos de uma guia anterior saem
-    const velhos = await ref.collection('pdf').get();
-    for (const p of pedacos) await ref.collection('pdf').doc(String(p.n)).set(p);
-    await Promise.all(velhos.docs.filter(d => Number(d.id) >= pedacos.length).map(d => d.ref.delete()));
-    await ref.set(doc);
-    log('guia ' + g.tipo + ' na Área do Cliente:', doc.id, '(' + pedacos.length + ' pedaço' + (pedacos.length > 1 ? 's' : '') + ')');
+  const [r] = await gravarGuiasDoMesNaArea(db, [{ g, buffer }], log);
+  if (r.erro) throw r.erro;
+  return r.links;
+}
+
+/** As guias que o link já tem no lugar desta: a do id de sempre e as que ficaram ao lado. */
+async function guiasNoLugar(col, g) {
+  const achadas = [];
+  for (let n = 1; ; n++) {
+    const d = await col.doc(idDaGuiaDoCliente(g, n)).get();
+    if (!d.exists) break;
+    achadas.push(Object.assign({}, d.data(), { id: idDaGuiaDoCliente(g, n) }));
   }
-  return tokens.length;
+  // a parcela gravada antes de ter o id dela: a mesma guia fica onde está, não aparece duas vezes
+  if (g.parcelamento) {
+    const id = idDaGuiaDoCliente(Object.assign({}, g, { parcelamento: false }));
+    const d = await col.doc(id).get();
+    if (d.exists && !achadas.some(a => a.id === id) && mesmaGuia(d.data(), g)) achadas.push(Object.assign({}, d.data(), { id }));
+  }
+  return achadas;
+}
+
+/**
+ * As guias de um mesmo mês e tipo (o mesmo idDaGuiaDoCliente) que vão juntas: lista [{ g, buffer }]. Devolve, na ordem,
+ * { links, avisos, erro }: em quantos links entrou, a guia que ela substituiu e o erro (o de uma não segura as outras).
+ */
+async function gravarGuiasDoMesNaArea(db, lista, log) {
+  const r = lista.map(() => ({ links: 0, avisos: [], erro: null }));
+  const falhou = (k, err) => { r[k].erro = r[k].erro || err; };
+  try {
+    for (const token of await tokensDaEmpresa(db, lista[0].g.codigo)) {
+      const col = db.collection('areasCliente').doc(token).collection('guias');
+      const ids = idsDasGuiasDoMes(lista.map(x => x.g), await guiasNoLugar(col, lista[0].g));
+      for (let k = 0; k < lista.length; k++) {
+        const { g, buffer } = lista[k];
+        const doc = Object.assign(docDaGuiaDoCliente(g), { id: ids[k].id });
+        const pedacos = pedacosDoPdfCliente(buffer);
+        try {
+          const ref = col.doc(doc.id);
+          // o PDF antes da guia (a guia diz temPdf); pedaços velhos de uma guia anterior saem
+          const velhos = await ref.collection('pdf').get();
+          for (const p of pedacos) await ref.collection('pdf').doc(String(p.n)).set(p);
+          await Promise.all(velhos.docs.filter(d => Number(d.id) >= pedacos.length).map(d => d.ref.delete()));
+          await ref.set(doc);
+        } catch (err) { falhou(k, err); continue; }
+        r[k].links++;
+        log('guia ' + g.tipo + ' na Área do Cliente:', doc.id, '(' + pedacos.length + ' pedaço' + (pedacos.length > 1 ? 's' : '') + ')' + (ids[k].aviso ? ' - ' + ids[k].aviso : ''));
+        if (ids[k].aviso && !r[k].avisos.includes(ids[k].aviso)) {
+          r[k].avisos.push(ids[k].aviso);
+          painel.atividade('area-cliente', 'Confira a guia ' + [g.tipo, g.tributo].filter(Boolean).join(' ') + ' da empresa ' + g.codigo + ' na Área do Cliente', ids[k].aviso, { aviso: true });
+        }
+      }
+    }
+  } catch (err) { lista.forEach((x, k) => falhou(k, err)); }
+  return r;
 }
 
 // ---------- as guias dos lotes na Área do Cliente (plano do Acessórias, 17/11/2026, ficha todas-as-guias; frase do dono: "Todas as guias (robô)") ----------
@@ -262,7 +345,8 @@ const TIPOS_DOS_LOTES = ['DAS', 'DARF', 'DAE', 'DAM'];
 function guiaDoLote(vai, leitura) {
   const tipo = String((vai && vai.tipo) || '').toUpperCase();
   if (!TIPOS_DOS_LOTES.includes(tipo)) return null;
-  const vencimento = String((leitura && leitura.vencimento) || '').trim();
+  // o leitor dá o vencimento como "20-01-2027"; a guia da Área quer "20/01/2027"
+  const vencimento = String((leitura && leitura.vencimento) || '').trim().replace(/^(\d{2})[-.](\d{2})[-.](\d{4})$/, '$1/$2/$3');
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(vencimento);
   const data = m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
   if (!data || data.getDate() !== Number(m[1]) || data.getMonth() !== Number(m[2]) - 1) return null;
@@ -271,22 +355,32 @@ function guiaDoLote(vai, leitura) {
   if (!Number.isFinite(valor) || valor <= 0 || !codigo || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(String(vai.competencia || ''))) return null;
   // o tributo só na DARF (o DAS, o DAE e o DAM têm um só): texto curto, só letras, espaço e barra
   const tributo = tipo === 'DARF' ? String(vai.tributo || '').toUpperCase().replace(/[^A-Z /]/g, '').trim().slice(0, 20) : '';
-  return { tipo, ...(tributo ? { tributo } : {}), vencimento, valor, competencia: vai.competencia, codigo };
+  // a parcela do DAS só muda o id (não vai ao espelho)
+  return { tipo, ...(tributo ? { tributo } : {}), vencimento, valor, competencia: vai.competencia, codigo, ...(tipo === 'DAS' && leitura.parcelamento === true ? { parcelamento: true } : {}) };
 }
 
 /**
  * As guias de um cliente do lote na Área do Cliente. itens: [{ vai, leitura }]; buffers: o PDF de cada um (na mesma
  * ordem); tipos: as que valem (o lote do DP só a DARF: o FGTS dele já vem do pedidosFgts). Nunca joga erro: devolve
- * { gravadas, semArea: [nome do arquivo + o porquê] }.
+ * { gravadas, semArea: [nome do arquivo + o porquê], avisos?: [nome do arquivo + a guia que saiu do lugar] }.
  */
 async function guiasDoLoteNaArea(db, itens, buffers, log, tipos = TIPOS_DOS_LOTES) {
   const r = { gravadas: 0, semArea: [] };
+  const porMes = new Map();   // as guias do mesmo mês e tipo vão juntas: uma não apaga a outra
   for (let k = 0; k < itens.length; k++) {
     const vai = itens[k].vai || {};
     if (!tipos.includes(String(vai.tipo || '').toUpperCase())) continue;
     const g = guiaDoLote(vai, itens[k].leitura);
     if (!g) { r.semArea.push((vai.nome || 'guia') + ': sem vencimento ou valor lido'); continue; }
-    try { if (await gravarGuiaNaArea(db, g, buffers[k], log)) r.gravadas++; } catch (err) { r.semArea.push((vai.nome || 'guia') + ': ' + String(err.message || err).slice(0, 120)); }
+    const id = idDaGuiaDoCliente(g);
+    porMes.set(id, [...(porMes.get(id) || []), { g, buffer: buffers[k], nome: vai.nome || 'guia' }]);
+  }
+  for (const lista of porMes.values()) {
+    (await gravarGuiasDoMesNaArea(db, lista, log)).forEach((x, k) => {
+      if (x.erro) r.semArea.push(lista[k].nome + ': ' + String(x.erro.message || x.erro).slice(0, 120));
+      else if (x.links) r.gravadas++;
+      if (x.avisos.length) r.avisos = [...(r.avisos || []), ...x.avisos.map(a => lista[k].nome + ': ' + a)];
+    });
   }
   return r;
 }
@@ -465,11 +559,9 @@ async function guiaDoArquivoParaOCliente(db, nome, buffer, codigo) {
   const c = F.camposDaGuiaFiscal(d.tipo, AR.norm((entrada.texto || []).slice(0, 3).join(String.fromCharCode(10))));
   if (!c) return null;
   const competencia = L.competenciaIso(c.competencia) || (d.tipo === 'DAM' || d.periodosDiversos ? '' : L.competenciaIso(d.competencia));
-  // o leitor dá o vencimento como "20-04-2026" e o valor como "R$220,00": a guia da Área quer "20/04/2026" (o valor o
-  // guiaDoLote já limpa)
-  const vencimento = String(c.vencimento || '').trim().replace(/^(\d{2})[-.](\d{2})[-.](\d{4})$/, '$1/$2/$3');
-  const g = guiaDoLote({ tipo: d.tipo, tributo: c.tributo, valor: c.valor, competencia, codigo }, { vencimento });
-  return g && c.parcelamento ? Object.assign(g, { parcelamento: true }) : g;   // só o impostos-antigos.js olha (não vai ao espelho)
+  // o guiaDoLote acerta o vencimento ("20-04-2026") e o valor ("R$220,00")
+  const g = guiaDoLote({ tipo: d.tipo, tributo: c.tributo, valor: c.valor, competencia, codigo }, { vencimento: c.vencimento });
+  return g && c.parcelamento ? Object.assign(g, { parcelamento: true }) : g;   // o impostos-antigos.js e o id do DAS olham (não vai ao espelho)
 }
 
 /** Grava o arquivo da equipe na pasta DO ESCRITÓRIO da empresa (pela API do Drive). Erro em português quando não dá. */
@@ -845,5 +937,5 @@ function iniciarDestinoDosEnvios(db, log) {
   }, log);
 }
 
-module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
+module.exports = { envioGrande, conferirEnvioGrande, baixarEnvioParaODisco, gravarEnvioGrande, apagarPartes, copiarGrandeParaAPasta, md5DoDisco, MAX_BYTES_GRANDE, tokensDaEmpresa, envioDoMandeiConferido, extratoDoNome, comprovanteDoNome, caminhoDoExtratoNoIndice, moverParaSubstituidos, montarEnvio, nomeDaPastaDoCliente, PASTA_SEM_CLIENTE, iniciarEnviosDoNads, guiaDoEnvio, idDaGuiaDoCliente, idsDasGuiasDoMes, docDaGuiaDoCliente, pedacosDoPdfCliente, guiaNaAreaDoCliente,
   gravarGuiaNaArea, guiaDoLote, guiasDoLoteNaArea, TIPOS_DOS_LOTES, destinoNoArquivamento, iniciarDestinoDosEnvios, areaDoEnvioAoCliente, ehEnvioDeImposto, respostaDoImposto, caminhoDoEnvioAoCliente, documentoDoEscritorioNoEspelho, guiaDoArquivoParaOCliente, gravarParaOCliente };

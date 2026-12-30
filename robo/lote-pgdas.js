@@ -187,7 +187,10 @@ function iniciarLotePgdas(db, deps) {
       } while (deNovo);
     } catch (err) { log('lote do PGDAS-D: não li a fila:', err.message); } finally { ocupado = false; require('./ocupado').marcar('lote-pgdas', null); }
   }
-  ouvir('Relatório do PGDAS-D', () => db.collection(COLECAO).where('status', 'in', ['disparar', 'cancelado']), () => { void atender(); }, log);
+  // primeiro o disparo que ficou no meio (vira erro, sem repetir); só depois a fila, para não pegar o lote que esta partida já atende
+  require('./lote-dp').recuperarInterrompidos(db, { colecao: COLECAO, nome: 'lote do PGDAS-D', onde: 'na lista deste envio e nos Enviados do Gmail' }, log)
+    .catch(err => log('lote do PGDAS-D: não recuperei os interrompidos:', err.message))
+    .then(() => ouvir('Relatório do PGDAS-D', () => db.collection(COLECAO).where('status', 'in', ['disparar', 'cancelado']), () => { void atender(); }, log));
   setInterval(async () => {
     try {
       const velhos = await db.collection(COLECAO).where('criadoEm', '<', new Date(Date.now() - ESQUECIDO_MS).toISOString()).limit(10).get();

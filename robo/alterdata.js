@@ -19,7 +19,7 @@ const { ouvir } = require('./ouvinte');
 const painel = require('./painel');
 const pausaLocal = require('./pausa-local');
 const { nomeDoPedido, pausaEmDisco } = require('./painel-do-robo');
-const { criarFilaAlterdata, periodo } = require('./alterdata-fila');
+const { criarFilaAlterdata, periodo, aoReligar, igualJaImportado } = require('./alterdata-fila');
 const numeros = require('./alterdata-numeros');
 const { garantirTelaAtiva, minhaSessao, prepararSessao, explicarErro } = require('./sessao-no-console');
 
@@ -580,8 +580,7 @@ function iniciarAlterdata(db, log) {
     // a mesma planilha (sha256) já importada nesta empresa: não importa de novo (06/11/2026)
     async importadoIgual(id, codigo, sha256) {
       const s = await pedidos.where('codigo', '==', codigo).get();
-      const igual = s.docs.find(d => d.id !== id && d.data().tipo === 'importar' && d.data().sha256 === sha256 && ['pronto', 'trabalhando'].includes(d.data().status));
-      return igual ? { id: igual.id, lote: igual.data().lote || '' } : null;
+      return igualJaImportado(s.docs.map(d => ({ ...d.data(), id: d.id })), id, sha256);
     },
     async prontoIgual(id, p) {
       const s = await pedidos.where('codigo', '==', Number(p.codigo)).get();
@@ -711,17 +710,8 @@ function iniciarAlterdata(db, log) {
     else { pausaLocal.definir('alterdata', true); log('Alterdata: continuo pausado (a barra do PC)'); }
   }
 
-  // o que ficou no meio, nesta máquina, quando o robô reiniciou volta para a fila uma vez
-  pedidos.where('status', '==', 'trabalhando').get().then(s => Promise.all(s.docs.filter(d => (d.data().onde || 'pc') === ONDE).map(d => {
-    // a importação no SCI (07/12/2026) nunca volta sozinha: o SCI pode já ter gravado, e de novo duplicaria. O nads confere e só
-    // importa o que faltou
-    if (d.data().tipo === 'sciImportar') return d.ref.update({ status: 'erro', comecou: true, erro: 'o robô reiniciou no meio da importação; confira no SCI antes de importar de novo', fimEm: agora() });
-    // as notas do Fiscal para o Contábil (07/12/2026), igual: o lote pode já ter saído, e o desmarcar de novo soltaria nota reimportada
-    if (d.data().tipo === 'integracaoContabil') return d.ref.update({ status: 'erro', erro: 'o robô reiniciou no meio; confira no Alterdata antes de pedir de novo', fimEm: agora() });
-    const t = Number(d.data().tentativas || 0);
-    return t < 1 ? d.ref.update({ status: ONDE.startsWith('pc-') ? 'pendentePc' : 'pendente', tentativas: t + 1, passos: [] })
-      : d.ref.update({ status: 'erro', erro: 'o robô reiniciou no meio duas vezes; peça de novo', fimEm: agora() });
-  }))).catch(() => {});
+  // o que ficou no meio, nesta máquina, quando o robô reiniciou volta para a fila uma vez; o que pode já ter gravado, não (aoReligar)
+  pedidos.where('status', '==', 'trabalhando').get().then(s => Promise.all(s.docs.filter(d => (d.data().onde || 'pc') === ONDE).map(d => d.ref.update(aoReligar(d.data(), ONDE))))).catch(() => {});
 
   // os pendentes: cada um entra na fila (o mesmo id não entra duas vezes); a cada minuto, com o Contábil pronto, os que
   // ficaram (o Contábil estava fechado quando chegaram) entram de novo

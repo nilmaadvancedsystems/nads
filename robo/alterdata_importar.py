@@ -200,10 +200,14 @@ def limpar():
             pass
 
 
-def falhar(motivo):
+# o clique no Concluir já saiu: sem a resposta do Alterdata, a planilha pode ter entrado (a fila pede para conferir o lote)
+concluiu = False
+
+
+def falhar(motivo, respondeu=False):
     # a tela fica onde parou (18/11/2026, Vitor: "nao faca ele fechar tudo e comecar do ponto zero, mas sim deixe onde ele parou,
     # porque ai eu ajudo voces"); o próximo pedido começa limpando o que sobrou
-    fim(ok=False, erro=motivo + ' (a tela ficou onde o robô parou)')
+    fim(ok=False, concluiu=concluiu and not respondeu, erro=motivo + ' (a tela ficou onde o robô parou)')
 
 
 def norm(t):
@@ -725,6 +729,7 @@ try:
     except Exception:
         pass
     clique('Concluir (o Alterdata importa a planilha)')
+    concluiu = True
     conc[0].click_input()
     concluido_em = time.time()
     recliques = 0
@@ -778,7 +783,7 @@ try:
             # qualquer mensagem no meio (18/11/2026): vira o erro do pedido, com o texto, e fica aberta na tela para o Vitor ver
             mensagens.append(txt)
             print('DIAG: mensagem "' + txt + '" ' + str(nomes_b), flush=True)
-            falhar('o Alterdata mostrou: "' + txt + '"' + (' (pergunta ' + '/'.join(nomes_b) + ')' if nomes_b else ''))
+            falhar('o Alterdata mostrou: "' + txt + '"' + (' (pergunta ' + '/'.join(nomes_b) + ')' if nomes_b else ''), respondeu=True)
         try:
             texto = resultado()
         except Exception:
@@ -815,7 +820,7 @@ try:
     mensagens.extend(l for l in linhas if not l.startswith(('Início:', 'Fim:')))
     limpar()
     if any('não teve importação' in l.lower() or 'nao teve importacao' in l.lower() for l in linhas):
-        fim(ok=False, erro='o Alterdata não importou: ' + ' '.join(l for l in linhas if not l.startswith(('Início:', 'Fim:')))[:300])
+        fim(ok=False, concluiu=False, erro='o Alterdata não importou: ' + ' '.join(l for l in linhas if not l.startswith(('Início:', 'Fim:')))[:300])
     fim(ok=True, empresa=nome_emp)
 except SystemExit:
     raise

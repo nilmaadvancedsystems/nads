@@ -36,7 +36,7 @@ export function UsuariosDoNads() {
           <input type="text" placeholder="Buscar pessoa" aria-label="Buscar pessoa" value={vm.busca} onChange={ev => vm.setBusca(ev.target.value)} />
         </label>
         <button type="button" className="btn btn-outline" onClick={() => setResponsaveis(true)}><Icone nome="briefcase" />Empresas por responsável</button>
-        {vm.admin && <button type="button" className="btn btn-primary" onClick={vm.abrirNovo}><Icone nome="plus" />Novo usuário</button>}
+        {vm.mudaEquipe && <button type="button" className="btn btn-primary" onClick={vm.abrirNovo}><Icone nome="plus" />Novo usuário</button>}
       </div>
       {!vm.admin && <p className="hint">Só um administrador muda a equipe.</p>}
       {vm.exemplos && <p className="hint drive-aviso">Dados de exemplo: a equipe é a de exemplo e nada vai para o banco.</p>}

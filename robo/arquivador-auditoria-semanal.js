@@ -54,7 +54,9 @@ function criarAuditoriaSemanal(o) {
     // por dia do calendário: a hora em que terminou da outra vez não empurra a próxima para a noite seguinte
     if (antes.concluida && (Date.parse(diaDe(d)) - Date.parse(antes.concluida)) / 864e5 < DIAS) return 'nada a fazer';
     if (o.ocupado && o.ocupado()) return 'o arquivador está ocupado';
-    const raizes = (o.anos || [2026]).map(ano => ({ ano, raiz: path.join(o.drive, String(ano)) })).filter(x => fs.existsSync(x.raiz));
+    // de 2026 (que segue recebendo papel de competência antiga) até o ano de agora: o robô fica ligado na virada
+    const anos = o.anos || Array.from({ length: Math.max(1, d.getFullYear() - 2025) }, (_, i) => 2026 + i);
+    const raizes = anos.map(ano => ({ ano, raiz: path.join(o.drive, String(ano)) })).filter(x => fs.existsSync(x.raiz));
     if (!raizes.length) return 'sem a raiz';
     rodando = true;
     let segurando = false;

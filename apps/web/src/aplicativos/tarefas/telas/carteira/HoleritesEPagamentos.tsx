@@ -73,7 +73,7 @@ export function HoleritesEPagamentos({ m: mesDeFora, soGrafico = false }: { m?: 
                 <span className="cart-doc-icone" aria-hidden="true"><Icone nome={d.tipo === 'holerite' ? 'recibo' : 'checkCircle'} /></span>
                 <span className="cart-doc-texto">
                   <b>{carteira.rotuloDoDocumento(d.tipo)} · {mesCurto(d.competencia)}</b>
-                  <span className="fraco">{d.arquivo} · {tamanhoBr(d.tamanho)} · enviado por {d.enviadoPor} em {dataBr(d.enviadoEm.slice(0, 10))}</span>
+                  <span className="fraco">{d.arquivo} · {tamanhoBr(d.tamanho)} · enviado por {d.enviadoPor} em {dataBr(formatos.diaEmBrasilia(d.enviadoEm))}</span>
                 </span>
                 {d.valor != null && <b className="num">{formatos.reais(d.valor)}</b>}
                 <button type="button" className="btn btn-outline" onClick={() => vm.abrirDocumento(d)}><Icone nome="olho" />Abrir</button>
