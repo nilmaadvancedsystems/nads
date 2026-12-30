@@ -24,5 +24,5 @@ export function useSolicitacoes({ token, area }: DaCasca) {
       toast(e instanceof Error ? e.message : 'Não deu para cancelar. Tente de novo.');
     } finally { setCancelando(''); }
   }
-  return { pedidos: pedidosFeitos(area.chamados), aberto, abrir: (id: string) => setAberto(a => (a === id ? '' : id)), cancelar, cancelando };
+  return { pedidos: pedidosFeitos(area.chamados, area.envios), aberto, abrir: (id: string) => setAberto(a => (a === id ? '' : id)), cancelar, cancelando };
 }

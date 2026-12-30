@@ -286,7 +286,7 @@ export const NOVIDADES = {
    *  do fiscal/contabil, sao diferentes, separe por setor isso / Nao quero nada inutil, tudo usual"): uma tela só no lugar de Hoje,
    *  Solicitações e Documentos (telas/area-cliente/setor), com a fila do que espera cada setor e os dados de teste no ⚡. No menu
    *  saem os Comunicados (o sino da Área do Cliente está oculto: ninguém lê) e os Atendimentos ficam com quem abre a Sona */
-  'area-cliente-por-setor': { desde: '30/12/2026', aprovada: false },
+  'area-cliente-por-setor': { desde: '30/12/2026', aprovada: true },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

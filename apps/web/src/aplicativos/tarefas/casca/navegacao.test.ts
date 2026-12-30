@@ -56,21 +56,25 @@ describe('o Plano de contas do Financeiro é aba (19/11/2026: "pode colocar de v
   });
 });
 
-describe('a Área do Cliente para toda a equipe, o Fiscal também (26/11/2026, o módulo refeito)', () => {
+describe('a Área do Cliente só para o Diretor e o Dono (30/12/2026: "area do cliente somente para diretores e donos")', () => {
   const vê = (o: Operador) => aplicacoesDe(o).some(a => a.id === 'area-cliente');
   const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'area-cliente')?.paginas.map(p => p.id);
-  it('o Fiscal, o Contábil, o DP e o admin veem', () => {
-    expect(vê({ ...op('pleno'), departamento: 'fiscal' })).toBe(true);
-    expect(vê({ ...op('diretor'), departamento: 'fiscal' })).toBe(true);
-    expect(vê(op('pleno'))).toBe(true);
-    expect(vê({ ...op('pleno'), departamento: 'dp' })).toBe(true);
+  it('o Diretor e o Dono de qualquer setor veem; o resto, nem o admin', () => {
+    for (const d of ['fiscal', 'contabil', 'dp'] as const) {
+      for (const n of ['diretor', 'dono'] as const) expect(vê({ ...op(n), departamento: d })).toBe(true);
+      for (const n of ['senior', 'pleno', 'junior'] as const) expect(vê({ ...op(n), departamento: d })).toBe(false);
+    }
+    expect(vê(op('pleno', true))).toBe(false);
   });
-  it('as seis seções (Atendimentos desde 12/2026); o Mandei saiu da gaveta (26/11/2026: "remove o madei")', () => {
-    expect(paginas({ ...op('pleno'), admin: true })).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados', 'atendimentos', 'clientes']);
-    // os Clientes com acesso, só o admin (30/11/2026: "quem não é adm não deveria ter acesso a essa tela")
-    expect(paginas(op('pleno'))).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados', 'atendimentos']);
-    expect(paginas({ ...op('diretor'), departamento: 'fiscal' })).not.toContain('clientes');
-    expect(aplicacoesDe(op('pleno')).some(a => a.id === 'mandei')).toBe(false);
+  it('uma página só no lugar de Hoje, Solicitações e Documentos, e os Atendimentos; os Clientes com acesso, só com o papel admin', () => {
+    expect(paginas(op('diretor'))).toEqual(['hoje', 'atendimentos']);
+    expect(paginas(op('diretor', true))).toEqual(['hoje', 'atendimentos', 'clientes']);
+    expect(aplicacoesDe(op('diretor')).some(a => a.id === 'mandei')).toBe(false);
+  });
+  it('a aba com o link do cliente, na janela da empresa, também', () => {
+    const tem = (o: Operador) => abasDoCadastroDe(o).some(a => a.id === 'area-cliente');
+    expect(tem(op('dono'))).toBe(true);
+    expect(tem(op('senior'))).toBe(false);
   });
 });
 
@@ -104,24 +108,6 @@ describe('os usuários cadastrados só para o Diretor e o admin (Vitor, 06/11/20
       expect(paginas(o, 'cadastro')).toContain('usuarios');
       expect(paginas(o, 'senhas')).toContain('acesso');
     }
-  });
-});
-
-// a Área do Cliente por setor (30/12/2026: "separe por setor isso / Nao quero nada inutil"): só no modo desenvolvedor
-describe('a Área do Cliente por setor, no modo desenvolvedor', () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
-  const comModoDev = (ligado: boolean) => vi.stubGlobal('localStorage', { getItem: (k: string) => (ligado && k === 'nads-modo-desenvolvedor' ? '1' : null) });
-  const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'area-cliente')?.paginas.map(p => p.id);
-  it('uma página só no lugar de Hoje, Solicitações e Documentos; sem Comunicados; Atendimentos só de quem abre a Sona', () => {
-    comModoDev(true);
-    expect(paginas({ ...op('pleno'), departamento: 'dp' })).toEqual(['hoje']);
-    expect(paginas({ ...op('diretor'), departamento: 'fiscal' })).toEqual(['hoje', 'atendimentos']);
-    // o link e as senhas dos clientes continuam, só para o admin
-    expect(paginas({ ...op('pleno'), admin: true })).toEqual(['hoje', 'atendimentos', 'clientes']);
-  });
-  it('sem o modo desenvolvedor, tudo como antes', () => {
-    comModoDev(false);
-    expect(paginas(op('pleno'))).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados', 'atendimentos']);
   });
 });
 

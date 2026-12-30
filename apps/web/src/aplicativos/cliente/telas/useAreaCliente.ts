@@ -93,7 +93,7 @@ export function useAreaCliente() {
   const pedida: IdAba = ABAS.find(a => a.id === aba)?.id ?? APELIDOS[aba ?? ''] ?? 'inicio';
   // escondida: Solicitações abre o Fale com o escritório; o resto volta para o Início
   // o aviso do WhatsApp ("o escritório respondeu") abre /chamados: cai no histórico, quando ele tem algo
-  const atual: IdAba = abas.some(a => a.id === pedida) ? pedida : pedida === 'chamados' ? (pedidosFeitos(area.chamados).length ? 'solicitacoes' : 'contato') : 'inicio';
+  const atual: IdAba = abas.some(a => a.id === pedida) ? pedida : pedida === 'chamados' ? (pedidosFeitos(area.chamados, area.envios).length ? 'solicitacoes' : 'contato') : 'inicio';
   // no celular o menu é uma gaveta (como no protótipo): abre pelo ☰ e fecha ao escolher uma aba
   const [menuAberto, setMenuAberto] = useState(false);
   // no PC a lateral recolhe só para os ícones, como a do app (Vitor, 17/10/2026: "coloca pra esconder a aba lateral assim
