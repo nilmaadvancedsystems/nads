@@ -58,8 +58,8 @@ export function ModuloDefis() {
       <span className="tarefas-barra-espaco" />
       <button type="button" className="btn btn-outline" onClick={vm.abrirDigitar}><Icone nome="lapis" width={14} height={14} />Aluguel e parcelamento</button>
       <BotaoIcone icone={cheia ? 'minimizar' : 'maximizar'} titulo={cheia ? 'Sair da tela cheia (Esc)' : 'Ver a planilha em tela cheia'} onClick={vm.alternarCheia} />
-      <button type="button" className="btn btn-outline" disabled={!vm.podeBaixar} onClick={vm.baixar}><Icone nome="download" width={14} height={14} />Baixar completa</button>
-      <BotaoAcao disabled={!vm.podeBaixar} onClick={() => void vm.baixarParaOCliente()}><Icone nome="download" width={14} height={14} />Baixar para o cliente</BotaoAcao>
+      <button type="button" className="btn btn-outline" disabled={!vm.podeBaixar} onClick={vm.baixar}><Icone nome="download" width={14} height={14} />Baixar em Excel</button>
+      <BotaoAcao disabled={!vm.podeBaixar} onClick={() => void vm.baixarParaOCliente()}><Icone nome="download" width={14} height={14} />PDF para o cliente</BotaoAcao>
     </>
   );
   return (

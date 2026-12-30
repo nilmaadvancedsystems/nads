@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { calcularFormulas } from './calcular';
 import { apurarDefis, COLUNAS_DA_DRE, type MesDoAlterdata } from './apurar';
 import { apurarFiscal } from './fiscal';
-import { GRUPOS_DO_RESUMO, LINHA_DOS_GRUPOS, modeloDaDefis } from './modelo';
-import { defisParaOCliente, preencherPlanilhaDaDefis } from './planilha';
+import { modeloDaDefis } from './modelo';
+import { GRUPOS_DE_GASTO, numerosDoCliente, preencherPlanilhaDaDefis } from './planilha';
 
 const banco = { reduzida: 2, classificador: '1.1.1.02.001', descricao: 'Banco Exemplo' };
 const salarios = { reduzida: 11, classificador: '2.1.2.01.001', descricao: 'Salários a Pagar' };
@@ -24,11 +24,11 @@ const fiscal = apurarFiscal(2026, [
 ]);
 
 describe('o Excel da DEFIS montado pelo nads', () => {
-  it('tem as quatro abas e passa pela mesma conferência do modelo do escritório', async () => {
+  it('tem as três abas e passa pela mesma conferência do modelo do escritório', async () => {
     const saida = await preencherPlanilhaDaDefis(await modeloDaDefis(2026), apurarDefis(2026, [janeiro]), { empresa: 'EMPRESA EXEMPLO', cnpj: '11.222.333/0001-81', fiscal });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(saida.buffer);
-    expect(wb.worksheets.map(w => w.name)).toEqual(['Resumo', 'DRE', 'Distribuição de Lucro', 'DEFIS']);
+    expect(wb.worksheets.map(w => w.name)).toEqual(['DRE', 'Distribuição de Lucro', 'DEFIS']);
     const dre = wb.getWorksheet('DRE')!;
     expect(dre.getCell('E3').value).toBe(1000);
     expect(dre.getCell('C19').value).toBe(5000);
@@ -56,46 +56,24 @@ describe('o Excel da DEFIS montado pelo nads', () => {
     expect(resultado('DEFIS', 'L51')).toBe(12300);
   });
 
-  it('o resumo: toda conta da DRE num grupo só, e os grupos somam o total', async () => {
-    const ids = GRUPOS_DO_RESUMO.flatMap(([, contas]) => contas);
-    expect([...ids].sort()).toEqual(COLUNAS_DA_DRE.map(c => c.id as string).filter(id => id !== 'irpj').sort());
-    const apuracao = apurarDefis(2026, [janeiro]);
-    apuracao.mesesSemDados = [];
-    apuracao.meses.forEach((m, i) => ids.forEach((id, k) => { (m as unknown as Record<string, number>)[id] = (i + 1) * 100 + k; }));
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load((await preencherPlanilhaDaDefis(await modeloDaDefis(2026), apuracao, { empresa: 'EMPRESA EXEMPLO' })).buffer);
-    const r = wb.getWorksheet('Resumo')!, fim = LINHA_DOS_GRUPOS + GRUPOS_DO_RESUMO.length;
-    for (const c of ['C', 'N', 'O']) {
-      expect(Number(r.getCell(c + fim).result)).toBeGreaterThan(0);
-      expect(GRUPOS_DO_RESUMO.reduce((n, _, k) => n + Number(r.getCell(c + (LINHA_DOS_GRUPOS + k)).result), 0)).toBeCloseTo(Number(r.getCell(c + fim).result), 2);
-    }
-    expect(r.getCell('F4').value).toBe('EMPRESA EXEMPLO');
-  });
-
-  it('o arquivo do cliente: duas páginas, os mesmos números, sem fórmula, sem as cores da equipe e sem sócio vazio', async () => {
-    const apuracao = { ...apurarDefis(2026, [janeiro]), previstos: ['salario:0'] };
+  it('os números do cliente fecham entre si e trazem só os sócios que existem', async () => {
     const irpj = { meses: Array.from({ length: 12 }, () => ({ comercio: 10, servico: 0, estimado: true })) };
-    const tela = await preencherPlanilhaDaDefis(await modeloDaDefis(2026), apuracao, { empresa: 'X', fiscal, irpj, manterSocios: false, socios: [['Ana Exemplo', 50], ['Bruno Exemplo', 30], ['Caio Exemplo', 20]] });
-    const abrir = async (b: Uint8Array<ArrayBuffer>) => { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b.buffer); return wb; };
-    const antes = await abrir(tela), depois = await abrir(await defisParaOCliente(tela));
-    expect(depois.worksheets.map(w => w.name)).toEqual(['Resumo', 'Distribuição de Lucro']);
-    let conferidas = 0;
-    depois.eachSheet(aba => aba.eachRow(l => l.eachCell(c => {
-      expect(c.formula).toBeFalsy();
-      if (typeof c.value !== 'number') return;
-      const a = antes.getWorksheet(aba.name)!.getCell(c.address).master;
-      expect(c.value).toBe(typeof a.value === 'number' ? a.value : a.result);
-      conferidas++;
-    })));
-    expect(conferidas).toBeGreaterThan(150);
-    const lucro = depois.getWorksheet('Distribuição de Lucro')!;
-    expect(antes.getWorksheet('Distribuição de Lucro')!.getCell('H16').font.color?.argb).toBe('FFE26B0A');
-    expect(lucro.getCell('H16').font.color?.argb).toBe('FF26262B');
-    // três sócios: o quadro do quarto fica em branco, e o par do quinto e do sexto some
-    expect(lucro.getCell('B46').value).toBe('Caio Exemplo');
-    expect(lucro.getCell('N46').value).toBeNull();
-    expect(['D36', 'H36', 'L36', 'P36'].map(c => lucro.getCell(c).numFmt)).toEqual(['0.00%', '0.00%', '0.00%', ';;;']);
-    expect([46, 53, 58].map(l => !!lucro.getRow(l).hidden)).toEqual([false, true, true]);
+    const tela = await preencherPlanilhaDaDefis(await modeloDaDefis(2026), apurarDefis(2026, [janeiro]), { empresa: 'X', cnpj: '11.222.333/0001-81', fiscal, irpj, manterSocios: false, socios: [['Ana Exemplo', 50], ['Bruno Exemplo', 30], ['Caio Exemplo', 20]], celulas: { 'DRE!N5': 70 } });
+    const r = await numerosDoCliente(tela, 2026, 'FULANA EXEMPLO 00000000191');
+    expect(r.empresa).toBe('FULANA EXEMPLO'); // o CPF do nome do MEI não vai para o cliente
+    const contas = GRUPOS_DE_GASTO.flatMap(([, ids]) => ids);
+    expect([...contas].sort()).toEqual(COLUNAS_DA_DRE.map(c => c.id).filter(id => id !== 'irpj').sort());
+    const soma = (v: number[]) => v.reduce((a, b) => a + b, 0);
+    expect(r.cnpj).toBe('11.222.333/0001-81');
+    expect([r.receitas, r.despesas, r.lucro]).toEqual([10000, 1970, 10000 * 0.08 - 120]);
+    expect(soma(r.despesasPorMes)).toBeCloseTo(r.despesas, 2);
+    expect(r.despesasPorMes[2]).toBe(70); // o digitado na tela entra
+    expect(soma(r.grupos.map(g => g.total))).toBeCloseTo(r.despesas, 2);
+    expect(soma(r.atividades.map(a => a.lucro))).toBeCloseTo(r.lucro, 2);
+    expect(soma(r.lucroPorMes)).toBeCloseTo(r.lucro, 2);
+    expect(r.socios.map(s => [s.nome, s.parte])).toEqual([['Ana Exemplo', 0.5], ['Bruno Exemplo', 0.3], ['Caio Exemplo', 0.2]]);
+    for (const s of r.socios) { expect(soma(s.meses)).toBeCloseTo(s.total, 2); expect(s.total).toBeCloseTo(r.lucro * s.parte, 2); }
+    expect(r.socios[2].meses[1]).toBeCloseTo(r.lucroPorMes[1] * 0.2, 2);
   });
 
   it('fórmula que não sei calcular fica sem resultado, e não com o velho', () => {

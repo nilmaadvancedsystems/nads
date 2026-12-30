@@ -6,8 +6,8 @@
 import type { Cell, Worksheet } from 'exceljs';
 import { calcularFormulas } from './calcular';
 import type { IrpjDaDefis } from './das';
-import { COLUNAS_DA_DRE, type ApuracaoDaDefis } from './apurar';
-import { ABA_DO_RESUMO } from './modelo';
+import { COLUNAS_DA_DRE, type ApuracaoDaDefis, type ColunaDaDre } from './apurar';
+import { DE_DOIS_EM_DOIS } from './modelo';
 import { COLUNAS_DE_DUPLICATA, LINHAS_DAS_ENTRADAS, LINHAS_DAS_SAIDAS, type ApuracaoDoFiscal, type Entrada, type Saida } from './fiscal';
 
 const normal = (s: string) => s.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -37,8 +37,6 @@ export const tipoDaCelula = (celula: string): 'texto' | 'percentual' | 'numero' 
   !celula.startsWith(ABA_DO_LUCRO + '!') ? 'numero' : NOMES_DOS_SOCIOS.includes(celula.split('!')[1]) ? 'texto' : PARTES_DOS_SOCIOS.includes(celula.split('!')[1]) ? 'percentual' : 'numero';
 /** a cor do que foi digitado à mão na tela (o azul de "valor digitado" das planilhas) */
 const AZUL = 'FF1F4E9E';
-/** a cor do que não é certo: apurado ou estimado, sem o pagamento lançado */
-const LARANJA = 'FFE26B0A';
 
 /**
  * `fiscal`: a apuração das notas, quando houver; sem ela vale o que o contábil sabe. `manterSocios`: o modelo é desta
@@ -72,13 +70,12 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   }
 
   // 2. os títulos e os meses do ano
-  por(dre, 'D1', 'DRE - ' + dados.empresa + ' - Janeiro a dezembro de ' + ano);
+  por(dre, 'D1', 'DRE - ' + dados.empresa + ' - JANEIRO A DEZEMBRO ' + ano);
   por(defis, 'G2', 'DEFIS / ' + ano);
   por(defis, 'G6', dados.empresa);
-  por(wb.getWorksheet(ABA_DO_RESUMO), 'F4', dados.empresa);
-  por(lucro, 'G1', 'Distribuição de lucros do Simples Nacional - ' + ano);
-  por(lucro, 'D8', dados.empresa);
-  if (dados.cnpj || !manterSocios) por(lucro, 'D10', dados.cnpj ? 'CNPJ: ' + dados.cnpj : null);
+  por(lucro, 'G1', 'DISTRIBUIÇÃO DE LUCROS SIMPLES NACIONAL - ' + ano);
+  por(lucro, 'D8', 'EMPRESA: ' + dados.empresa);
+  if (dados.cnpj || !manterSocios) por(lucro, 'D10', 'CNPJ: ' + (dados.cnpj ?? ''));
   const dia = (a: number, mes: number) => new Date(Date.UTC(a, mes, 1));
   const porData = (aba: Worksheet | undefined, endereco: string, d: Date) => { if (aba?.getCell(endereco).value instanceof Date) por(aba, endereco, d); };
   linhas(0, 11).forEach(i => {
@@ -94,7 +91,7 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     for (const c of COLUNAS_DA_DRE) if (c.doRazao || m[c.id]) por(dre, c.letra + (3 + i), m[c.id]);
   });
   // o que não é certo fica em laranja (o estilo é copiado: as células do modelo dividem o mesmo objeto)
-  const emLaranja = (endereco: string, aba: Worksheet | undefined = dre) => { if (!aba) return; const c = aba.getCell(endereco); c.style = { ...c.style, font: { ...c.style.font, color: { argb: LARANJA } } }; };
+  const emLaranja = (endereco: string, aba: Worksheet | undefined = dre) => { if (!aba) return; const c = aba.getCell(endereco); c.style = { ...c.style, font: { ...c.style.font, color: { argb: 'FFE26B0A' } } }; };
   for (const p of apuracao.previstos) { const [id, i] = p.split(':'); emLaranja(COLUNAS_DA_DRE.find(c => c.id === id)!.letra + (3 + Number(i))); }
   por(dre, 'C17', apuracao.caixaInicial);
   por(dre, 'C18', apuracao.capitalRecebido);
@@ -173,52 +170,63 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   return new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);
 }
 
-/**
- * O arquivo que se entrega ao cliente (29/12/2026: "q tanto de informacao"): só duas páginas, o Resumo e a Distribuição de
- * Lucro, com os mesmos números. Vão os valores, sem as fórmulas: a DRE e a DEFIS, de onde eles vêm, ficam com a equipe. Sai
- * também o que é da equipe (o laranja e o azul) e o que ficou vazio (os sócios que não existem).
- */
-export async function defisParaOCliente(bytes: Uint8Array, logo?: { jpgEmBase64: string; proporcao: number }): Promise<Uint8Array<ArrayBuffer>> {
+/** os gastos do PDF do cliente em seis assuntos: toda conta da DRE num grupo só; o IRPJ fica fora porque já está no DAS */
+export const GRUPOS_DE_GASTO: readonly (readonly [string, readonly ColunaDaDre[]])[] = [
+  ['Pessoal', ['salario', 'decimo13', 'ferias', 'rescisao', 'prolabore', 'autonomo']],
+  ['Encargos da folha', ['gps', 'fgts', 'irrf']],
+  ['Impostos', ['das', 'icmsAntecipado', 'icmsSt', 'difal', 'parcelamento']],
+  ['Compras e fretes', ['dupComercioPrazo', 'dupComercioVista', 'dupUsoPrazo', 'dupUsoVista', 'dupFretePrazo', 'dupFreteVista', 'dupAtivoPrazo', 'dupAtivoVista']],
+  ['Contas do mês e serviços', ['aluguel', 'energia', 'agua', 'telefone', 'internet', 'servicosTomados', 'honorarios']],
+  ['Bancos e outras', ['tarifa', 'juros', 'outros']],
+];
+
+export interface NumerosDoCliente {
+  ano: number;
+  empresa: string;
+  cnpj: string;
+  receitas: number;
+  despesas: number;
+  /** jan a dez */
+  despesasPorMes: number[];
+  grupos: { nome: string; total: number }[];
+  atividades: { nome: string; faturamento: number; percentual: number; irpj: number; lucro: number }[];
+  lucro: number;
+  lucroPorMes: number[];
+  /** só os que têm parte no lucro */
+  socios: { nome: string; parte: number; total: number; meses: number[] }[];
+}
+
+/** O que vai no PDF do cliente, lido da planilha pronta: os mesmos números da tela, com o que se digitou nela. */
+export async function numerosDoCliente(planilha: Uint8Array, ano: number, empresa: string): Promise<NumerosDoCliente> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(bytes as unknown as ArrayBuffer);
-  for (const nome of ['DRE', 'DEFIS']) { const aba = wb.getWorksheet(nome); if (aba) wb.removeWorksheet(aba.id); }
-  wb.eachSheet(aba => aba.eachRow(l => l.eachCell(c => {
-    if (temFormula(c) && (!c.isMerged || c.master === c)) c.value = typeof c.result === 'number' ? c.result : null;
-    const cor = c.style.font?.color?.argb;
-    if (cor === LARANJA || cor === AZUL) c.style = { ...c.style, font: { ...c.style.font, color: { argb: 'FF26262B' } } }; // o grafite dos números
-  })));
-
-  // a logo entra no lugar do nome do escritório, no alto da folha (a tela não desenha imagem: lá fica o nome)
-  if (logo) {
-    const imagem = wb.addImage({ base64: logo.jpgEmBase64, extension: 'jpeg' });
-    for (const [nome, celula, altura] of [[ABA_DO_RESUMO, 'B2', 62], [ABA_DO_LUCRO, 'B1', 62]] as const) {
-      const c = wb.getWorksheet(nome)?.getCell(celula);
-      if (!c) continue;
-      c.value = null;
-      c.worksheet.addImage(imagem, { tl: { col: Number(c.col) - 1, row: Number(c.row) - 1 }, ext: { width: Math.round(altura / logo.proporcao), height: altura }, editAs: 'oneCell' });
-    }
-  }
-
-  const lucro = wb.getWorksheet(ABA_DO_LUCRO);
-  if (lucro) {
-    // o lucro dos dois quadros somado por mês já aparece por sócio, embaixo
-    linhas(30, 32).forEach(l => { lucro.getRow(l).hidden = true; });
-    const temSocio = PARTES_DOS_SOCIOS.map(c => !!lucro.getCell(c).value);
-    const esvaziar = (l: number, de: number, ate: number) => { for (let c = de; c <= ate; c++) { const x = lucro.getRow(l).getCell(c); if (!x.isMerged || x.master === x) x.value = null; x.style = {}; } };
-    temSocio.forEach((tem, k) => {
-      if (tem) return;
-      por(lucro, NOMES_DOS_SOCIOS[k], null);
-      // o estilo é copiado: as células dividem o mesmo objeto, e a parte dos outros sócios sumiria junto
-      const parte = lucro.getCell(PARTES_DOS_SOCIOS[k]);
-      parte.style = { ...parte.style, numFmt: ';;;' };
-      // o par de quadros sem nenhum sócio some inteiro (com o respiro de cima); com um só, o vazio do lado fica em branco
-      const base = 39 + 7 * Math.floor(k / 2);
-      if (!temSocio[k ^ 1]) linhas(base - 1, base + 5).forEach(l => { lucro.getRow(l).hidden = true; });
-      else linhas(base, base + 5).forEach(l => esvaziar(l, k % 2 ? 14 : 2, k % 2 ? 24 : 12));
-    });
-    if (!temSocio.includes(true)) linhas(33, 38).forEach(l => { lucro.getRow(l).hidden = true; });
-  }
-  return new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);
+  await wb.xlsx.load(planilha as unknown as ArrayBuffer);
+  const aba = (nome: string) => { const a = wb.getWorksheet(nome); if (!a) throw new Error('Falta a aba ' + nome + ' na planilha.'); return a; };
+  const dre = aba('DRE'), lucro = aba(ABA_DO_LUCRO);
+  const n = (a: Worksheet, endereco: string) => {
+    const x = a.getCell(endereco);
+    if (!temFormula(x)) return typeof x.value === 'number' ? x.value : 0;
+    // fórmula sem resultado: melhor não gerar do que mandar zero ao cliente
+    if (typeof x.result !== 'number') throw new Error('A célula ' + a.name + ' ' + endereco + ' ficou sem resultado.');
+    return x.result;
+  };
+  const atividade = (nome: string, [fat, irpj, pct, luc]: readonly string[]) => ({ nome, faturamento: n(lucro, fat + '29'), percentual: n(lucro, pct + '29'), irpj: n(lucro, irpj + '29'), lucro: n(lucro, luc + '29') });
+  return {
+    ano,
+    // o nome do MEI traz o CPF no fim, e CPF não vai para o cliente
+    empresa: empresa.replace(/[\s-]*\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/, ''),
+    cnpj: String(lucro.getCell('D10').value ?? '').replace(/^CNPJ:\s*/, ''),
+    receitas: n(dre, 'C21'),
+    despesas: n(dre, 'C22'),
+    despesasPorMes: linhas(3, 14).map(l => n(dre, 'AL' + l)),
+    grupos: GRUPOS_DE_GASTO.map(([nome, contas]) => ({ nome, total: Math.round(contas.reduce((s, id) => s + n(dre, COLUNAS_DA_DRE.find(c => c.id === id)!.letra + '15'), 0) * 100) / 100 })),
+    atividades: [atividade('Comércio e indústria', ['F', 'H', 'J', 'L']), atividade('Serviço', ['R', 'T', 'V', 'X'])],
+    lucro: n(lucro, 'V34'),
+    lucroPorMes: DE_DOIS_EM_DOIS.map(x => n(lucro, x + '32')),
+    socios: PARTES_DOS_SOCIOS.map((parte, k) => {
+      const base = 39 + 7 * Math.floor(k / 2), colunas = DE_DOIS_EM_DOIS.slice(k % 2 ? 6 : 0, k % 2 ? 12 : 6);
+      return { nome: String(lucro.getCell(NOMES_DOS_SOCIOS[k]).value ?? ''), parte: n(lucro, parte), total: n(lucro, colunas[5] + base), meses: [base + 2, base + 5].flatMap(l => colunas.map(x => n(lucro, x + l))) };
+    }).filter(s => s.parte),
+  };
 }
