@@ -6,7 +6,7 @@ import { areaCliente as ac } from '@nads/core';
 import { recalculoDoTexto } from './recalculo';
 
 export interface PedidoFeito {
-  id: string; assunto: 'rh' | 'recalculo' | 'envio'; quem: string; oQue: string; pedidoEm: string;
+  id: string; assunto: 'rh' | 'recalculo' | 'envio' | 'recusado'; quem: string; oQue: string; pedidoEm: string;
   /** as três etapas, com o nome de quem cuida */
   etapas: readonly [string, string, string];
   /** a última etapa cumprida: 0 enviada, 1 vista, 2 atendida */
@@ -18,6 +18,8 @@ export interface PedidoFeito {
   nota: string;
   dados: { rotulo: string; valor: string }[];
   respostas: { autor: string; texto: string; em: string }[];
+  /** o arquivo que o escritório recusou: por onde mandar de novo, e se já chegou outro no lugar. 'aaaa-mm' só no da relação do mês */
+  recusado?: { tipo: ac.TipoDeEnvio; prefixo: string; competencia: string; item: string; reenviado: boolean };
 }
 const TIPO: Record<string, string> = { admissao: 'Admissão', ferias: 'Férias', demissao: 'Demissão' };
 
@@ -78,9 +80,30 @@ export function pedidoFeito(c: ac.ChamadoDoCliente): PedidoFeito | null {
   };
 }
 
+/**
+ * O arquivo recusado pelo escritório (30/12/2026: "mandei recusado, pq nao aparece nas solicitacoes do cliente?"): o motivo e o
+ * mandar de novo. Chegou outro no lugar depois da recusa, fica resolvido, embaixo.
+ */
+export function arquivoRecusado(e: ac.ReciboDeEnvio, envios: readonly ac.ReciboDeEnvio[]): PedidoFeito | null {
+  if (!e.recusa) return null;
+  const quando = e.recusa.em || e.recebidoEm;
+  const daRelacao = /^Relação (\d{2})-(\d{4}) (.+?) - (?=.)/.exec(e.nome);
+  const prefixo = daRelacao?.[0] ?? ac.prefixoDoReenvio(e.tipo, e.nome);
+  const reenviado = envios.some(x => !x.recusa && x.tipo === e.tipo && x.nome.startsWith(prefixo) && Date.parse(x.recebidoEm) > Date.parse(quando));
+  const mes = daRelacao ? daRelacao[1] + '/' + daRelacao[2] : '';
+  return {
+    id: 'rec-' + e.id, assunto: 'recusado', quem: ac.distribuicaoDoArquivo(e.nome) ? ac.nomeNaListaDaRelacao(e.nome).replace(/\.pdf$/i, '') : ac.nomeNaListaDaRelacao(e.nome),
+    oQue: mes ? 'Documento de ' + mes : 'Documento', pedidoEm: quando, etapas: ['Enviada', 'Vista', 'Atendida'], etapa: reenviado ? 2 : 1,
+    cancelada: false, podeCancelar: false, nota: reenviado ? 'Você já mandou outro' : 'Mande de novo',
+    dados: [],
+    respostas: [{ autor: 'Escritório', texto: e.recusa.motivo, em: quando }],
+    recusado: { tipo: e.tipo, prefixo: daRelacao ? '' : prefixo, competencia: daRelacao ? daRelacao[2] + '-' + daRelacao[1] : '', item: daRelacao?.[3] ?? '', reenviado },
+  };
+}
+
 const emAberto = (p: PedidoFeito) => !p.cancelada && p.etapa !== 2;
 /** as que faltam primeiro, a mais nova no alto; as atendidas e as canceladas embaixo */
-export function pedidosFeitos(chamados: readonly ac.ChamadoDoCliente[]): PedidoFeito[] {
-  return chamados.flatMap(c => pedidoFeito(c) ?? [])
+export function pedidosFeitos(chamados: readonly ac.ChamadoDoCliente[], envios: readonly ac.ReciboDeEnvio[] = []): PedidoFeito[] {
+  return [...chamados.flatMap(c => pedidoFeito(c) ?? []), ...envios.flatMap(e => arquivoRecusado(e, envios) ?? [])]
     .sort((a, b) => Number(emAberto(b)) - Number(emAberto(a)) || b.pedidoEm.localeCompare(a.pedidoEm));
 }

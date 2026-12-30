@@ -20,6 +20,7 @@
 .cli-app .cli-so-ico{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--surface-3);color:var(--ink-muted);}
 .cli-app .cli-so-etapas.so-uma{display:block;text-align:center;}
 .cli-app .cli-so-etapas .cli-so-cancelada{display:inline-block;width:auto;padding:4px 12px;border-radius:999px;background:var(--surface-3);font-size:13px;font-weight:500;color:var(--ink-muted);}
+.cli-app .cli-so-etapas .cli-so-cancelada.recusada{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);}
 .cli-app .cli-so-item.cancelada .cli-so-quem b{color:var(--ink-muted);}
 /* branco com borda, como os botões das guias (29/12/2026: "nao gostei desses botoes cinzas") */
 .cli-app .cli-q-pilula.pequena.cli-so-cancelar{margin-top:20px;border:1px solid var(--border);border-radius:8px;background:var(--surface);}
