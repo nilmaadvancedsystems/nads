@@ -36,3 +36,57 @@
 .setor-imposto > b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .setor-imposto .fxr-empresa-busca{width:100%;max-width:none;}
 .setor-imposto .nf-escolhido > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* os três setores e o planilhão (30/12/2026: "ta muito poluida, em aproveitamento de tela"): as abas e os filtros numa linha, e a
+   lista rola por dentro até o pé da tela, com o cabeçalho e a empresa parados */
+.setor-tres .setor-linha-abas{display:flex;align-items:flex-end;gap:12px;border-bottom:1px solid var(--border);margin-bottom:12px;}
+.setor-acoes{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+.setor-acoes .btn{min-height:32px;padding-top:5px;padding-bottom:5px;}
+.setor-tres nav.menu.area-menu.setor-abas{margin-bottom:-1px;border-bottom:0;flex:1 1 auto;min-width:0;}
+.setor-tres .setor-filtros{display:flex;align-items:center;gap:8px;flex:none;padding-bottom:8px;}
+.setor-tres .table-wrap{max-height:calc(100vh - 230px);min-height:0;}
+.setor-tres .setor-fila td{vertical-align:middle;}
+.setor-tres .plan table{border-collapse:separate;border-spacing:0;}
+.setor-tres .plan thead th{background:var(--surface);border-bottom:0;padding:8px 6px 2px;z-index:3;}
+.setor-tres .plan .plan-setores th{color:var(--ink-muted);font-size:var(--fs-12);text-align:center;}
+.setor-tres .plan .plan-setores .plan-meu{color:var(--accent);}
+.setor-tres .plan .plan-colunas th{top:29px;padding:2px 6px 8px;font-weight:400;text-align:center;border-bottom:1px solid var(--border);}
+.setor-tres .plan thead th.plan-empresa{left:0;z-index:4;text-align:left;vertical-align:bottom;padding:8px 12px;border-bottom:1px solid var(--border);}
+.setor-tres .plan tbody td{height:40px;padding:0 6px;border-top:0;border-bottom:1px solid var(--border-muted);}
+.setor-tres .plan tbody tr:last-child td{border-bottom:0;}
+.setor-tres .plan tbody td.plan-empresa{position:sticky;left:0;z-index:1;background:var(--surface);padding:0 12px;width:34%;max-width:0;min-width:200px;}
+.setor-tres .plan tbody tr:hover td.plan-empresa{background:var(--surface-2);}
+.setor-tres .plan .plan-centro{text-align:center;white-space:nowrap;}
+.setor-tres .plan .plan-inicio{border-left:1px solid var(--border-muted);}
+.plan-empresa .plan-nome{display:inline-block;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;}
+.plan-aviso{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-left:4px;border:0;border-radius:6px;background:none;color:var(--info);cursor:pointer;vertical-align:middle;}
+.plan-aviso:hover{background:var(--hover-bg);}
+.plan-casa{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:28px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-12);cursor:pointer;}
+.plan-casa:hover{background:var(--hover-bg);}
+.plan-casa:focus-visible,.plan-aviso:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.plan-feito{color:var(--success);}
+.plan-casa.plan-conferir{background:var(--warn-soft);color:var(--warn);font-weight:600;}
+.plan-casa.plan-recusado{color:var(--danger);font-weight:600;}
+.plan-itens{list-style:none;margin:0;padding:0;}
+.plan-itens > li{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px 0;border-top:1px solid var(--border-muted);}
+.plan-itens > li:first-child{border-top:0;padding-top:0;}
+.plan-itens .hint{margin:0;}
+.plan-item-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;}
+.plan-arquivo{display:inline-flex;align-items:center;gap:8px;text-align:left;overflow-wrap:anywhere;}
+.plan-visto{display:inline-flex;align-items:center;gap:8px;cursor:pointer;}
+/* a fila numa linha por pedido no computador: o detalhe ao lado do nome, e não embaixo */
+@media (min-width:721px){
+  .setor-tres .setor-fila{table-layout:auto;}
+  .setor-tres .setor-fila tbody td{height:40px;}
+  .setor-tres .setor-linha2:not(.setor-so-celular){display:inline;margin:0 0 0 8px;}
+}
+@media (max-width:1100px){
+  .setor-tres .setor-linha-abas{flex-wrap:wrap;border-bottom:0;gap:8px;}
+  .setor-tres nav.menu.area-menu.setor-abas{flex-basis:100%;border-bottom:1px solid var(--border);margin-bottom:0;}
+  .setor-tres .setor-filtros{padding-bottom:0;flex:1 1 100%;flex-wrap:wrap;}
+}
+@media (max-width:720px){
+  .setor-tres .setor-filtros .busca-curta{flex:1;min-width:140px;width:auto;}
+  .setor-tres .plan tbody td.plan-empresa{min-width:150px;max-width:150px;width:150px;padding:0 8px;}
+}
+.setor-acoes .steps{margin:0;}

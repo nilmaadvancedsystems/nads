@@ -287,6 +287,10 @@ export const NOVIDADES = {
    *  Solicitações e Documentos (telas/area-cliente/setor), com a fila do que espera cada setor e os dados de teste no ⚡. No menu
    *  saem os Comunicados (o sino da Área do Cliente está oculto: ninguém lê) e os Atendimentos ficam com quem abre a Sona */
   'area-cliente-por-setor': { desde: '30/12/2026', aprovada: true },
+  /** A Área do Cliente em três setores e o planilhão (30/12/2026: "extrato e comprovante e com o contabil, igual os esquemas de pastas
+   *  do drive, separe em 3 setores... Depois coloque um planilhao com o check de cada um que foi conferido e aceito"): o Fiscal e o
+   *  Contábil separados, o planilhão no lugar de Documentos do mês e a tela mais limpa e larga */
+  'area-cliente-tres-setores': { desde: '30/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;
