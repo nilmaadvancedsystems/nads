@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { adiarRenovacao, linkDaRenovacao, pedeRenovacao } from './avisoDoCertificado';
+import { adiarRenovacao, LINK_DA_RENOVACAO, pedeRenovacao } from './avisoDoCertificado';
 
-const cert = (validoAte: string) => ({ tipo: 'A1' as const, titular: 'Padaria & Cia Ltda', validoAte });
+const cert = (validoAte: string) => ({ tipo: 'A1' as const, titular: 'Padaria Boa Ltda', validoAte });
 const hoje = new Date(2026, 11, 30, 9), agora = hoje.getTime(), DIA = 86_400_000;
 
 describe('o aviso do certificado vencido', () => {
@@ -26,8 +26,8 @@ describe('o aviso do certificado vencido', () => {
     expect(pedeRenovacao('t1', cert('2026-12-20'), hoje, agora)).toBe(true);
   });
   it('a conversa abre no número certo, com a mensagem inteira', () => {
-    const u = new URL(linkDaRenovacao(cert('2026-12-20')));
+    const u = new URL(LINK_DA_RENOVACAO);
     expect(u.origin + u.pathname).toBe('https://wa.me/553899120008');
-    expect(u.searchParams.get('text')).toBe('Olá! Vim pela Nilma Contabilidade. O certificado digital da empresa Padaria & Cia Ltda venceu em 20/12/2026 e quero renovar.');
+    expect(u.searchParams.get('text')).toBe('Olá! Vim pela Nilma Contabilidade. O certificado digital da minha empresa venceu, e quero renovar.');
   });
 });

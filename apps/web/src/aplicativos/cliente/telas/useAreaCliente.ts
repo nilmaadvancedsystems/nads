@@ -22,7 +22,7 @@ import { oculto } from '../dados/ocultos';
 import { pedidosFeitos } from '../dados/pedidosFeitos';
 import { acharParte, passosComDados, passosDaTela, passosDoTutorial, passosQueExistem, telasComTutorial, type PassoDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
-import { adiarRenovacao, linkDaRenovacao, pedeRenovacao } from '../dados/avisoDoCertificado';
+import { adiarRenovacao, LINK_DA_RENOVACAO, pedeRenovacao } from '../dados/avisoDoCertificado';
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
 import { useCopiar } from './useCopiar';
 import { usePolitica } from './usePolitica';
@@ -425,7 +425,7 @@ export function useAreaCliente() {
     },
     certificadoVencido: certVencido && {
       certificado: certVencido, cancelar: adiarCert,
-      renovar: () => { adiarCert(); window.open(linkDaRenovacao(certVencido), '_blank', 'noopener'); },
+      renovar: () => { adiarCert(); window.open(LINK_DA_RENOVACAO, '_blank', 'noopener'); },
     },
     busca: {
       aberta: buscaAberta, abrir: () => setBuscaAberta(true), fechar: () => { setBuscaAberta(false); setTermoDaBusca(''); }, inicial: termoDaBusca,

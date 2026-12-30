@@ -3,7 +3,7 @@
 // cancela ou chama no WhatsApp volta a ver em 7 dias, se ainda estiver vencido; fica só neste aparelho. O certificado novo (outra validade)
 // some com o aviso sozinho.
 import type { CertificadoDigital } from './areaCliente';
-import { dataBr, linkDoWhatsapp, situacaoDoCertificado } from './regras';
+import { linkDoWhatsapp, situacaoDoCertificado } from './regras';
 
 /** quem renova os certificados (não é o número do escritório) */
 export const WHATSAPP_DOS_CERTIFICADOS = '+55 38 9912-0008';
@@ -29,7 +29,5 @@ export function adiarRenovacao(token: string, c: CertificadoDigital, agora = Dat
 }
 
 /** a conversa com quem renova, com a mensagem começada (a pessoa confere e envia) */
-export function linkDaRenovacao(c: CertificadoDigital): string {
-  return linkDoWhatsapp(WHATSAPP_DOS_CERTIFICADOS) + '?text='
-    + encodeURIComponent('Olá! Vim pela Nilma Contabilidade. O certificado digital da empresa ' + c.titular + ' venceu em ' + dataBr(c.validoAte) + ' e quero renovar.');
-}
+export const LINK_DA_RENOVACAO = linkDoWhatsapp(WHATSAPP_DOS_CERTIFICADOS) + '?text='
+  + encodeURIComponent('Olá! Vim pela Nilma Contabilidade. O certificado digital da minha empresa venceu, e quero renovar.');
