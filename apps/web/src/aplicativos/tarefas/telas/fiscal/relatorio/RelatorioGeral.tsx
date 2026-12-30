@@ -105,7 +105,13 @@ export function RelatorioGeral({ regime }: { regime: RegimeDoRelatorio }) {
           onClick={() => { const x = vm.exportar(); baixarBytes(x.bytes, x.nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }}>
           <LogoExcel />
         </button>
-        <BotaoIcone icone="printer" titulo="Imprimir o protocolo de entrega" onClick={vm.imprimir} disabled={vm.carregando} />
+        {/* a retificação no verso é uma escolha de quem imprime (30/12/2026) */}
+        {vm.carregando ? <BotaoIcone icone="printer" titulo="Imprimir o protocolo de entrega" disabled /> : (
+          <MenuSuspenso rotulo="" icone="printer" className="icon-btn" semSeta direita largura={270} titulo="Imprimir o protocolo de entrega" dica="Imprimir o protocolo de entrega" itens={[
+            { rotulo: 'Só a tabela', icone: 'printer', onClick: () => vm.imprimir(false) },
+            { rotulo: 'Com a retificação no verso' + (vm.retificacao.total ? ' (' + vm.retificacao.total + ')' : ''), icone: 'fileText', onClick: () => vm.imprimir(true) },
+          ]} />
+        )}
       </div>
       {vm.exemplos && <p className="hint drive-aviso">Dados de exemplo: o que se escreve fica só nesta aba.</p>}
       {!vm.podeGravar && <p className="hint">Só o Fiscal preenche o relatório; você está vendo.</p>}

@@ -27,15 +27,19 @@ type Celulas = defis.DigitadoDaDefis['celulas'];
 /** `celulas`: o que estava digitado quando a planilha foi montada */
 interface Aberta { chave: string; codigo: number | null; ano: number; celulas: Celulas; bytes: Uint8Array<ArrayBuffer> | null; abas: entregas.AbaDaPlanilha[]; erro: string; doAlterdata: Record<defis.ColunaDigitada, number[]> }
 
-/** O que a pessoa digitou numa célula, como a planilha guarda; null = apagou (volta o valor calculado). */
-export function valorDaCelula(celula: string, texto: string): number | string | null {
+/** um valor só: o sinal ou os parênteses, o R$ e o %, sem conta nem texto */
+const UM_VALOR = /^[-(]?\s*(R\$)?\s*-?\s*(\d[\d.]*(,\d*)?|,\d+)\s*%?\s*\)?$/i;
+
+/** O que a pessoa digitou numa célula, como a planilha guarda; null = apagou (volta o valor calculado); undefined = não é um valor. */
+export function valorDaCelula(celula: string, texto: string): number | string | null | undefined {
   const t = texto.trim();
   if (!t) return null;
   const tipo = defis.tipoDaCelula(celula);
   if (tipo === 'texto') return t.slice(0, 120);
+  if (!UM_VALOR.test(t)) return undefined;
   // "50" ou "50%" é 50%; "0,5" também vale como 50%. Com o sinal %, sempre divide por 100: "1%" é 1% (28/12/2026)
-  if (tipo === 'percentual') { const n = valorDigitado(t); return n > 1 || t.includes('%') ? Math.round(n * 1e4) / 1e6 : n; }
-  return (t.startsWith('-') || t.startsWith('(') ? -1 : 1) * valorDigitado(t);
+  if (tipo === 'percentual') { const n = valorDigitado(t); return n >= 1 || t.includes('%') ? Math.round(n * 1e4) / 1e6 : n; }
+  return (/^\(|-/.test(t) ? -1 : 1) * valorDigitado(t);
 }
 
 const textoDaCelula = (celula: string, valor: number | string | undefined) =>
@@ -84,7 +88,8 @@ export function useModuloDefis() {
   const dados = lidos.flatMap(l => (l.dados ? [l.dados] : []));
   const nome = base.codigo == null ? '' : repo.listarEmpresas().find(e => Number(e.codigo) === base.codigo)?.nome ?? '';
   // a planilha é montada de novo quando muda a empresa, o ano ou o que o robô gravou
-  const chave = !carregando && (dados.length || totais?.dados || dp?.dados) && nome ? [base.codigo, ano, nome, totais?.versao, dp?.versao, digitado?.versao, ...dados.map(d => d.competencia + d.geradoEm)].join('|') : '';
+  const semLer = totais?.erro || dp?.erro || '';
+  const chave = !carregando && !semLer && (dados.length || totais?.dados || dp?.dados) && nome ? [base.codigo, ano, nome, totais?.versao, dp?.versao, digitado?.versao, ...dados.map(d => d.competencia + d.geradoEm)].join('|') : '';
 
   useEffect(() => {
     if (!chave) return;
@@ -115,7 +120,7 @@ export function useModuloDefis() {
   return {
     ...base,
     carregando: base.carregando || carregando || (!!chave && !pronta),
-    erro: lidos.find(l => l.erro)?.erro || pronta?.erro || '',
+    erro: lidos.find(l => l.erro)?.erro || semLer || pronta?.erro || '',
     ano,
     anos: [esteAno, esteAno - 1].map(String),
     setAno: (a: string) => setAno(Number(a)),
@@ -130,6 +135,7 @@ export function useModuloDefis() {
       if (base.codigo == null || !digitado) return;
       const celula = aba + '!' + endereco;
       const valor = valorDaCelula(celula, texto);
+      if (valor === undefined) { aviso({ titulo: 'Não salvou', texto: 'Digite só o valor, sem conta nem texto. Exemplo: 150,00', tom: 'erro' }); return; }
       const celulas = { ...digitado.dados.celulas };
       if (valor == null) delete celulas[celula]; else celulas[celula] = valor;
       if (Object.keys(celulas).length > defis.MAXIMO_DE_CELULAS) { aviso({ titulo: 'Não salvou', texto: 'Já há células demais digitadas nesta empresa.', tom: 'erro' }); return; }

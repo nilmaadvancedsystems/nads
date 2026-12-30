@@ -43,9 +43,11 @@ export function irpjDoDas(ano: number, das: readonly LinhaDoDas[], faturamento: 
       const total = soma(partes);
       const estimado = partes.some(p => p.estimado);
       const deServico = partes.filter(p => p.deServico);
-      // com os dois tipos de anexo no mês, cada um no seu quadro; com um só, na proporção do faturamento
-      if (deServico.length && deServico.length < partes.length) return { comercio: centavos(total - soma(deServico)), servico: soma(deServico), estimado };
       const f = faturamento[i] ?? { comercio: 0, servico: 0 };
+      // com os dois tipos de anexo no mês, cada um no seu quadro; com um só, na proporção do faturamento. O transporte de carga
+      // é Anexo III, mas fica nos 8%: sem outro serviço no mês, tudo vai para o comércio (30/12/2026)
+      const soTransporte = f.comercio > 0 && f.servico <= 0;
+      if (deServico.length && deServico.length < partes.length && !soTransporte) return { comercio: centavos(total - soma(deServico)), servico: soma(deServico), estimado };
       const base = Math.max(0, f.comercio) + Math.max(0, f.servico);
       const servico = base ? centavos(total * Math.max(0, f.servico) / base) : deServico.length ? total : 0;
       return { comercio: centavos(total - servico), servico, estimado };

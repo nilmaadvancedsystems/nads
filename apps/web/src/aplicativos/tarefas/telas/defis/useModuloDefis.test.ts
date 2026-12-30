@@ -1,5 +1,6 @@
+import { defis } from '@nads/core';
 import { describe, expect, it } from 'vitest';
-import { repetirParaBaixo } from './useJanelaDoDigitado';
+import { camposDe, comAJanela, repetirParaBaixo } from './useJanelaDoDigitado';
 import { comODigitadoDepois, entregaDefis, valorDaCelula } from './useModuloDefis';
 
 describe('quais empresas a DEFIS mostra', () => {
@@ -34,5 +35,25 @@ describe('o que se digita na célula da planilha', () => {
     expect(valorDaCelula('Distribuição de Lucro!D36', '50')).toBe(0.5);
     expect(valorDaCelula('Distribuição de Lucro!D36', '33,33')).toBe(0.3333);
     expect(valorDaCelula('Distribuição de Lucro!D36', '0,5')).toBe(0.5);
+    expect(valorDaCelula('Distribuição de Lucro!D36', '1')).toBe(0.01);
+    expect(valorDaCelula('Distribuição de Lucro!D36', '100')).toBe(1);
+  });
+  it('conta ou texto não vira outro número; o sinal vale também depois do R$', () => {
+    for (const t of ['100+50', '=100+50', '1.250,50+300,00', 'abc', '-']) expect(valorDaCelula('DRE!AI5', t)).toBeUndefined();
+    expect(['R$ -80,00', '-R$ 80,00', '(80)', 'R$ 1.080,5', '80.5'].map(t => valorDaCelula('DRE!AI5', t))).toEqual([-80, -80, -80, 1080.5, 80.5]);
+  });
+});
+
+describe('a janela do aluguel e do parcelamento', () => {
+  const d = defis.lerDigitado({ aluguel: { '01': 500, '02': 600 }, celulas: { 'DRE!AF5': 900, 'DRE!AF6': 0, 'DRE!N3': 40, 'DRE!AI5': 1 } });
+  it('mostra o que foi digitado direto na planilha', () => {
+    expect(camposDe(d).aluguel.slice(0, 4)).toEqual(['500,00', '600,00', '900,00', '']);
+    expect(comAJanela(d, camposDe(d))).toEqual(d);
+  });
+  it('o mês mudado na janela vale no lugar da célula; os outros ficam', () => {
+    const campos = camposDe(d);
+    campos.aluguel[2] = '1.000,00';
+    campos.aluguel[1] = '';
+    expect(comAJanela(d, campos)).toEqual({ aluguel: { '01': 500, '03': 1000 }, parcelamento: {}, celulas: { 'DRE!AF6': 0, 'DRE!N3': 40, 'DRE!AI5': 1 } });
   });
 });

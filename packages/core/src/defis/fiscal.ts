@@ -106,9 +106,10 @@ export function apurarFiscal(ano: number, notas: readonly NotaDoFiscal[]): Apura
       if (c.sentido === 'saida' && c.tipo === 'servico') (TRANSPORTE.has(Number(String(item.cfop).replace(/\D/g, '').slice(1))) ? comercio : servico)[m] += valor;
     }
     if (!compras.size) continue;
+    // mesmo que as duplicatas só vençam no ano seguinte
+    if (doAno(nota.data)) temColunas = true;
     if (!nota.duplicatas.length) {
       if (!doAno(nota.data)) continue;
-      temColunas = true;
       for (const [tipo, v] of compras) {
         duplicatas[Number(nota.data.slice(5, 7)) - 1][DUPLICATA[tipo]![1]] += v;
         semDuplicata += v;
