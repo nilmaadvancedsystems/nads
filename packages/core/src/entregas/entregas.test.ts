@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   remetenteDoPedido, setorDoUsuario, anoEscolhido, anosDoSeletor, documentoDoAno, MAPA_VAZIO, PASTA_SEM_CADASTRO, rotuloDaPastaDoAno,
-  buscarClientes, buscarNaPasta, caminhoAte, clienteParecido, clientesDoEntregas, documentosDoEntregas, entradaDoCliente, entradaDoItem, estadoDoRobo,
+  buscarClientes, buscarNaPasta, caminhoAte, clienteEArquivo, clienteParecido, clientesDoEntregas, documentosDoEntregas, entradaDoCliente, entradaDoItem, estadoDoRobo,
   filhosDe, itensDasPartes, linhasDaArvore, mapaDaRaiz, ordenarEntradas, tipoDoItem, mensagemIdValido, pedidoDaPasta, pedidoDeZip, quantosDentro, semCliente, tamanhoLegivel, type ItemDoDrive,
 } from '.';
 import { clienteCombina, documentoFormatado } from './documentos';
@@ -59,6 +59,24 @@ describe('mapa do Drive', () => {
     expect(r.map(x => x.item.i)).toEqual(['a']);
     expect(buscarNaPasta(ITENS, 'raiz', 'extrato 10').map(x => [x.item.i, x.onde])).toEqual([['f10', 'CONTÁBIL › EXTRATOS']]);
     expect(buscarNaPasta(ITENS, 'raiz', ' ')).toEqual([]);
+  });
+
+  it('busca pelo tipo do arquivo, sozinho ou com o nome; a pasta não tem tipo', () => {
+    const l = [['balancete.xlsx', 'f'], ['foto.JPG', 'f'], ['guia.pdf', 'f'], ['PLANO', 'd']].map(([n, t]) => ({ i: n, n, p: 'raiz', t: t as 'f' | 'd' }));
+    const achou = (q: string) => buscarNaPasta(l, 'raiz', q).map(x => x.item.n);
+    expect([achou('planilha'), achou('imagens'), achou('pdf'), achou('guia pdf'), achou('guia excel'), achou('pla')]).toEqual([['balancete.xlsx'], ['foto.JPG'], ['guia.pdf'], ['guia.pdf'], [], ['PLANO', 'balancete.xlsx']]);
+  });
+
+  it('cliente e arquivo na mesma busca: o cliente no começo ou no fim, e o código exato', () => {
+    const c = (codigo: string, nome: string) => ({ id: 'p' + codigo, codigo, nome, nomePasta: codigo + ' - ' + nome, arquivos: 1, pastas: 1, bytes: 1, mod: null });
+    const l = [c('29', 'PADARIA BOA'), c('292', 'ALFA COMERCIO'), c('30', 'BETA COMERCIO')];
+    const achou = (q: string) => { const r = clienteEArquivo(l, q); return r && [r.clientes.map(x => x.codigo), r.arquivo]; };
+    expect(achou('29 pdf')).toEqual([['29'], 'pdf']);
+    expect(achou('padaria boa extrato 10')).toEqual([['29'], 'extrato 10']);
+    expect(achou('planilha alfa')).toEqual([['292'], 'planilha']);
+    expect(achou('comercio pdf')).toEqual([['30', '292'], 'pdf']);
+    // só o cliente, só o arquivo, ou a pessoa ainda digitando
+    expect([achou('padaria boa'), achou('pdf'), achou('29 p'), achou('xx pdf')]).toEqual([null, null, null, null]);
   });
 
   it('clientes por código ou nome; tamanho legível; pedidos de zip', () => {

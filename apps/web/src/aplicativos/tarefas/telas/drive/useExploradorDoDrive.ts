@@ -19,9 +19,9 @@ const GUARDADO = 'nads.drive.explorador';
 
 export interface PedidoNaTela { id: number; rotulo: string; texto: string; erro?: string }
 export type Exibicao = 'detalhes' | 'icones';
-interface Preferencias { exibicao: Exibicao; arvore: boolean; telaCheia: boolean; coluna: e.ColunaDoExplorador; desc: boolean }
+interface Preferencias { exibicao: Exibicao; arvore: boolean; telaCheia: boolean; coluna: e.ColunaDoExplorador; desc: boolean; /** o painel do arquivo ao lado da lista */ previa: boolean }
 
-const PADRAO: Preferencias = { exibicao: 'detalhes', arvore: true, telaCheia: false, coluna: 'nome', desc: false };
+const PADRAO: Preferencias = { exibicao: 'detalhes', arvore: true, telaCheia: false, coluna: 'nome', desc: false, previa: true };
 
 function lerPreferencias(): Preferencias {
   try {
@@ -30,8 +30,9 @@ function lerPreferencias(): Preferencias {
       exibicao: p.exibicao === 'icones' ? 'icones' : 'detalhes',
       arvore: p.arvore !== false,
       telaCheia: p.telaCheia === true,
-      coluna: p.coluna === 'data' || p.coluna === 'tipo' || p.coluna === 'tamanho' ? p.coluna : 'nome',
+      coluna: p.coluna === 'data' || p.coluna === 'tipo' ? p.coluna : 'nome',
       desc: p.desc === true,
+      previa: p.previa !== false,
     };
   } catch { return PADRAO; }
 }
@@ -47,7 +48,7 @@ function soAsPermitidas(m: e.MapaDoDrive, filtra: boolean, codigos: string): e.M
   return { ...m, clientes: m.clientes.filter(c => ok.has(c.codigo)) };
 }
 
-const quando = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const quando = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).replace(',', '') : '');
 
 /** naEmpresa: dentro da empresa aberta (27/10/2026: "o layout ta todo porco"), já na pasta dela: a árvore começa fechada
  * (a barra lateral da empresa já está ao lado) e abrir ou fechar ali não muda a escolha do Drive. */
@@ -96,18 +97,32 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
   const itens = conteudo.itens;
   const q = busca.trim();
   const buscando = cliente ? q.length >= 2 : !!q;
+  // na tela inicial, "292 pdf" procura os arquivos daquele cliente (espera a pessoa parar de digitar para ler o índice dele)
+  const [parada, setParada] = useState('');
+  useEffect(() => { const t = setTimeout(() => setParada(q), 400); return () => clearTimeout(t); }, [q]);
+  const comArquivo = useMemo(() => (cliente ? null : e.clienteEArquivo(mapa.clientes, q)), [cliente, mapa.clientes, q]);
+  const cabem = !!comArquivo && comArquivo.clientes.length <= e.MAX_CLIENTES_NA_BUSCA;
+  const lidos = comArquivo && cabem && parada === q ? comArquivo.clientes.map(c => ({ c, ...repo.itens(c.id) })) : [];
+  const procurando = cabem && (!lidos.length || lidos.some(x => !x.carregados));
+  // sempre do mesmo tamanho: entra nas dependências abaixo
+  const achados = Array.from({ length: e.MAX_CLIENTES_NA_BUSCA }, (_, i) => lidos[i]?.itens);
 
   const caminho = useMemo(() => (cliente ? e.caminhoAte(itens, pasta, cliente) : []), [cliente, itens, pasta]);
   const pastaAtual = pasta === cliente ? (pastaCliente ? { i: cliente, n: pastaCliente.nomePasta } : null) : caminho[caminho.length - 1] || null;
-  const porId = useMemo(() => new Map(itens.map(x => [x.i, x])), [itens]);
+  // o item de cada linha e, na busca da tela inicial, de qual cliente ele é
+  const porId = useMemo(() => new Map([itens, ...achados].flatMap(l => l ?? []).map(x => [x.i, x])), [itens, ...achados]); // eslint-disable-line react-hooks/exhaustive-deps
+  const donoDe = (id: string) => lidos.find(x => x.itens.some(i => i.i === id))?.c.id;
 
   const entradas = useMemo(() => {
-    const lista = !cliente
+    const lista = comArquivo
+      ? lidos.flatMap(x => e.buscarNaPasta(x.itens, x.c.id, comArquivo.arquivo).map(a => e.entradaDoItem(a.item, [x.c.nomePasta || x.c.nome, a.onde].filter(Boolean).join(' › '))))
+      : !cliente
       ? e.buscarClientes(mapa.clientes, q).map(c => ({ ...e.entradaDoCliente(c), ...(semCadastro ? { tipo: 'Pasta de produtor' } : {}) }))
       : buscando ? e.buscarNaPasta(itens, pasta, q).map(a => e.entradaDoItem(a.item, a.onde))
         : e.filhosDe(itens, pasta).map(x => e.entradaDoItem(x));
     return e.ordenarEntradas(lista, pref.coluna, pref.desc);
-  }, [cliente, mapa.clientes, semCadastro, q, buscando, itens, pasta, pref.coluna, pref.desc]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lidos é refeito a cada render; os itens dele (achados) só mudam quando chegam
+  }, [cliente, mapa.clientes, semCadastro, q, buscando, itens, pasta, pref.coluna, pref.desc, comArquivo, ...achados]);
 
   // a árvore: o caminho da pasta aberta fica aberto (ela também, como no GitHub), a não ser que a pessoa feche
   const noCaminho = useMemo(() => new Set([cliente, ...caminho.map(x => x.i)].filter(Boolean)), [cliente, caminho]);
@@ -154,7 +169,9 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
 
   /** Entra na pasta da linha (na raiz, a pasta do cliente); o arquivo quem abre é a tela (a aba nasce no clique). */
   function entrar(id: string) {
-    if (!cliente) ir(id);
+    const dono = donoDe(id);
+    if (dono) ir(dono, id);
+    else if (!cliente) ir(id);
     else ir(cliente, id);
   }
 
@@ -199,6 +216,15 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
   // o arquivo aberto aqui dentro (31/12/2026)
   const visor = useArquivoDoDrive({ ler: it => repo.lerArquivo(it), link: it => pedirLink({ modo: 'abrir', fileId: it.i, nome: it.n }, '"' + it.n + '"') });
 
+  // o que se clicou por último: a planilha e o arquivo dividem o painel (e a janela), e só um fica aberto
+  const clicado = useRef('');
+  const [abrindo, setAbrindo] = useState('');
+  function fecharPrevia() { clicado.current = ''; setAbrindo(''); visor.fechar(); setPlanilha(null); }
+  // trocou de pasta: o arquivo aberto era da outra
+  const fecharAgora = useRef(fecharPrevia);
+  fecharAgora.current = fecharPrevia;
+  useEffect(() => { fecharAgora.current(); }, [cliente, pasta]);
+
   const falhou = (oque: string) => (err: Error): never => { toast('Não consegui ' + oque + ': ' + err.message + '.'); throw err; };
 
   const selecionadas = entradas.filter(x => marcados.has(x.id));
@@ -223,7 +249,6 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     },
     /** um ano anterior que ainda não tem mapa: a tela oferece pedir ao robô (atualizarMapa) */
     semMapa,
-    atualizado: quando(mapa.atualizadoEm || null),
     naRaiz: !cliente,
     /** a trilha da barra de endereço, depois do ano */
     trilha: [
@@ -232,6 +257,10 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     ],
     busca, setBusca,
     buscando,
+    /** a lista vazia da busca: clientes demais ou como procurar um arquivo */
+    procurando,
+    avisoDaBusca: comArquivo && !cabem ? comArquivo.clientes.length + ' clientes com esse nome. Escreva mais do nome ou o código.'
+      : !cliente && !comArquivo ? 'Para achar um arquivo, escreva o cliente e o tipo ou o nome: 292 pdf' : '',
     placeholderBusca: 'Pesquisar em ' + (pastaAtual?.n || nomeDoAno),
 
     // lista
@@ -240,7 +269,7 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     mudarExibicao: (x: Exibicao) => mudarPref({ exibicao: x }),
     coluna: pref.coluna,
     desc: pref.desc,
-    ordenarPor: (c: e.ColunaDoExplorador) => mudarPref(pref.coluna === c ? { desc: !pref.desc } : { coluna: c, desc: false }),
+    ordenarPor: (c: e.ColunaDoExplorador) => mudarPref(pref.coluna === c ? { desc: !pref.desc } : { coluna: c, desc: c === 'data' }),
     quando,
     tamanho: e.tamanhoLegivel,
 
@@ -271,7 +300,7 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     irParaRaiz: () => ir(''),
     atualizandoMapa,
     /** o que o botão ⟳ relê: a pasta do cliente aberta, ou tudo */
-    dicaDoAtualizar: cliente ? 'Atualizar o mapa desta pasta (o robô relê agora, em segundos)' : 'Atualizar o mapa da pasta ' + nomeDoAno + ' inteira (o robô relê agora, cerca de 1 minuto)',
+    dicaDoAtualizar: cliente ? 'Atualizar o mapa desta pasta (o robô relê agora, em segundos)' : 'Atualizar o mapa da pasta ' + nomeDoAno + ' inteira (o robô relê agora, cerca de 1 minuto)' + (mapa.atualizadoEm ? '. O de agora é de ' + quando(mapa.atualizadoEm) : ''),
     atualizarMapa() {
       if (atualizandoMapa) return;
       // num ano anterior, a pasta inteira é a pasta daquele ano (o robô reconhece pelo id dela)
@@ -329,7 +358,12 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     // pedidos ao robô
     pedidos,
     planilha,
-    fecharPlanilha: () => setPlanilha(null),
+    /** o arquivo aberto (no painel ou na janela) e o que ainda está vindo */
+    abertoId: planilha?.id ?? visor.aberto?.id ?? '',
+    abrindo,
+    fecharPrevia,
+    mostrarPrevia: pref.previa,
+    alternarPrevia: () => mudarPref({ previa: !pref.previa }),
     /** a planilha abre aqui, no visualizador (Vitor, 09/11/2026); maior que o robô entrega pelo banco, vai pelo link */
     podeVerPlanilha(id: string): boolean {
       const it = porId.get(id);
@@ -338,26 +372,30 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     async verPlanilha(id: string): Promise<void> {
       const it = porId.get(id);
       if (!it) return;
-      const pedido = Date.now() + Math.random();
-      setPedidos(l => [...l, { id: pedido, rotulo: '"' + it.n + '"', texto: 'Buscando "' + it.n + '"…' }]);
+      clicado.current = id;
+      setAbrindo(id);
       try {
         const dados = await e.lerPlanilhaNoNavegador(it.n, await repo.lerArquivo(it));
+        if (clicado.current !== id) return;
         if (!dados.abas.length) throw new Error('a planilha não tem nenhuma aba visível');
+        visor.fechar();
         setPlanilha({ id: it.i, nome: it.n, dados });
       } catch (err) {
-        toast('Não consegui abrir "' + it.n + '": ' + (err as Error).message + '.');
-      } finally { setPedidos(l => l.filter(x => x.id !== pedido)); }
+        if (clicado.current === id) toast('Não consegui abrir "' + it.n + '": ' + (err as Error).message + '.');
+      } finally { setAbrindo(x => (x === id ? '' : x)); }
     },
-    /** o arquivo aberto na janela do Drive: o PDF, a imagem, o texto; o que não tem prévia, só com o Baixar */
+    /** o arquivo aberto: o PDF, a imagem, o texto; o que não tem prévia, só com o Baixar */
     arquivo: visor.aberto,
-    fecharArquivo: visor.fechar,
     async verArquivo(id: string): Promise<void> {
       const it = porId.get(id);
       if (!it) return;
-      const pedido = Date.now() + Math.random();
-      setPedidos(l => [...l, { id: pedido, rotulo: '"' + it.n + '"', texto: 'Abrindo "' + it.n + '"…' }]);
-      try { await visor.ver(it); } catch (err) { toast('Não consegui abrir "' + it.n + '": ' + (err as Error).message + '.'); }
-      finally { setPedidos(l => l.filter(x => x.id !== pedido)); }
+      clicado.current = id;
+      setAbrindo(id);
+      try {
+        await visor.ver(it);
+        if (clicado.current === id) setPlanilha(null);
+      } catch (err) { if (clicado.current === id) toast('Não consegui abrir "' + it.n + '": ' + (err as Error).message + '.'); }
+      finally { setAbrindo(x => (x === id ? '' : x)); }
     },
     /** o Baixar do visualizador */
     baixarArquivo(id: string): Promise<string> {

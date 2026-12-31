@@ -38,8 +38,6 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
     return () => window.removeEventListener('keydown', tecla);
   }, [onAnterior, onProximo, abrindo]);
   const setas = !!(onAnterior || onProximo || posicao);
-  const pdf = arquivo.tipo === 'application/pdf';
-  const imagem = arquivo.tipo.startsWith('image/');
   // no body (12/11/2026): aberta de dentro de outra janela (a DANFE do relatório do dia), fica por cima dela
   return createPortal(
     <div className="modal-overlay cli-arquivo-fundo" onMouseDown={e => { if (e.target === e.currentTarget) onFechar(); }}>
@@ -62,19 +60,26 @@ export function JanelaDoArquivo({ arquivo, onBaixar, onFechar, onAnterior, onPro
           {onBaixar && <button type="button" className="btn btn-primary" onClick={onBaixar}><Icone nome="download" width={16} height={16} />Baixar</button>}
           <button type="button" className="icon-btn cli-arquivo-fechar" onClick={onFechar} aria-label="Fechar" title="Fechar"><Icone nome="x" width={16} height={16} /></button>
         </header>
-        <div className={'cli-arquivo-corpo' + (abrindo ? ' abrindo' : '')}>
-          {arquivo.zip ? <DentroDoZip zip={arquivo.zip} /> : arquivo.texto !== undefined ? <pre className="cli-arquivo-texto" tabIndex={0}>{arquivo.texto}</pre> : arquivo.paginas?.length ? (
-            <div className="cli-arquivo-paginas">
-              {arquivo.paginas.map((src, i) => <img key={i} src={src} alt={'Página ' + (i + 1) + ' de ' + arquivo.nome} />)}
-            </div>
-          ) : pdf ? <iframe src={arquivo.url + '#toolbar=0&navpanes=0'} title={arquivo.nome} />
-            : imagem ? <img src={arquivo.url} alt={arquivo.nome} />
-            : <p className="hint">Este arquivo não abre aqui. Use o Baixar.</p>}
-        </div>
+        <CorpoDoArquivo arquivo={arquivo} abrindo={abrindo} />
         {falar && <footer className="cli-arquivo-pe"><button type="button" onClick={falar.abrir}>{falar.rotulo}</button></footer>}
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** O arquivo em si, sem a janela: também no painel do Drive da equipe, ao lado da lista (31/12/2026). */
+export function CorpoDoArquivo({ arquivo, abrindo }: { arquivo: ArquivoAberto; abrindo?: boolean }) {
+  return (
+    <div className={'cli-arquivo-corpo' + (abrindo ? ' abrindo' : '')}>
+      {arquivo.zip ? <DentroDoZip zip={arquivo.zip} /> : arquivo.texto !== undefined ? <pre className="cli-arquivo-texto" tabIndex={0}>{arquivo.texto}</pre> : arquivo.paginas?.length ? (
+        <div className="cli-arquivo-paginas">
+          {arquivo.paginas.map((src, i) => <img key={i} src={src} alt={'Página ' + (i + 1) + ' de ' + arquivo.nome} />)}
+        </div>
+      ) : arquivo.tipo === 'application/pdf' ? <iframe src={arquivo.url + '#toolbar=0&navpanes=0'} title={arquivo.nome} />
+        : arquivo.tipo.startsWith('image/') ? <img src={arquivo.url} alt={arquivo.nome} />
+        : <p className="hint">Este arquivo não abre aqui. Use o Baixar.</p>}
+    </div>
   );
 }
 

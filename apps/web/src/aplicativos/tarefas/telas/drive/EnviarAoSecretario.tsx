@@ -1,10 +1,10 @@
-// A janela "Enviar para o Claudio Secretário", refeita em 30/12/2026 (Vitor: "reformula essa tela aqui, para caber tbm uns
-// 200mb, deixa bem ituitivo para uma crianca de 12 anos usar"). Três passos numerados, de cima para baixo, tudo à vista, sem
-// menu para abrir: 1) soltar os arquivos (o mesmo botão grande do Drive; até 10 GB cada), 2) o cliente e 3) o mês, os dois só
-// "se souber". Embaixo, uma frase diz para onde vai. Os arquivos sobem e o robô grava; a próxima rodada do arquivamento põe
-// cada um na pasta certa do cliente. O andamento aparece no canto da tela do Drive.
+// A janela "Enviar arquivos" do Drive (30/12/2026, Vitor: "bem ituitivo para uma crianca de 12 anos usar"), refeita em
+// 31/12/2026 ("aumenta isso pros lados e coloca a função de enviar junto", "retrabalha o visual disso"): larga, com o envio à
+// esquerda (soltar os arquivos e, se souber, o cliente e o mês) e o histórico à direita. Enviou: a janela continua aberta e o
+// arquivo aparece no histórico, subindo. O robô grava, e a próxima rodada do Claudio Secretário põe cada um na pasta certa.
 import { Icone, useJanela } from '@nads/ui';
 import { useRef, useState, type DragEvent } from 'react';
+import { Historico } from './SeusEnvios';
 import { SolteAqui } from './SolteAqui';
 import type { VmEnvio } from './useEnvioAoSecretario';
 
@@ -52,11 +52,14 @@ function BuscaDeCliente({ vm }: { vm: VmEnvio }) {
 function GradeDeMeses({ vm }: { vm: VmEnvio }) {
   const [ano, setAno] = useState(() => Number((vm.meses[0] || String(new Date().getFullYear())).slice(0, 4)));
   return (
-    <div className="envio-meses">
-      <div className="envio-ano">
-        <button type="button" className="explorador-btn" aria-label="Ano anterior" onClick={() => setAno(a => a - 1)}><Icone nome="chevronLeft" /></button>
-        <b aria-live="polite">{ano}</b>
-        <button type="button" className="explorador-btn" aria-label="Próximo ano" onClick={() => setAno(a => a + 1)}><Icone nome="chevronRight" /></button>
+    <div className="envio-campo">
+      <div className="envio-rotulo">
+        <span>Mês <small>opcional</small></span>
+        <span className="envio-ano">
+          <button type="button" className="explorador-btn" aria-label="Ano anterior" onClick={() => setAno(a => a - 1)}><Icone nome="chevronLeft" /></button>
+          <b aria-live="polite">{ano}</b>
+          <button type="button" className="explorador-btn" aria-label="Próximo ano" onClick={() => setAno(a => a + 1)}><Icone nome="chevronRight" /></button>
+        </span>
       </div>
       <div className="seletor-mes-grade">
         {MESES.map((nome, i) => {
@@ -71,7 +74,7 @@ function GradeDeMeses({ vm }: { vm: VmEnvio }) {
   );
 }
 
-export function EnviarAoSecretario({ vm }: { vm: VmEnvio }) {
+export function EnviarAoSecretario({ vm, abrirDestino }: { vm: VmEnvio; abrirDestino: (codigo: string, subpasta: string) => boolean }) {
   const [arrastando, setArrastando] = useState(false);
   // revisão da UI, 16/10/2026: Esc, foco preso e o foco de volta pela peça useJanela (antes, um Esc à mão por janela)
   const janela = useRef<HTMLDivElement>(null);
@@ -92,47 +95,44 @@ export function EnviarAoSecretario({ vm }: { vm: VmEnvio }) {
         ev.preventDefault();
         vm.adicionar(Array.from(ev.dataTransfer.files));
       }}>
-      <div ref={janela} className="modal envio-janela passos" role="dialog" aria-modal="true" aria-labelledby="envioTitulo">
-        <h3 id="envioTitulo"><Icone nome="upload" />Enviar para o Claudio Secretário</h3>
+      <div ref={janela} className="modal envio-janela" role="dialog" aria-modal="true" aria-labelledby="envioTitulo">
+        <h3 id="envioTitulo">Enviar arquivos</h3>
         <div className="envio-corpo">
-          <section className="envio-passo">
-            <h4><span className="envio-num" aria-hidden="true">1</span>Coloque os arquivos</h4>
-            <SolteAqui arrastando={arrastando} aoReceber={vm.adicionar} tamanho={tem ? 'linha' : 'medio'}
-              titulo={tem ? 'Colocar mais arquivos' : 'SOLTE OS ARQUIVOS AQUI'} texto={tem ? '' : 'ou clique aqui para escolher'} />
-            {tem && (
-              <ul className="envio-lista">
-                {vm.arquivos.map((a, i) => (
-                  <li key={a.nome + i} className={a.problema ? 'com-problema' : undefined}>
-                    <Icone nome="arquivo" className="drive-ico" />
-                    <span className="envio-nome" title={a.nome}>{a.nome}</span>
-                    <span className="fraco">{a.problema ? 'não vai: ' + a.problema : a.tamanho}</span>
-                    <button type="button" className="explorador-btn" aria-label={'Tirar ' + a.nome} title="Tirar" onClick={() => vm.tirarArquivo(i)}><Icone nome="x" /></button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="hint">Cada arquivo pode ter até {vm.limite}. Dá para mandar até {vm.maxArquivos} de uma vez.</p>
-          </section>
-          <section className="envio-passo">
-            <h4><span className="envio-num" aria-hidden="true">2</span>De qual cliente é?<small>se souber</small></h4>
-            <BuscaDeCliente vm={vm} />
-          </section>
-          <section className="envio-passo">
-            <h4><span className="envio-num" aria-hidden="true">3</span>De qual mês é?<small>se souber</small></h4>
+          <div className="envio-novo">
+            <div className="envio-campo">
+              <SolteAqui arrastando={arrastando} aoReceber={vm.adicionar} tamanho={tem ? 'linha' : 'medio'}
+                titulo={tem ? 'Colocar mais arquivos' : arrastando ? 'Pode soltar' : 'Solte os arquivos aqui'} texto={tem ? '' : 'ou clique para escolher. Até ' + vm.maxArquivos + ' por vez, ' + vm.limite + ' cada.'} />
+              {tem && (
+                <ul className="envio-lista">
+                  {vm.arquivos.map((a, i) => (
+                    <li key={a.nome + i} className={a.problema ? 'com-problema' : undefined}>
+                      <Icone nome="arquivo" className="drive-ico" />
+                      <span className="envio-nome" title={a.nome}>{a.nome}</span>
+                      <span className="fraco">{a.problema ? 'não vai: ' + a.problema : a.tamanho}</span>
+                      <button type="button" className="explorador-btn" aria-label={'Tirar ' + a.nome} title="Tirar" onClick={() => vm.tirarArquivo(i)}><Icone nome="x" /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="envio-campo">
+              <div className="envio-rotulo"><span>Cliente <small>opcional</small></span></div>
+              <BuscaDeCliente vm={vm} />
+            </div>
             <GradeDeMeses vm={vm} />
-          </section>
-          <p className="envio-onde">
-            <Icone nome={vm.automatico ? 'robo' : 'pasta'} className={'drive-ico' + (vm.automatico ? '' : ' pasta')} />
-            <span>{vm.automatico ? 'Não sabe o cliente ou o mês? Pode deixar em branco, o Claudio Secretário descobre sozinho.' : vm.ondeEmPalavras + '.'}</span>
-          </p>
-          {vm.temGrande && <p className="hint">Arquivo grande leva alguns minutos para subir. Deixe esta aba aberta até terminar.</p>}
-          {vm.exemplos && <p className="hint">Dados de exemplo: o envio é de mentira, nada vai para o Drive.</p>}
+            <p className="envio-onde">
+              <Icone nome={vm.automatico ? 'robo' : 'pasta'} className={'drive-ico' + (vm.automatico ? '' : ' pasta')} />
+              <span>{vm.automatico ? 'Em branco, o Claudio Secretário descobre o cliente e o mês sozinho.' : vm.ondeEmPalavras + '.'}</span>
+            </p>
+            {vm.temGrande && <p className="hint">Arquivo grande leva alguns minutos para subir. Deixe esta aba aberta até terminar.</p>}
+          </div>
+          <Historico vm={vm} abrirDestino={abrirDestino} />
         </div>
         <div className="modal-actions">
-          {vm.resumo && <span className="envio-resumo">{vm.resumo}</span>}
-          <button type="button" className="btn btn-outline" onClick={vm.fechar}>Cancelar</button>
+          <span className="envio-resumo">{vm.resumo || (vm.exemplos ? 'Dados de exemplo: nada vai para o Drive.' : '')}</span>
+          <button type="button" className="btn btn-outline" onClick={vm.fechar}>Fechar</button>
           <button type="button" className="btn btn-primary envio-enviar" disabled={!vm.podeEnviar} onClick={() => void vm.enviar()}>
-            <Icone nome="upload" />{tem && !vm.quantos ? 'Nenhum arquivo pode ir' : 'Enviar' + (vm.quantos > 1 ? ' ' + vm.quantos + ' arquivos' : '')}
+            <Icone nome="upload" />{vm.subindo ? 'Enviando…' : tem && !vm.quantos ? 'Nenhum arquivo pode ir' : 'Enviar' + (vm.quantos > 1 ? ' ' + vm.quantos + ' arquivos' : '')}
           </button>
         </div>
       </div>

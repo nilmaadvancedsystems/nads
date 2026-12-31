@@ -12,9 +12,11 @@ const PASTAS = [
   { id: 'p58', nome: 'TORNEARIA VOLPONI INDUSTRIA E COMERCIO LTDA', nomePasta: '58 - TORNEARIA VOLPONI INDUSTRIA E COMERCIO LTDA', codigo: '58', arquivos: 2, pastas: 3, bytes: 800_000, mod: '2026-09-20T10:00:00.000Z' },
 ];
 
+/** a data de uns dias atrás */
+const haDias = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
 const ITENS: Record<string, ItemDoDrive[]> = {
   p292: [
-    { i: 'c1', n: 'CONTÁBIL', p: 'p292', t: 'd' },
+    { i: 'c1', n: 'CONTÁBIL', p: 'p292', t: 'd', m: haDias(16) },
     { i: 'c2', n: 'EXTRATOS', p: 'c1', t: 'd' },
     { i: 'c3', n: '2026', p: 'c2', t: 'd' },
     { i: 'c4', n: '08', p: 'c3', t: 'd' },
@@ -24,8 +26,8 @@ const ITENS: Record<string, ItemDoDrive[]> = {
     { i: 'f2', n: 'extrato-bb-08-2026.pdf', p: 'c5', t: 'f', s: 96_000, m: '2026-09-03T12:00:00.000Z', x: 'application/pdf' },
     { i: 'c7', n: 'RECEBIMENTO DE CLIENTES', p: 'c1', t: 'd' },
     { i: 'f3', n: 'relatorio-liquidacao-08-2026.pdf', p: 'c7', t: 'f', s: 240_000, m: '2026-09-05T12:00:00.000Z', x: 'application/pdf' },
-    { i: 'f4', n: 'Balancete 08-2026.xlsx', p: 'p292', t: 'f', s: 420_000, m: '2026-09-28T13:00:00.000Z' },
-    { i: 'g1', n: 'Anotações do cliente', p: 'p292', t: 'g', m: '2026-09-10T12:00:00.000Z' },
+    { i: 'f4', n: 'Balancete 08-2026.xlsx', p: 'p292', t: 'f', s: 420_000, m: haDias(1) },
+    { i: 'g1', n: 'Anotações do cliente', p: 'p292', t: 'g', m: haDias(16) },
     { i: 'f5', n: 'contrato-social.pdf', p: 'p292', t: 'f', s: 700_000, m: '2026-01-10T12:00:00.000Z', x: 'application/pdf' },
   ],
   p58: [
@@ -42,6 +44,11 @@ const ITENS: Record<string, ItemDoDrive[]> = {
 const ANOS_ANTERIORES = [{ nome: '2025', id: 'ano2025' }, { nome: '2024', id: 'ano2024' }, { nome: PASTA_SEM_CADASTRO, id: 'semCadastro' }];
 const PRODUTORES = ['ANTONIO PEREIRA', 'JOSE RIBEIRO', 'MARIA DAS DORES'].map((nome, k) => ({ id: 'produtor' + k, nome, nomePasta: nome, codigo: '', arquivos: 1, pastas: 1, bytes: 90_000, mod: '2026-12-28T12:00:00.000Z' }));
 const itensDoProdutor = (id: string): ItemDoDrive[] => [{ i: id + 'd', n: 'NOTAS', p: id, t: 'd' }, { i: id + 'f', n: 'nota-de-gado.pdf', p: id + 'd', t: 'f', s: 90_000, m: '2026-12-28T12:00:00.000Z', x: 'application/pdf' }];
+/** clientes inventados, só no ano corrente: a tela inicial cheia, como a de verdade */
+const INVENTADOS = ['PADARIA', 'AUTO PEÇAS', 'MERCADO', 'CLÍNICA', 'TRANSPORTES', 'CONFECÇÕES', 'PAPELARIA', 'RESTAURANTE', 'FARMÁCIA', 'OFICINA'].flatMap((ramo, i) => ['EXEMPLO LTDA', 'MODELO ME', 'FICTÍCIO E FILHOS LTDA', 'DE TESTE COMÉRCIO E SERVIÇOS LTDA'].map((fim, k) => {
+  const codigo = String(701 + i * 4 + k), nome = ramo + ' ' + fim;
+  return { id: 'inv' + codigo, nome, nomePasta: codigo + ' - ' + nome, codigo, arquivos: 0, pastas: 0, bytes: 0, mod: '2026-12-10T12:00:00.000Z' };
+}));
 const SEM_MAPA = mapaDaRaiz(null);
 
 /** As pastas de exemplo como estariam num ano anterior (ids próprios, datas e nomes do ano). */
@@ -65,7 +72,7 @@ function ouvintes() {
 
 export function criarDriveDoEntregasMemoria(): RepoDriveDoEntregas {
   const o = ouvintes();
-  const mapa = mapaDaRaiz({ pastaId: 'ano', pastaNome: '2026', atualizadoEm: agora(), clientes: PASTAS, anos: ANOS_ANTERIORES });
+  const mapa = mapaDaRaiz({ pastaId: 'ano', pastaNome: '2026', atualizadoEm: agora(), clientes: [...PASTAS, ...INVENTADOS], anos: ANOS_ANTERIORES });
   const anteriores = new Map(['2025'].map(a => [a, mapaDaRaiz({ pastaId: 'ano' + a, pastaNome: a, atualizadoEm: agora(), clientes: pastasDoAno(a) })]));
   anteriores.set(PASTA_SEM_CADASTRO, mapaDaRaiz({ pastaId: 'semCadastro', pastaNome: PASTA_SEM_CADASTRO, atualizadoEm: agora(), clientes: PRODUTORES }));
   const itensAnteriores: Record<string, ItemDoDrive[]> = { ...itensDoAno('2025'), ...itensDoAno('2024'), ...Object.fromEntries(PRODUTORES.map(p => [p.id, itensDoProdutor(p.id)])) };

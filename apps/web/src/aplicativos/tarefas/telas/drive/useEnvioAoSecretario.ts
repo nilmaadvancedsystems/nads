@@ -50,7 +50,6 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
   const [meses, setMeses] = useState<string[]>([]);
   const [envios, setEnvios] = useState<EnvioNaTela[]>([]);
   const [subindo, setSubindo] = useState(false);
-  const [vendoMeus, setVendoMeus] = useState(false);
   const meus = repo.meusEnvios();
   // parar de acompanhar ao sair da tela (o que já subiu, o robô grava do mesmo jeito). Só os que já subiram param: parar um
   // que ainda está subindo calava o aviso de "subiu", e os arquivos seguintes da fila nunca eram mandados
@@ -156,9 +155,6 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
 
   return {
     // Meus envios: o que a pessoa mandou nos últimos 30 dias e onde cada arquivo foi parar
-    vendoMeus,
-    verMeus: () => setVendoMeus(true),
-    fecharMeus: () => setVendoMeus(false),
     meusCarregados: meus.carregados,
     historico,
     /** quantos arquivos escolhidos ainda não começaram a subir */
@@ -215,10 +211,8 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
       // só abre o arquivo quando precisa escolher entre vários
       const destinoDe = async (f: File) => e.destinoDaAjuda(c.length > 1 || ms.length > 1 ? await textoDoArquivo(f) : '', c, ms, mesDaFila);
       const fila = bons.slice();
-      setAberto(false);
+      // a janela fica aberta: o arquivo aparece no histórico, ao lado, subindo
       setArquivos([]);
-      // na pasta de um cliente o histórico não está na tela: abre a janela dele
-      if (clienteAberto) setVendoMeus(true);
       await mandarTodos(fila, destinoDe);
     },
     envios,

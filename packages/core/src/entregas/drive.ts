@@ -223,7 +223,20 @@ const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 
 export interface AchadoNoDrive { item: ItemDoDrive; /** "CONTÁBIL › EXTRATOS › 2026" (as pastas de cima, dentro da pasta da busca) */ onde: string }
 
-/** Busca pelo nome dentro de uma pasta (em qualquer nível): as pastas primeiro. */
+/** As palavras que acham o arquivo pelo tipo (31/12/2026: "coloca a pesquisa pra pesquisar um tipo de arquivo também"). */
+const PALAVRAS_DO_TIPO: [RegExp, string][] = [
+  [/\.(xlsx|xlsm|xls|csv)$/i, 'planilhas excel'], [/\.(docx?|odt)$/i, 'word'], [/\.pptx?$/i, 'apresentacoes powerpoint'],
+  [/\.(png|jpe?g|gif|webp|bmp|heic)$/i, 'imagens imagem fotos'], [/\.(zip|rar|7z)$/i, 'zip compactados'], [/\.(msg|eml)$/i, 'emails e-mails'], [/\.txt$/i, 'textos'],
+];
+
+/** O termo é o tipo do arquivo ("pdf", "planilha", "imagens")? A pasta não tem tipo. */
+function ehDoTipo(it: Pick<ItemDoDrive, 'n' | 't' | 'x'>, termo: string): boolean {
+  if (it.t === 'd' || termo.length < 3) return false;
+  const palavras = it.t === 'g' ? (/spreadsheet/.test(it.x || '') ? 'planilhas google' : 'google') : PALAVRAS_DO_TIPO.find(([re]) => re.test(it.n))?.[1] ?? '';
+  return palavras.split(' ').some(p => p.startsWith(termo)) || (termo === 'pdf' && it.x === 'application/pdf');
+}
+
+/** Busca pelo nome ou pelo tipo dentro de uma pasta (em qualquer nível): as pastas primeiro. */
 export function buscarNaPasta(itens: readonly ItemDoDrive[], pastaId: string, q: string, limite = 500): AchadoNoDrive[] {
   const termos = semAcento(q.trim()).split(/\s+/).filter(Boolean);
   if (!termos.length) return [];
@@ -235,7 +248,7 @@ export function buscarNaPasta(itens: readonly ItemDoDrive[], pastaId: string, q:
     return nomes.join(' › ');
   };
   return descendentesDe(itens, pastaId)
-    .filter(x => { const n = semAcento(x.n); return termos.every(t => n.includes(t)); })
+    .filter(x => { const n = semAcento(x.n); return termos.every(t => n.includes(t) || ehDoTipo(x, t)); })
     .sort((a, b) => (a.t === 'd' ? 0 : 1) - (b.t === 'd' ? 0 : 1) || ordemNatural.compare(a.n, b.n))
     .slice(0, limite)
     .map(item => ({ item, onde: onde(item) }));
@@ -247,6 +260,29 @@ export function buscarClientes(clientes: readonly PastaDeCliente[], q: string): 
   const ordenadas = [...clientes].sort((a, b) => (Number(a.codigo) || 1e9) - (Number(b.codigo) || 1e9) || ordemNatural.compare(a.nome, b.nome));
   if (!t) return ordenadas;
   return ordenadas.filter(c => c.codigo === t || c.codigo.startsWith(t) || semAcento(c.nomePasta + ' ' + c.nome).includes(t));
+}
+
+/** mais clientes que isto na busca com arquivo: pede para escrever mais do nome (cada um é uma leitura do índice dele) */
+export const MAX_CLIENTES_NA_BUSCA = 3;
+
+/**
+ * A busca da tela inicial que junta cliente e arquivo ("292 pdf", "planilha padaria"): quais clientes e o que procurar neles.
+ * null = a busca é só do cliente, ou não achou cliente nenhum. O índice tem centenas de milhares de arquivos, um pedaço
+ * por cliente, então procurar em todos de uma vez não cabe no navegador.
+ */
+export function clienteEArquivo(clientes: readonly PastaDeCliente[], q: string): { clientes: PastaDeCliente[]; arquivo: string } | null {
+  const termos = q.trim().split(/\s+/).filter(Boolean);
+  if (termos.length < 2 || buscarClientes(clientes, q).length) return null;
+  // uma letra só ainda não é cliente (a pessoa está digitando)
+  const achar = (nome: string) => { if (/^\D$/.test(nome)) return []; const l = buscarClientes(clientes, nome); const exato = l.filter(c => c.codigo === nome); return exato.length ? exato : l; };
+  // o cliente no começo ou no fim, com o máximo de palavras
+  for (let n = termos.length - 1; n >= 1; n--) {
+    for (const [nome, arquivo] of [[termos.slice(0, n), termos.slice(n)], [termos.slice(-n), termos.slice(0, -n)]]) {
+      const l = achar(nome.join(' '));
+      if (l.length && arquivo.join('').length >= 2) return { clientes: l, arquivo: arquivo.join(' ') };
+    }
+  }
+  return null;
 }
 
 /** "1,2 MB" */
