@@ -310,7 +310,8 @@ function chaveDaLista(v: unknown): string {
 /** documentos/danfe-<chave> (12/11/2026): { tipo: 'danfe', id, nome, chave, partes, erro?, atualizadoEm }; só a pronta (sem erro, com pedaços). */
 export function lerDanfe(id: string, x: unknown): DanfeNoEspelho | null {
   const d = objeto(x);
-  if (!d || d.tipo !== 'danfe' || d.erro || !(typeof d.partes === 'number' && d.partes > 0)) return null;
+  // a nota de entrada se abre na destinação dela; na pasta Notas ficam só as que a empresa emitiu
+  if (!d || d.tipo !== 'danfe' || d.erro || d.entrada || !(typeof d.partes === 'number' && d.partes > 0)) return null;
   const chave = ac.chaveDoDocumentoFiscal(d.chave);
   return chave ? { id, nome: texto(d.nome) || 'DANFE.pdf', chave, atualizadoEm: instante(d.atualizadoEm) } : null;
 }
