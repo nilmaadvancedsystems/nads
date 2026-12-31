@@ -328,6 +328,52 @@ const EXTRATO_01 = A27 + '/CONTÁBIL/EXTRATOS/2027/01/BANCÁRIOS/SICOOB/01-2027.
   const guia = i => ({ i, n: '12-2026.pdf', c: 'FISCAL/SIMPLES NACIONAL/01. DAS/12', s: 1 });
   igual('a mesma guia nas duas pastas conta uma vez, a do ano dela', gf.juntarAnos([{ ano: '2027', porMes: new Map([['2026-12', [guia('x27')]]]) }, { ano: '2026', porMes: new Map([['2026-12', [guia('x26')]]]) }]).get('2026-12').map(a => a.i), ['x26']);
 
+  // ---------- os anos velhos sempre mapeados, sem gastar o banco (31/12/2026) ----------
+  docs = { 'config/indiceDrive': { marcar: true, contas: false }, 'clientes/v1': { ativo: true, codigoOrigem: '9001', nome: 'PADARIA INVENTADA' } }; arq = {}; mudancas = [];
+  em('2026-12-31T12:00:00Z');   // quinta-feira
+  const V1 = '2024/9001 - PADARIA INVENTADA', V2 = '2024/9002 - OFICINA INVENTADA';
+  por(FOLHA_12); por(V1 + '/a.pdf'); por(V2 + '/b.pdf'); por('2023/9001 - PADARIA INVENTADA/c.pdf'); arq['2027'] = { id: '2027', name: '2027', parents: ['root'], mimeType: PASTA };
+  const v = novoEstado();
+  const passar = min => { relogio += min * 60000; };
+  const volta = async () => { await di.conferirMudancas(db, v, calado); await di.relerVelhas(db, v, calado); };
+  const anoTem = ano => (raiz(ano) || { clientes: [] }).clientes.map(c => [c.codigo, c.arquivos]);
+  await di.varreduraCompleta(db, calado, v);
+  await di.mapearAnosVelhos(db, v, calado);
+  igual('a madrugada mapeia sozinha os anos que faltam, menos o que ainda não começou', [anoTem('2024'), anoTem('2023'), raiz('2027')], [[['9001', 1], ['9002', 1]], [['9001', 1]], undefined]);
+  igual('e o ano velho não vira ano ao vivo', raiz('2024').varreduraEm, undefined);
+  leituras = []; gravacoes = [];
+  await di.mapearAnosVelhos(db, v, calado);
+  igual('na noite seguinte: uma leitura por ano e nenhuma gravação', [leituras.filter(x => /raiz-202[34]/.test(x)).length, gravacoes.length], [2, 0]);
+  await volta(); leituras = []; gravacoes = []; passar(60);
+  await volta();
+  igual('sem mudança: nenhuma leitura do banco', leituras, []);
+  gravacoes = []; por(V1 + '/novo.pdf'); mudou(V1 + '/a.pdf');
+  await volta();
+  igual('arquivo novo no ano velho aparece', anoTem('2024'), [['9001', 2], ['9002', 1]]);
+  igual('duas leituras: o mapa do ano e a pasta; a outra empresa não é tocada', [leituras, gravacoes.some(x => x.includes('9002')), gravacoes.includes('driveIndice/raiz')], [['driveIndice/raiz-2024', 'driveIndice/' + V1], false, false]);
+  leituras = []; por(V1 + '/outro.pdf'); await volta(); passar(1); por(V1 + '/mais.pdf'); await volta();
+  igual('quem arruma a pasta velha não gasta a cada minuto', leituras, []);
+  passar(10); await volta();
+  igual('em 10 minutos entra tudo de uma vez', [anoTem('2024')[0], leituras.length], [['9001', 4], 2]);
+  // a lixeira, a pasta nova, a renomeada e a apagada
+  passar(11); const listarDeAntes = drive.files.list;
+  drive.files.list = async q => { const r = await listarDeAntes(q); return { data: { files: r.data.files.filter(f => !f.trashed) } }; };
+  arq[V1 + '/mais.pdf'].trashed = true; mudou(V1 + '/mais.pdf'); por('2024/9003 - BAZAR INVENTADO/d.pdf'); arq[V2].trashed = true; mudou(V2);
+  await volta();
+  igual('a lixeira, a pasta criada e a pasta apagada no ano velho', anoTem('2024'), [['9001', 3], ['9003', 1]]);
+  passar(11); arq[V1].name = '9001 - PADARIA RENOMEADA'; mudou(V1); await volta();
+  igual('a renomeada', raiz('2024').clientes[0].nome, 'PADARIA RENOMEADA');
+  // o Drive falha no meio: a mudança não se perde
+  passar(11); por(V1 + '/tarde.pdf'); const listarBom = drive.files.list; drive.files.list = async () => { throw new Error('cota de mentira'); };
+  await volta(); igual('na falha a pasta fica como estava', anoTem('2024')[0], ['9001', 3]);
+  drive.files.list = listarBom; passar(11); await volta();
+  igual('e entra na vez seguinte', anoTem('2024')[0], ['9001', 4]);
+  // apagado de vez o Drive não diz de onde: acerta no domingo
+  delete arq[V1 + '/tarde.pdf']; mudou(V1 + '/tarde.pdf'); passar(11); await volta();
+  em('2027-01-03T12:00:00Z'); await di.mapearAnosVelhos(db, v, calado);
+  igual('o domingo confere todos', anoTem('2024')[0], ['9001', 3]);
+  drive.files.list = listarDeAntes;
+
   console.log('\nvirada do ano: ' + (total - falhas) + '/' + total + ' passaram.');
   process.exit(falhas ? 1 : 0);
 })().catch(err => { console.error('ERRO NO TESTE', err); process.exit(1); });

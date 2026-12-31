@@ -430,7 +430,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
           {vm.semMapa ? (
             <div className="card drive-card">
               <Vazio icone="calendar" titulo={'A pasta ' + vm.ano + ' ainda não foi mapeada'}
-                texto="O robô mapeia os anos anteriores quando alguém pede. Leva cerca de um minuto; depois, as pastas ficam aqui para todos.">
+                texto="O robô mapeia sozinho de madrugada. Para ver agora, clique em Mapear: leva cerca de um minuto e as pastas ficam aqui para todos.">
                 <button type="button" className="btn btn-primary" disabled={!!vm.atualizandoMapa} onClick={vm.atualizarMapa}>
                   <Icone nome={vm.atualizandoMapa ? 'girar' : 'repeat'} />{vm.atualizandoMapa ? 'Mapeando…' : 'Mapear ' + vm.ano}
                 </button>
