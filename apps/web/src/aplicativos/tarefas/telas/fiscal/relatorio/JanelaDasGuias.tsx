@@ -82,75 +82,89 @@ function MenuDeTipo({ vm, arquivo, compacto }: { vm: VmEnvioDeGuias; arquivo: Gu
 }
 
 /**
- * Os clientes prontos numa tabela só (04/11/2026: "melhora essa ui"; antes era um cartão por cliente): uma linha por guia,
- * com o cliente, o e-mail e a apuração na primeira de cada um. Clicar na guia abre o PDF; a coluna do Relatório troca no menu.
+ * Os e-mails do cliente que recebem neste lote (31/12/2026: "quero opcao de enviar ou nao"). Com um só, o texto. Com mais de
+ * um, o menu de marcar (o mesmo ✓ dos outros menus), que fica aberto enquanto a pessoa marca e desmarca.
  */
-function TabelaDosProntos({ vm, grupos, mexe }: { vm: VmEnvioDeGuias; grupos: VmEnvioDeGuias['grupos']; mexe: boolean }) {
+function ParaQuem({ vm, g, mexe }: { vm: VmEnvioDeGuias; g: VmEnvioDeGuias['grupos'][number]; mexe: boolean }) {
+  const recebem = g.emails.filter(e => e.recebe).map(e => e.email);
+  const texto = g.resultado?.para.length ? g.resultado.para.join(', ') : recebem.join(', ') || g.email;
+  if (!mexe || g.emails.length < 2) return <span className="guias-cliente-para-texto" title={texto}>{texto}</span>;
   return (
-    <div className="table-wrap">
-      <table className="dp-tabela dp-tabela-guias">
-        <thead>
-          <tr><th title="Código e mês da apuração">Cód.</th><th>Cliente</th><th>Envio</th><th>Guia</th><th className="num">Valor e coluna</th><th className="dp-tabela-acao" aria-label="Tirar" /></tr>
-        </thead>
-        <tbody>
-          {grupos.flatMap(g => g.arquivos.map((a, k) => {
-            const r = vm.noRelatorio(a);
-            const erro = g.resultado?.status === 'erro' ? g.resultado.erro : g.via === 'email' && !g.email ? 'sem e-mail no cadastro' : g.via === 'zap' && !g.whatsapp ? 'sem WhatsApp no Cadastro nem no Entregas' : '';
-            const jaNaRota = g.resultado?.jaNaRota || [];
-            const destino = g.via === 'impresso' ? (jaNaRota.length ? 'já estava na rota do Entregas: ' + jaNaRota.join(', ') : 'vai para a rota do Entregas') : g.via === 'econtador' ? 'vai pelo eContador do Alterdata' : g.via === 'scireport' ? (fraseDoSciReport(g.resultado?.sciReport) || 'vai pelo SCI Report') : g.via === 'zap' ? foneLegivel(g.whatsapp) : g.resultado?.para.length ? g.resultado.para.join(', ') : g.emails.filter(e => e.recebe).map(e => e.email).join(', ') || g.email;
-            return (
-              <tr key={g.chave + '|' + a.id}>
-                {k === 0 && (
-                  <>
-                    <td className="num fraco dp-guia-cod" rowSpan={g.arquivos.length}>{g.codigo}<span className="dp-guia-vence">{mesAno(g.competencia)}</span></td>
-                    <td className="dp-cliente" rowSpan={g.arquivos.length}>
-                      <span className="dp-cliente-nome" title={g.nome}>{g.nome || 'Cliente ' + g.codigo}</span>
-                      {/* a empresa de outro regime (26/11/2026): os tipos e o Relatório são os do regime dela */}
-                      {g.outroRelatorio && <span className="fraco" title={'O robô preenche o Relatório do ' + g.outroRelatorio}>{g.outroRelatorio}</span>}
-                      {/* o WhatsApp (12/11/2026): a conversa com a mensagem do modelo e as guias baixadas para anexar; na mesma linha
-                          do número (30/11/2026: "os layouts mudam quando eu troco", a linha a mais crescia a tabela) */}
-                      {/* mais de um e-mail no cadastro (31/12/2026: "quero opcao de enviar ou nao"): uma caixinha por e-mail, só os marcados recebem */}
-                      {erro ? <span className="fgts-pedido-erro">{erro}</span> : g.via === 'email' && mexe && g.emails.length > 1 && g.resultado?.status !== 'enviado' ? (
-                        <span className="dp-guia-emails" role="group" aria-label={'E-mails que recebem as guias de ' + (g.nome || g.codigo)}>
-                          {g.emails.map(e => (
-                            <label key={e.email} title={e.recebe ? 'Recebe as guias. Desmarque para não mandar a este e-mail neste lote' : 'Não recebe neste lote'}>
-                              <input type="checkbox" checked={e.recebe} onChange={() => void vm.mudarEmail(g.codigo, e.email, !e.recebe)} />
-                              <span className={e.recebe ? '' : 'fraco'}>{e.email}</span>
-                            </label>
-                          ))}
-                        </span>
-                      ) : (
-                        <span className="fraco" title={destino}>{destino}
-                          {g.via === 'zap' && g.whatsapp && g.resultado?.status !== 'enviado' && <>{' · '}<button type="button" className="link-btn" title="Abre a conversa com a mensagem do Modelo do e-mail e baixa as guias para anexar" onClick={() => vm.abrirWhatsApp(g)}>Abrir</button></>}
-                        </span>
-                      )}
-                    </td>
-                    <td rowSpan={g.arquivos.length}>
-                      {mexe ? <Segmentado valor={g.via} opcoes={VIAS} onMudar={v => void vm.mudarVia(g.codigo, v)} /> : <span className="fraco">{ROTULO_DA_VIA[g.via]}</span>}
-                    </td>
-                  </>
-                )}
-                <td className="dp-guia">
-                  <button type="button" className="link-btn" title={'Ver a guia: ' + (a.leitura?.nomeFinal || a.nome)} onClick={() => vm.abrirDoLote(a)}>{tipoDaGuia(a)}</button>
-                  {a.leitura?.vencimento && !naoEGuia(a) && <span className="fraco dp-guia-vence">vence {a.leitura.vencimento.replace(/-/g, '/')}</span>}
-                </td>
-                {/* o valor e, embaixo, a coluna do Relatório (06/11/2026: com o SCI Report no Envio, a coluna à parte ficava cortada) */}
-                <td className="num dp-guia-valor">
-                  <span className="dp-guia-valor-num">{(!naoEGuia(a) && r.valor) || <span className="fraco">—</span>}</span>
-                  {mexe ? <MenuDeTipo vm={vm} arquivo={a} compacto /> : <span className="fraco">{r.coluna || 'sem coluna'}</span>}
-                </td>
-                {/* sempre à vista, preso à direita (06/11/2026: "excluir somente uma delas"; com a tabela larga ele ficava escondido no fim) */}
-                <td className="dp-tabela-acao">{mexe && <BotaoIcone icone="lixeira" titulo="Tirar esta guia do lote" onClick={() => void vm.tirar(a, true)} />}</td>
-              </tr>
-            );
-          }))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <span className="guias-cliente-para-texto" title={texto}>{texto}</span>
+      <MenuSuspenso rotulo={recebem.length === g.emails.length ? 'Todos os ' + g.emails.length + ' e-mails' : recebem.length + ' de ' + g.emails.length + ' e-mails'} className="btn btn-ghost btn-sm" compacto
+        titulo={'E-mails que recebem as guias de ' + (g.nome || g.codigo)} dica="Escolher quais e-mails do cadastro recebem as guias deste lote"
+        conteudo={() => g.emails.map(e => (
+          <button key={e.email} type="button" className="popover-item" role="menuitemcheckbox" aria-checked={e.recebe} onClick={() => void vm.mudarEmail(g.codigo, e.email, !e.recebe)}>
+            <span className="popover-marca">{e.recebe && <Icone nome="check" />}</span>
+            <span className="popover-texto">{e.email}</span>
+          </button>
+        ))} />
+    </>
   );
 }
 
-/** "Enviados": os e-mails de guias que saíram na apuração escolhida */
+/**
+ * Os clientes prontos, um bloco por cliente (31/12/2026: "tudo bugado, retrabalha a UI dessa tela inteira"; a tabela de
+ * 04/11 rolava para o lado e a lixeira presa cobria o valor): em cima o cliente, a apuração e o Envio; embaixo para onde vai
+ * e uma linha por guia, com o vencimento, o valor, a coluna do Relatório e o Tirar. Nada rola para o lado.
+ */
+function ListaDosProntos({ vm, grupos, mexe }: { vm: VmEnvioDeGuias; grupos: VmEnvioDeGuias['grupos']; mexe: boolean }) {
+  return (
+    <ul className="guias-clientes">
+      {grupos.map(g => {
+        const erro = g.resultado?.status === 'erro' ? g.resultado.erro : g.via === 'email' && !g.email ? 'sem e-mail no cadastro' : g.via === 'zap' && !g.whatsapp ? 'sem WhatsApp no Cadastro nem no Entregas' : '';
+        const jaNaRota = g.resultado?.jaNaRota || [];
+        return (
+          <li key={g.chave} className="guias-cliente">
+            <div className="guias-cliente-topo">
+              <div className="guias-cliente-quem">
+                <b><span className="num fraco">{g.codigo}</span> {g.nome || 'Cliente ' + g.codigo}</b>
+                <span className="fraco">Apuração de {mesAno(g.competencia)}
+                  {/* a empresa de outro regime (26/11/2026): os tipos e o Relatório são os do regime dela */}
+                  {g.outroRelatorio && <span title={'O robô preenche o Relatório do ' + g.outroRelatorio}> · {g.outroRelatorio}</span>}
+                </span>
+              </div>
+              {mexe ? <Segmentado valor={g.via} opcoes={VIAS} onMudar={v => void vm.mudarVia(g.codigo, v)} /> : <span className="fraco">{ROTULO_DA_VIA[g.via]}</span>}
+            </div>
+            <div className="guias-cliente-para">
+              {erro ? <span className="fgts-pedido-erro">{erro}</span>
+                : g.via === 'email' ? <ParaQuem vm={vm} g={g} mexe={mexe} />
+                : g.via === 'impresso' ? <span className="guias-cliente-para-texto">{jaNaRota.length ? 'Já estava na rota do Entregas: ' + jaNaRota.join(', ') : 'Vai para a rota do Entregas, com as guias para imprimir'}</span>
+                : g.via === 'econtador' ? <span className="guias-cliente-para-texto">Vai pelo eContador do Alterdata</span>
+                : g.via === 'scireport' ? <span className="guias-cliente-para-texto">{fraseDoSciReport(g.resultado?.sciReport) || 'Vai pelo SCI Report'}</span>
+                : (
+                  // o WhatsApp (12/11/2026): a conversa com a mensagem do modelo e as guias baixadas para anexar
+                  <>
+                    <span className="guias-cliente-para-texto">{foneLegivel(g.whatsapp)}</span>
+                    {g.whatsapp && <button type="button" className="link-btn" title="Abre a conversa com a mensagem do Modelo do e-mail e baixa as guias para anexar" onClick={() => vm.abrirWhatsApp(g)}>Abrir a conversa</button>}
+                  </>
+                )}
+            </div>
+            <ul className="guias-cliente-guias">
+              {g.arquivos.map(a => {
+                const r = vm.noRelatorio(a);
+                return (
+                  <li key={a.id} className="guias-linha">
+                    <span className="guias-linha-nome">
+                      <button type="button" className="link-btn" title={'Ver a guia: ' + (a.leitura?.nomeFinal || a.nome)} onClick={() => vm.abrirDoLote(a)}>{tipoDaGuia(a)}</button>
+                      {a.leitura?.vencimento && !naoEGuia(a) && <span className="fraco">vence {a.leitura.vencimento.replace(/-/g, '/')}</span>}
+                    </span>
+                    <span className="num guias-linha-valor">{(!naoEGuia(a) && r.valor) || <span className="fraco">—</span>}</span>
+                    {mexe ? <MenuDeTipo vm={vm} arquivo={a} compacto /> : <span className="fraco">{r.coluna || 'sem coluna'}</span>}
+                    {mexe && <BotaoIcone icone="lixeira" pequeno titulo="Tirar esta guia do lote" onClick={() => void vm.tirar(a, true)} />}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** "Enviados": os e-mails de guias que saíram na apuração escolhida, um bloco por envio (o mesmo desenho do "Para enviar") */
 function Enviados({ vm }: { vm: VmEnvioDeGuias }) {
   return (
     <div className="card">
@@ -160,28 +174,36 @@ function Enviados({ vm }: { vm: VmEnvioDeGuias }) {
         <SeletorMes valor={vm.competenciaEnviados} onMudar={vm.setCompetenciaEnviados} rotulo="Apuração" />
       </div>
       {!vm.enviadosCarregados ? <Esqueleto linhas={3} /> : vm.enviados.length ? (
-        <ul className="dp-lote-lista">
-          {vm.enviados.map(x => (
-            <li key={x.id} className="dp-lote-falta">
-              <div className="dp-lote-falta-nome">
-                <b><span className="num fraco">{x.codigo}</span> {x.empresa || 'Cliente ' + x.codigo}</b>
-                <span className="fraco">{hora(x.enviadoEm)} · {x.via === 'impresso' ? 'impresso, na rota do Entregas' : x.via === 'econtador' ? 'pelo eContador' : x.via === 'scireport' ? 'pelo SCI Report' : x.via === 'zap' ? 'pelo WhatsApp' : 'para ' + (x.para.join(', ') || '—')}{x.por ? ' · por ' + x.por : ''}
-                  {x.via === 'zap' && <>{' · '}<button type="button" className="link-btn" title="Abre a conversa do cliente com a mensagem do Modelo do e-mail" onClick={() => vm.abrirWhatsAppDoEnviado(x)}>Abrir no WhatsApp</button></>}</span>
-                {/* cada guia abre pelo id no Drive; os envios de antes do id, pelo nome na pasta do cliente */}
-                {(() => {
-                  const gs = x.guiasDrive.length ? x.guiasDrive : x.guias.map(nome => ({ nome, id: '' }));
-                  return gs.length > 0 && (
-                    <span className="fraco">{gs.length} {gs.length === 1 ? 'guia' : 'guias'}:{' '}
-                      {gs.map((g, k) => (
-                        <span key={g.id || g.nome + k}>{k > 0 && ' · '}<button type="button" className="link-btn" title={'Ver a guia: ' + g.nome} onClick={() => vm.abrirEnviada(g, x.codigo)}>{g.nome}</button></span>
-                      ))}
-                    </span>
-                  );
-                })()}
+        <ul className="guias-clientes">
+          {vm.enviados.map(x => {
+            // cada guia abre pelo id no Drive; os envios de antes do id, pelo nome na pasta do cliente
+            const gs = x.guiasDrive.length ? x.guiasDrive : x.guias.map(nome => ({ nome, id: '' }));
+            return (
+              <li key={x.id} className="guias-cliente">
+                <div className="guias-cliente-topo">
+                  <div className="guias-cliente-quem">
+                    <b><span className="num fraco">{x.codigo}</span> {x.empresa || 'Cliente ' + x.codigo}</b>
+                    <span className="fraco">{hora(x.enviadoEm)}{x.por ? ' · por ' + x.por : ''}</span>
+                  </div>
+                  <span className="badge badge-neutral">{ROTULO_DA_VIA[x.via]}</span>
+                </div>
+                <div className="guias-cliente-para">
+                  <span className="guias-cliente-para-texto">{x.via === 'impresso' ? 'Foi para a rota do Entregas' : x.via === 'econtador' ? 'Foi pelo eContador' : x.via === 'scireport' ? 'Foi pelo SCI Report' : x.via === 'zap' ? 'Foi pelo WhatsApp' : x.para.join(', ') || '—'}</span>
+                  {x.via === 'zap' && <button type="button" className="link-btn" title="Abre a conversa do cliente com a mensagem do Modelo do e-mail" onClick={() => vm.abrirWhatsAppDoEnviado(x)}>Abrir a conversa</button>}
+                </div>
+                {gs.length > 0 && (
+                  <ul className="guias-cliente-guias">
+                    {gs.map((g, k) => (
+                      <li key={g.id || g.nome + k} className="guias-linha guias-linha-so-nome">
+                        <span className="guias-linha-nome"><button type="button" className="link-btn" title={'Ver a guia: ' + g.nome} onClick={() => vm.abrirEnviada(g, x.codigo)}>{g.nome}</button></span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {x.avisosDaArea?.map(a => <span key={a} className="registro-dica"><Icone nome="alert" />Área do Cliente: {a}.</span>)}
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       ) : <p className="hint dp-lote-texto">Nenhuma guia do {vm.grupo.rotulo} enviada com a apuração de {mesAno(vm.competenciaEnviados)}.</p>}
     </div>
@@ -215,27 +237,42 @@ function Modelo({ vm }: { vm: VmEnvioDeGuias }) {
   );
 }
 
-/** As guias do mês já arquivadas no Drive (17/11/2026, ficha E15): marcar e criar o lote. Só desenha. */
+/**
+ * As guias do mês já arquivadas no Drive (17/11/2026, ficha E15): marcar e criar o lote. Só desenha. Um bloco por cliente,
+ * com o botão em cima (31/12/2026, o mesmo desenho do "Para enviar").
+ */
 function JaNaPasta({ vm, criado }: { vm: VmEnvioDeGuias; criado: () => void }) {
   const p = vm.pasta;
   if (!p.carregadas) return <Esqueleto linhas={3} />;
+  const porCliente = new Map<number, typeof p.guias>();
+  for (const g of p.guias) porCliente.set(g.codigo, [...(porCliente.get(g.codigo) || []), g]);
   return (
     <div className="card">
-      <h3>Guias já na pasta do Drive</h3>
-      <p className="hint">As guias do mês que o robô já arquivou na pasta FISCAL de cada cliente. Viram um lote sem subir de novo: o robô lê cada uma pelo Drive e você revisa antes de disparar.</p>
-      {p.erro ? <p className="hint">{p.erro}</p> : !p.guias.length ? <p className="hint">Nenhuma guia deste grupo na pasta do Drive neste mês.</p> : (
-        <>
-          <ul className="lista-simples dp-pasta-lista">
-            {p.guias.map(g => (
-              <li key={g.driveId}>
-                <label><input type="checkbox" checked={g.marcada} onChange={() => p.alternar(g.driveId)} /><span><b>{g.codigo} · {g.cliente}</b> <span className="fraco">{g.nome}</span></span></label>
-              </li>
-            ))}
-          </ul>
+      <div className="dp-lote-topo">
+        <h3>Guias já na pasta do Drive</h3>
+        <span className="tarefas-barra-espaco" />
+        {p.guias.length > 0 && (
           <BotaoAcao carregando={p.criando} textoCarregando="Criando…" disabled={!p.marcadas} onClick={() => { void p.criarLote().then(ok => { if (ok) criado(); }); }}>
-            <Icone nome="clipe" width={16} height={16} />Criar o lote com {p.marcadas} {p.marcadas === 1 ? 'guia' : 'guias'}
+            <Icone nome="clipe" width={16} height={16} />Criar o lote{p.marcadas ? ' · ' + p.marcadas + (p.marcadas === 1 ? ' guia' : ' guias') : ''}
           </BotaoAcao>
-        </>
+        )}
+      </div>
+      <p className="hint dp-lote-texto">{p.erro || (!p.guias.length ? 'Nenhuma guia deste grupo na pasta do Drive neste mês.' : 'O que o robô já arquivou na pasta FISCAL de cada cliente. Vira um lote sem subir de novo, e você revisa antes de disparar.')}</p>
+      {!p.erro && p.guias.length > 0 && (
+        <ul className="guias-clientes">
+          {[...porCliente.entries()].map(([codigo, guias]) => (
+            <li key={codigo} className="guias-cliente">
+              <div className="guias-cliente-quem"><b><span className="num fraco">{codigo}</span> {guias[0].cliente}</b></div>
+              <ul className="guias-cliente-guias">
+                {guias.map(g => (
+                  <li key={g.driveId} className="guias-linha guias-linha-so-nome">
+                    <label className="guias-linha-marca"><input type="checkbox" checked={g.marcada} onChange={() => p.alternar(g.driveId)} /><span>{g.nome}</span></label>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -298,7 +335,7 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
         { id: 'enviados', rotulo: 'Enviados', icone: 'check', contador: vm.enviados.length },
         { id: 'modelo', rotulo: 'Modelo do e-mail', icone: 'envelope' },
       ]}
-      resumo={<div className="usuario-quem"><b>Fiscal › {vm.grupo.rotulo}</b><span className="fraco">por Gmail, impresso, eContador, SCI Report ou WhatsApp</span></div>}>
+      resumo={<div className="usuario-quem"><b>Fiscal › {vm.grupo.rotulo}</b><span className="fraco">Guias do mês ao cliente</span></div>}>
       {topico === 'modelo' ? <Modelo vm={vm} /> : topico === 'enviados' ? <Enviados vm={vm} /> : topico === 'pasta' ? <JaNaPasta vm={vm} criado={() => setTopico('enviar')} /> : (
         <>
           {vm.carregando ? <Esqueleto linhas={4} /> : !lote ? (
@@ -320,9 +357,8 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                     <MenuSuspenso rotulo={'Outros lotes · ' + (vm.paraEnviar.length - 1)} className="btn btn-ghost" titulo="Lotes para enviar" direita
                       itens={vm.paraEnviar.slice(0, 10).map(l => ({ rotulo: hora(l.criadoEm) + ' · ' + l.total + (l.total === 1 ? ' guia' : ' guias') + ' · ' + (STATUS_DO_LOTE[l.status]?.rotulo || l.status), marcado: l.id === lote.id, onClick: () => vm.escolherLote(l.id) }))} />
                   )}
-                  {vm.podeExcluir && (
-                    <button type="button" className="btn btn-outline btn-danger" onClick={() => void vm.excluirLote()}><Icone nome="lixeira" width={16} height={16} />Excluir lote</button>
-                  )}
+                  {/* só o ícone (31/12/2026): com o texto, eram dois botões vermelhos lado a lado e o Agendar caía para a linha de baixo */}
+                  {vm.podeExcluir && <BotaoIcone icone="lixeira" titulo="Excluir este lote" onClick={() => void vm.excluirLote()} />}
                   {!!vm.parado?.chegaram && (
                     <button type="button" className="btn btn-primary" onClick={() => void vm.seguirComAsQueChegaram()}>Seguir com as que chegaram · {vm.parado.chegaram}</button>
                   )}
@@ -330,11 +366,11 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                     <button type="button" className="btn btn-primary" onClick={() => void vm.lerDeNovo()}>Ler de novo</button>
                   )}
                   {mexe && (<>
+                    {/* o envio agendado (17/11/2026, ficha E17): o dia e a hora, e o robô só dispara depois */}
+                    <AgendarEnvio desabilitado={!vm.paraDisparar || vm.disparando} agendar={(data, hora) => void vm.disparar({ data, hora })} />
                     <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.paraDisparar} onClick={() => void vm.disparar()}>
                       <Icone nome="aviao" width={16} height={16} />Disparar{vm.paraDisparar ? ' · ' + vm.paraDisparar + (vm.paraDisparar === 1 ? ' cliente' : ' clientes') : ''}
-                    </BotaoAcao>
-                    {/* o envio agendado (17/11/2026, ficha E17): o dia e a hora, e o robô só dispara depois */}
-                    <AgendarEnvio desabilitado={!vm.paraDisparar || vm.disparando} agendar={(data, hora) => void vm.disparar({ data, hora })} /></>
+                    </BotaoAcao></>
                   )}
                 </div>
                 {vm.agendado && (
@@ -348,18 +384,18 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                 {lote.erro && <p className="fgts-pedido-erro dp-lote-texto">{lote.erro}</p>}
                 {vm.parado && <p className="fgts-pedido-erro dp-lote-texto" role="alert">{vm.parado.texto}</p>}
                 {andamento && <p className="hint dp-lote-texto">{andamento}</p>}
-                {!andando && prontos.length > 0 && <TabelaDosProntos vm={vm} grupos={prontos} mexe={mexe} />}
+                {!andando && prontos.length > 0 && <ListaDosProntos vm={vm} grupos={prontos} mexe={mexe} />}
               </div>
 
               {vm.faltam.length > 0 && (
                 <div className="card">
                   <h3>Precisam de você · {vm.faltam.length}</h3>
-                  <ul className="dp-lote-lista">
+                  <ul className="guias-clientes">
                     {vm.faltam.map(a => {
                       const x = vm.efetivo(a);
                       return (
-                        <li key={a.id} className="dp-lote-falta">
-                          <div className="dp-lote-falta-nome">
+                        <li key={a.id} className="guias-cliente">
+                          <div className="guias-cliente-quem">
                             <button type="button" className="link-btn" title={'Ver a guia: ' + a.nome} onClick={() => vm.abrirDoLote(a)}><b>{a.nome}</b></button>
                             <span className="fraco">{a.leitura?.semTexto ? 'PDF sem texto (escaneado)' : a.leitura?.cliente != null ? tipoDaGuia(a) + ': o mês da apuração não está escrito na guia' : 'o leitor não reconheceu o cliente'}</span>
                           </div>
@@ -406,7 +442,7 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                 {subir}
                 {vm.podeAdicionar && (
                   <p className="hint dp-lote-texto">
-                    {noLote ? 'O robô lê só as novas, e elas entram na tabela de cima. ' : 'As guias vão para um lote separado. '}
+                    {noLote ? 'O robô lê só as novas, e elas entram na lista de cima. ' : 'As guias vão para um lote separado. '}
                     <button type="button" className="link-btn" onClick={() => setLoteNovo(!loteNovo)}>{noLote ? 'Subir num lote novo' : 'Pôr neste lote'}</button>
                   </p>
                 )}
