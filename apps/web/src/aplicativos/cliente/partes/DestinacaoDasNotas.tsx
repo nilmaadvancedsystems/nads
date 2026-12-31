@@ -10,6 +10,9 @@ import { areaCliente as ac } from '@nads/core';
 import { Icone } from '@nads/ui';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { semCaixaAlta } from '../telas/useAdministrativo';
+import { useVisualizar } from '../telas/useVisualizar';
+import { IconeDoArquivo } from './IconeDoArquivo';
+import { JanelaDoArquivo } from './JanelaDoArquivo';
 import type { useDestinacao } from './useDestinacao';
 import './destinacaoDasNotas.css';
 
@@ -27,6 +30,8 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
   const alto = useRef<HTMLElement>(null);
   /** as que foram de uma vez só, para o Desfazer */
   const [foram, setForam] = useState<{ chaves: readonly string[]; destino: ac.DestinoDaNota } | null>(null);
+  /** o PDF abre por cima da janela, e a lista fica como estava */
+  const vista = useVisualizar();
   if (vm.carregando) return <p className="cli-dest-aviso" role="status"><span className="btn-spinner" aria-hidden="true" />Buscando as notas do mês</p>;
   if (!vm.notas.length) return null;
   const { resumo } = vm, fechadas = vm.notas.length - resumo.abertas.length;
@@ -66,7 +71,14 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
               <div className="cli-dest-linha">
                 <span className="cli-dest-quem"><b>{semCaixaAlta(n.fornecedor)}</b><small>NF {n.numero} · {n.data}</small></span>
                 <span className="cli-dest-valor">R$ {reais(n.valor)}</span>
+                {/* os itens saem do XML, o mesmo que desenha o PDF: sem eles, ainda não há o que abrir */}
+                {n.itens.length > 0 && (
+                  <button type="button" className="cli-dest-pdf" disabled={!!vista.abrindo} title="Ver o PDF da nota" aria-label={'Ver o PDF da nota ' + n.numero} onClick={() => vista.ver(n.chave, () => vm.pdf(n))}>
+                    {vista.abrindo === n.chave ? <span className="btn-spinner" aria-hidden="true" /> : <IconeDoArquivo formato="PDF" tamanho={28} />}
+                  </button>
+                )}
               </div>
+              {vista.abrindo === n.chave && <p className="cli-dest-buscando" role="status">Buscando o PDF, o primeiro do mês pode levar um minuto</p>}
               {partes.map(p => (
                 <div key={p.destino} className={'cli-dest-parte' + (p.destino === ac.NAO_RECEBIDA ? ' cli-dest-nao' : '')}>
                   <span><b>{inteira(n, partes) && !nadaChegou(partes) && <Icone nome="check" width={15} height={15} />}{nadaChegou(partes) && ac.saldoDaNota(n, partes).fechada ? 'Nota não recebida' : ac.rotuloDoDestino(p.destino)}</b>{p.itens.length > 0 && (p.itens.length < n.itens.length || p.quantidades) && <small>{p.itens.map(k => ac.itemDaParte(n, partes, p, k, semCaixaAlta(n.itens[k]?.nome ?? ''))).join(', ')}</small>}</span>
@@ -97,6 +109,7 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
           </div>
         ) : <p className="cli-dest-fechou"><span><Icone nome="check" width={15} height={15} />Tudo fechado</span></p>}
       </div>
+      {vista.aberto && <JanelaDoArquivo arquivo={vista.aberto} onBaixar={vista.baixar} onFechar={vista.fechar} />}
     </section>
   );
 }

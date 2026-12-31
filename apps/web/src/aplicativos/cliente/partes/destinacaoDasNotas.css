@@ -10,6 +10,12 @@
 .cli-app .cli-dest-nota{padding:14px 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);}
 .cli-app .cli-dest-nota.aberta{border-color:var(--ink-muted);box-shadow:0 2px 12px rgb(0 0 0 / .06);}
 .cli-app .cli-dest-linha{display:flex;align-items:center;gap:10px;}
+/* o PDF da nota, como nas guias: só o ícone, azul; o valor fica alinhado com os das linhas de baixo, com ou sem ele */
+.cli-app .cli-dest-linha > .cli-dest-valor:last-child{margin-right:38px;}
+.cli-app .cli-dest-pdf{display:flex;flex:none;align-items:center;justify-content:center;width:28px;height:40px;padding:0;border:0;background:none;cursor:pointer;}
+.cli-app .cli-dest-pdf:disabled{cursor:default;}
+.cli-app .cli-dest-pdf .cli-arq{--arq:var(--info) !important;}
+.cli-app .cli-dest-buscando{margin:4px 0 0;color:var(--ink-muted);font-size:13px;}
 .cli-app .cli-dest-quem{display:flex;flex:1;flex-direction:column;min-width:0;}
 .cli-app .cli-dest-quem b{overflow:hidden;font-size:15px;font-weight:500;text-overflow:ellipsis;white-space:nowrap;}
 .cli-app .cli-dest small{color:var(--ink-muted);font-size:13px;font-weight:400;}
@@ -117,6 +123,10 @@
 .cli-app .cli-dest-acoes .cli-dest-branco:hover{border-color:var(--ink-muted);}
 @media (max-width:520px){
   .cli-app .cli-dest-nota{padding:12px;}
+  .cli-app .cli-dest-quem b{display:-webkit-box;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
+  .cli-app .cli-dest-linha > .cli-dest-valor:last-child{margin-right:36px;}
+  .cli-app .cli-dest-linha{gap:8px;}
+  .cli-app .cli-dest-pdf{width:44px;height:44px;margin:0 -8px;}
   .cli-app .cli-dest-faixa{margin:10px -12px -12px;padding:12px;}
   .cli-app .cli-dest-aviso-saldo{padding:6px 12px;}
   .cli-app .cli-dest-parte{column-gap:8px;}

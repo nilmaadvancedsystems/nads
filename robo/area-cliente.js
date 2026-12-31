@@ -1638,6 +1638,7 @@ function iniciarAreaDoCliente(db, log) {
     } finally { tratandoChamados.delete(doc.id); }
   }
   // ---------- a DANFE pedida pelo relatório do dia (12/11/2026: "quero poder clicar e ver a danfe da nota") ----------
+  // 31/12/2026 ("Coloca tbm para visualizar o pdf"): também a nota de entrada que está na lista da destinação de uma empresa do link.
   // O cliente pede pela caixa dos chamados (título "DANFE", texto "danfe:<chave>"). Só a nota de uma empresa do link (o
   // CNPJ do emitente na chave); o XML vem do Drive pela mesma busca do robô do SIEG (a pasta arquivada do cliente e a do
   // Claudio Secretario); a DANFE é o desenho do nads (desenharDanfe). Sem o XML, o documento sai com o erro (a tela diz).
@@ -1840,6 +1841,12 @@ function iniciarAreaDoCliente(db, log) {
     const token = R.tokenValido(p.token) ? p.token : '';
     const linkSnap = token ? await espelhoDe(token).get() : null;
     if (!linkSnap || !linkSnap.exists) { log('Área do Cliente: pedido de DANFE descartado (o link não existe)'); await doc.ref.delete(); return; }
+    const link = Object.assign({ codigos: [] }, linkSnap.data());
+    const nfse = P.nfseDaChave(chave), partes = nfse ? null : P.partesDaChave(chave);
+    const mapa = nfse ? null : await clientesDoEntregas();
+    const emitente = nfse ? null : (link.codigos || []).map(Number).map(c => empresaDoCodigo(c, mapa, link)).find(e => e.cnpj === partes.cnpj);
+    // ligando, a lista das notas recebidas ainda não chegou: o pedido fica na caixa, que é relida
+    if (!nfse && !emitente && primeirasNotas) return;
     const dia = hojeIso();
     if (danfesHoje.dia !== dia) { danfesHoje.dia = dia; danfesHoje.porToken = {}; }
     if ((danfesHoje.porToken[token] || 0) >= LIMITE_DANFES_POR_DIA) { log('Área do Cliente: pedido de DANFE descartado (passou de ' + LIMITE_DANFES_POR_DIA + ' hoje)'); await doc.ref.delete(); return; }
@@ -1848,17 +1855,14 @@ function iniciarAreaDoCliente(db, log) {
     const col = espelhoDe(token).collection('documentos');
     const ja = await col.doc(id).get();
     if (ja.exists && !ja.get('erro')) { await doc.ref.delete(); return; }
-    const link = Object.assign({ codigos: [] }, linkSnap.data());
     // a NFS-e (30/11/2026): a empresa do link pelo código, o XML pelo número na pasta do mês, a DANFSe do nads
-    const nfse = P.nfseDaChave(chave);
     if (nfse) { await tratarDanfse(doc, link, col, id, chave, nfse); return; }
-    const partes = P.partesDaChave(chave);
     const nome = 'DANFE ' + partes.numero + '.pdf';
-    const mapa = await clientesDoEntregas();
-    const emp = (link.codigos || []).map(Number).map(c => empresaDoCodigo(c, mapa, link)).find(e => e.cnpj === partes.cnpj);
-    const gravarMeta = extra => col.doc(id).set(R.conferirListaBranca('documentoDanfe', Object.assign({ tipo: 'danfe', id, nome, chave, partes: 0, atualizadoEm: new Date().toISOString() }, extra)));
+    const recebida = emitente ? null : entradas.empresaDaNota(link.codigos || [], chave);
+    const emp = emitente || (recebida && empresaDoCodigo(recebida.codigo, mapa, link));
+    const gravarMeta = extra => col.doc(id).set(R.conferirListaBranca('documentoDanfe', Object.assign({ tipo: 'danfe', id, nome, chave, partes: 0, atualizadoEm: new Date().toISOString() }, recebida ? { entrada: true } : {}, extra)));
     if (!emp) { await gravarMeta({ erro: 'Esta nota não é de uma empresa deste link.' }); await doc.ref.delete(); return; }
-    const xml = await xmlDaNota(emp.codigo, partes.competencia, chave);
+    const xml = await xmlDaNota(emp.codigo, recebida ? recebida.competencia : partes.competencia, chave);
     if (!xml) {
       await gravarMeta({ erro: 'O XML desta nota ainda não chegou ao Drive do escritório. Tente de novo mais tarde.' });
       await doc.ref.delete();
@@ -1908,8 +1912,8 @@ function iniciarAreaDoCliente(db, log) {
   let filaChamados = Promise.resolve();
   const verChamados = docs => docs.forEach(d => { filaChamados = filaChamados.then(() => tratarChamado(d)); });
   ouvir('Área do Cliente: caixa dos chamados', () => db.collection('areaClienteChamados').limit(20), snap => verChamados(snap.docs), log);
-  // a destinação que chegou antes das notas do SIEG (o robô ligando) tenta de novo
-  setInterval(() => { db.collection('areaClienteChamados').limit(20).get().then(s => verChamados(s.docs.filter(d => doCore().destinosDoPedido(d.data())))).catch(() => {}); }, 60e3);
+  // a destinação e o PDF da nota de entrada que chegaram antes das notas do SIEG (o robô ligando) tentam de novo
+  setInterval(() => { db.collection('areaClienteChamados').limit(20).get().then(s => verChamados(s.docs.filter(d => doCore().destinosDoPedido(d.data()) || doCore().chaveDoPedidoDeDanfe(d.data())))).catch(() => {}); }, 60e3);
 
   // ---------- 4. a caixa dos envios ----------
   const tratandoEnvios = new Set();

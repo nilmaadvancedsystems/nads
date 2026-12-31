@@ -35,6 +35,10 @@ const esperado = 'resumo/entradas-900-' + COMP;
   assert.equal(esp().notas.length, 2);
   assert.deepEqual(esp().notas.find(n => n.chave === chave(1)).itens.map(i => i.nome), ['PARAFUSO', 'CANETA']);
 
+  // o PDF da nota de entrada: só a que está na lista de uma empresa do link
+  assert.deepEqual(e.empresaDaNota(['900'], chave(1)), { codigo: 900, competencia: COMP });
+  assert.equal(e.empresaDaNota([901], chave(1)), null); assert.equal(e.empresaDaNota([900], chave(9)), null);
+
   const pede = async (mudou, token = TOKEN, codigo = 900) => {
     const letra = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I', naoRecebida: 'N' };
     const linhas = Object.entries(mudou).map(([c, ps]) => c + ' ' + ps.map(x => letra[x.destino] + ':' + Math.round(x.valor * 100) + (x.itens.length ? ':' + x.itens.join('-') : '')).join(';'));

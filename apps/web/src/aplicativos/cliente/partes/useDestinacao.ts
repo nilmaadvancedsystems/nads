@@ -53,6 +53,8 @@ export function useDestinacao(token: string, codigo: number | undefined, compete
     todas: (quais: readonly ac.NotaDeEntrada[], destino: ac.DestinoDaNota) => mudarVarias(Object.fromEntries(quais.map(n => [n.chave, ac.fecharComOResto(n, [], destino)]))),
     limpar: (chaves: readonly string[]) => mudarVarias(Object.fromEntries(chaves.map(k => [k, []]))),
     tirar: (nota: ac.NotaDeEntrada, destino: ac.DestinoDaNota) => mudar(nota, (destinos[nota.chave] ?? []).filter(p => p.destino !== destino)),
+    /** o PDF da nota (31/12/2026: "Coloca tbm para visualizar o pdf"), desenhado pelo robô a partir do XML */
+    pdf: (nota: ac.NotaDeEntrada) => repoAreaCliente.pedirDanfe(token, nota.chave),
     tentarDeNovo: () => void salvar(),
   };
 }
