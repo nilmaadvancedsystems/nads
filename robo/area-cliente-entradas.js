@@ -128,6 +128,11 @@ function criarEntradas({ db, core, gravar, espelhoDe, tokenValido, lerXmls, log,
     /** o mês do SIEG que chegou ou mudou (null = saiu) */
     guardar(codigo, comp, siegNotas) { const l = siegNotas ? core().entradasDoMes(siegNotas) : []; if (l.length) notas.set(codigo + '_' + comp, l); else notas.delete(codigo + '_' + comp); },
     limpar() { notas.clear(); },
+    /** de qual empresa do link é a nota recebida, e o mês em que o SIEG a trouxe (a pasta do XML); null = de nenhuma */
+    empresaDaNota(codigos, chave) {
+      for (const [k, l] of notas) { const [codigo, competencia] = k.split('_'); if (codigos.map(Number).includes(Number(codigo)) && l.some(n => n.chave === chave)) return { codigo: Number(codigo), competencia }; }
+      return null;
+    },
     esquecer(codigo) { for (const k of [...guardado.keys()]) if (k.startsWith(codigo + '_')) guardado.delete(k); },
     espelhar, tratar,
     /** para o teste: espera a fila dos produtos */

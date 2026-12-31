@@ -34,11 +34,12 @@ export function useDestinacao(token: string, codigo: number | undefined, compete
       setEstado('erro');
     }
   }
-  function mudar(nota: ac.NotaDeEntrada, partes: ac.Destinacao[]) {
-    setDoMes(m => (m ? { ...m, entradas: { ...m.entradas, destinos: { ...m.entradas.destinos, [nota.chave]: partes } } } : m));
-    pendente.current = { ...pendente.current, [nota.chave]: partes };
+  function mudarVarias(quais: ac.DestinosDoMes) {
+    setDoMes(m => (m ? { ...m, entradas: { ...m.entradas, destinos: { ...m.entradas.destinos, ...quais } } } : m));
+    pendente.current = { ...pendente.current, ...quais };
     void salvar();
   }
+  const mudar = (nota: ac.NotaDeEntrada, partes: ac.Destinacao[]) => mudarVarias({ [nota.chave]: partes });
   const comDestino = notas.filter(n => destinos[n.chave]?.length).length;
   const resumo = useMemo(() => ac.resumoDoMes({ notas, destinos }), [notas, destinos]);
   const prontas = notas.filter(n => ac.notaDestinada(n, destinos[n.chave])).length;
@@ -48,7 +49,12 @@ export function useDestinacao(token: string, codigo: number | undefined, compete
     /** o mesmo destino duas vezes na nota é um só, somado */
     adicionar: (nota: ac.NotaDeEntrada, nova: ac.Destinacao) => mudar(nota, ac.porDestino(nota, [...(destinos[nota.chave] ?? []), nova])),
     fecharComOResto: (nota: ac.NotaDeEntrada, destino: ac.DestinoDaNota) => mudar(nota, ac.fecharComOResto(nota, destinos[nota.chave] ?? [], destino)),
+    /** as notas inteiras para o mesmo destino, de uma vez, e o desfazer delas */
+    todas: (quais: readonly ac.NotaDeEntrada[], destino: ac.DestinoDaNota) => mudarVarias(Object.fromEntries(quais.map(n => [n.chave, ac.fecharComOResto(n, [], destino)]))),
+    limpar: (chaves: readonly string[]) => mudarVarias(Object.fromEntries(chaves.map(k => [k, []]))),
     tirar: (nota: ac.NotaDeEntrada, destino: ac.DestinoDaNota) => mudar(nota, (destinos[nota.chave] ?? []).filter(p => p.destino !== destino)),
+    /** o PDF da nota (31/12/2026: "Coloca tbm para visualizar o pdf"), desenhado pelo robô a partir do XML */
+    pdf: (nota: ac.NotaDeEntrada) => repoAreaCliente.pedirDanfe(token, nota.chave),
     tentarDeNovo: () => void salvar(),
   };
 }

@@ -3499,6 +3499,43 @@ html.tabelas-compactas thead th{padding-top:6px;padding-bottom:6px;}
 .dp-tabela .steps{flex-wrap:nowrap;margin:0;}
 .dp-tabela .steps .step-pill{padding:4px 10px;font-size:var(--fs-12);}
 .dp-cliente-nome{display:block;}
+/* Enviar guias: um bloco por cliente (31/12/2026, no lugar da tabela que rolava para o lado): o cliente e o Envio em cima,
+   para onde vai e uma linha por guia embaixo */
+.guias-clientes{list-style:none;margin:0;padding:0 16px 8px;}
+.guias-cliente{padding:12px 0;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;min-width:0;}
+.guias-cliente:first-child{border-top:0;}
+.guias-cliente-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;}
+.guias-cliente-quem{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:var(--fs-14);}
+.guias-cliente-topo .guias-cliente-quem{flex:1 1 260px;}
+.guias-cliente-quem b{overflow-wrap:anywhere;}
+.guias-cliente-quem > span{font-size:var(--fs-13);}
+.guias-cliente-para{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:var(--fs-13);color:var(--ink-muted);min-width:0;}
+.guias-cliente-para-texto{overflow-wrap:anywhere;min-width:0;}
+.guias-cliente-guias{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;}
+.guias-linha{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:12px;padding:4px 0 4px 12px;border-left:2px solid var(--border);font-size:var(--fs-13);}
+.guias-linha-nome{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0;}
+.guias-linha-valor{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+/* Enviar guias sem lote (31/12/2026): a tela inteira recebe as guias soltas; a explicação e o escolher no meio */
+.guias-inicio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:300px;border:1px dashed var(--border-strong);border-radius:12px;padding:16px;}
+.guias-inicio .dp-lote-subir{width:min(360px,100%);padding:0;}
+.guias-inicio .file-picker{justify-content:center;}
+.guias-inicio .file-picker-name{flex:none;}
+.guias-inicio .gh-blank{padding-top:8px;padding-bottom:12px;}
+/* o lote aberto: o título, o estado e o andamento numa faixa sem cartão; a conta e os botões no pé da janela */
+.guias-lote-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;}
+.guias-lote-quem{display:flex;flex-direction:column;gap:2px;flex:1 1 280px;min-width:0;}
+.guias-lote-quem h3{margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-16);}
+.guias-lote-quem > span{font-size:var(--fs-13);}
+.guias-janela .usuario-pe{flex-wrap:wrap;justify-content:flex-end;}
+.guias-pe-conta{flex:1 1 200px;font-size:var(--fs-13);}
+.guias-janela .pessoal-rola > .tarefas-barra.fgts-barra{display:block;margin:0 0 14px;}
+.guias-inicio + .card{margin-top:16px;}
+.guias-linha.guias-linha-so-nome{grid-template-columns:minmax(0,1fr);}
+.guias-linha.guias-linha-3{grid-template-columns:minmax(0,1fr) auto auto;}
+.guias-linha-nome > span{overflow-wrap:anywhere;min-width:0;}
+.guias-linha-nome .link-btn{text-align:left;overflow-wrap:anywhere;}
+.guias-linha-marca{display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0;}
+.guias-linha-marca span{overflow-wrap:anywhere;min-width:0;}
 .dp-cliente-info{display:block;font-size:var(--fs-12);color:var(--ink-muted);margin-top:2px;}
 .dp-tabela .dp-ob{text-align:center;font-size:var(--fs-11);}
 .dp-linha.feita td{color:var(--ink-muted);}

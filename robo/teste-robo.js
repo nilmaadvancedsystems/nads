@@ -1412,6 +1412,11 @@ const esperarFaxina = (async () => {
 // a data da entrega do impresso no Relatório do Fiscal (13/11/2026): a entrega confirmada preenche a data da linha Impresso
 const esperarDataDoImpresso = (async () => {
   const F = require('./lote-fiscal');
+  // os e-mails desmarcados na revisão do lote não recebem (31/12/2026)
+  igual('fiscal: sem nada desmarcado, todos os e-mails recebem', F.quemRecebe(['a@x.com', 'b@y.com'], undefined), ['a@x.com', 'b@y.com']);
+  igual('fiscal: o e-mail desmarcado não recebe (maiúsculas e espaços não atrapalham)', F.quemRecebe(['a@x.com', 'b@y.com'], [' B@Y.com ']), ['a@x.com']);
+  igual('fiscal: todos desmarcados, ninguém recebe (o robô dá erro em vez de mandar)', F.quemRecebe(['a@x.com'], ['a@x.com']), []);
+  igual('fiscal: lixo no campo não tira ninguém', F.quemRecebe(['a@x.com'], 'a@x.com'), ['a@x.com']);
   const linha = { competencia: '2026-10', codigo: 58, grupo: 'sn', valores: { das: '100,00' }, data: '', marcas: {}, entregue: 'impresso' };
   igual('fiscal impresso entregue: a linha Impresso sem data ganha o dia da entrega', F.linhaComADataDaEntrega(linha, '2026-11-13', 'x').data, '2026-11-13');
   igual('fiscal impresso entregue: os valores e o resto ficam', F.linhaComADataDaEntrega(linha, '2026-11-13', 'x').valores, { das: '100,00' });

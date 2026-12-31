@@ -1104,6 +1104,9 @@ function iniciar(opcoes) {
   const olharGrandes = () => { if (lerConfig(CONFIG, configBanco).emProducao && !outraExecucao()) void compactados.olharRaiz(); };
   const timerGrandes = o.umaVez ? null : setInterval(olharGrandes, 10 * 60000);
   if (!o.umaVez) setTimeout(olharGrandes, 60000);
+  // as cópias com mais de 30 dias da quarentena, uma vez por noite (31/12/2026)
+  const limpeza = require('./arquivador-quarentena').criar({ controle: o.controle, raiz: o.clientes, log: o.log, atividade, parar: () => parado });
+  const timerLimpeza = o.umaVez ? null : setInterval(() => { if (lerConfig(CONFIG, configBanco).emProducao && !outraExecucao()) void limpeza.olhar(); }, 30 * 60000);
   if (o.painel) o.painel.modulo('arquivador-novo', 'Arquivador novo (por evento)', true, lerConfig(CONFIG, configBanco).modo);
   o.log('vigiando ' + o.origem + ' (modo ' + lerConfig(CONFIG, configBanco).modo + ') · controle em ' + o.controle);
   if (!fs.existsSync(CONFIG) && !fs.existsSync(path.join(o.controle, 'MANIFESTO', 'manifesto.jsonl'))) {
@@ -1119,7 +1122,7 @@ function iniciar(opcoes) {
     _modoAnunciado: () => modoAnunciado, _limparPastasVazias: r => limparPastasVazias(r || o.origem), _contarPasta: () => { if (estado.contagem) delete estado.contagem['G:']; return contarPasta(); }, _contados: () => contados('G:'),
     _tentativas: () => estado.tentativas, _limparTentativas: (os, forcar) => { if (forcar) delete estado.tentativasLimpasEm; return limparTentativas(os || origensDe(lerConfig(CONFIG, configBanco))); },
     _mudados: () => mudados, _compactados: compactados, _decididos: () => estado.decididos, _recentes: () => recentes, _grupos: () => gruposNi, _conferirNaoIdentificados: f => conferirNaoIdentificados(f), _lembrar: e => lembrarGrupo(e),
-    parar: () => { parado = true; if (pedidos) pedidos.parar(); if (timer) clearInterval(timer); if (timerContagem) clearInterval(timerContagem); if (timerGrandes) clearInterval(timerGrandes); compactados.parar(); clearTimeout(acordar); if (observador) observador.close(); soltarTrava(); void acomp.parar(); },
+    parar: () => { parado = true; if (pedidos) pedidos.parar(); if (timer) clearInterval(timer); if (timerContagem) clearInterval(timerContagem); if (timerGrandes) clearInterval(timerGrandes); if (timerLimpeza) clearInterval(timerLimpeza); compactados.parar(); clearTimeout(acordar); if (observador) observador.close(); soltarTrava(); void acomp.parar(); },
   };
 }
 

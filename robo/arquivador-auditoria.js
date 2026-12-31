@@ -175,7 +175,7 @@ const CONTABIL_NOVAS = ['SEGUROS', 'RELATÓRIOS ALTERDATA', 'ATIVOS'];
 const SOCIETARIO = ['IMPOSTOS', 'FOLHA DE PAGAMENTO', 'CERTIDÕES', 'CERTIFICADO DIGITAL', 'DOCUMENTOS CONSTITUTIVOS', 'DOCUMENTOS DE SÓCIOS', 'OUTROS DOCUMENTOS'];
 const SOCIETARIO_NOVAS = ['CONTRATOS', 'VEÍCULOS', 'ESCRITURAS', 'SÓCIOS', 'RURAL', 'INSCRIÇÕES', 'DOCUMENTOS', 'CORRESPONDÊNCIAS'];
 // no FISCAL\<regime>, fora da árvore numerada (as regras: RELATÓRIOS ALTERDATA\ANO, DMED\ANO, DCTF, OUTROS DOCUMENTOS\ANO)
-const FISCAL_NOVAS = ['RELATORIOS ALTERDATA', 'DMED', 'DCTF'];
+const FISCAL_NOVAS = ['RELATORIOS ALTERDATA', 'DMED', 'DCTF', 'PAPEIS DE TRABALHO'];   // PAPÉIS DE TRABALHO\ANO\MÊS: a conferência fiscal (31/12/2026)
 const EXTRATO_TIPOS = ['APLICAÇÕES', 'BANCÁRIOS', 'COMPROVANTES', 'MAQUININHAS'];
 const CERTIDOES = ['FEDERAL', 'ESTADUAL', 'MUNICIPAL', 'TRABALHISTA', 'FGTS'];
 const PARCELAMENTOS = ['DÍVIDA ATIVA', 'PREVIDENCIÁRIA', 'SIMPLES NACIONAL', 'FEDERAL', 'ESTADUAL'];
@@ -441,7 +441,7 @@ function analisarLocal(sub, nome, cli, ctx) {
         if (!p2) { const k = chaveDaPastaFiscal(sub[2]); const c = arv.find(p => chaveDaPastaFiscal(p) === k); if (c) p2 = { c, como: 'grafia' }; }
         const k2 = chaveDaPastaFiscal(sub[2]);
         if (!p2 && k2 === 'OUTROS DOCUMENTOS') p2 = { c: sub[2], como: 'igual' };   // 05d: OUTROS DOCUMENTOS\[ANO] dentro do regime
-        if (!p2 && FISCAL_NOVAS.includes(k2)) { tipo = k2 === 'RELATORIOS ALTERDATA' ? 'RELATORIO ALTERDATA' : k2; if (k2 !== 'DCTF') exigeAno(3, sub[2]); }
+        if (!p2 && FISCAL_NOVAS.includes(k2)) { tipo = k2 === 'RELATORIOS ALTERDATA' ? 'RELATORIO ALTERDATA' : k2 === 'PAPEIS DE TRABALHO' ? 'PAPEL DE TRABALHO' : k2; if (k2 !== 'DCTF') exigeAno(3, sub[2]); }
         else if (!p2) pastaFora(2, 'pasta fora da árvore numerada de ' + regPasta + ' (05a/05b/05c/05e/05f)');
         else {
           if (p2.como === 'grafia') grafia(2, p2.c);

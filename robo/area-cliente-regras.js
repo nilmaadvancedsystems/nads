@@ -781,7 +781,7 @@ const CAMPOS_DO_ESPELHO = {
   // a DANFE pedida pelo relatório do dia (12/11/2026): documentos/danfe-<chave> (os pedaços como os do DP)
   // o que o cliente mandou pela Área, para ele abrir de novo (28/12/2026: "o cliente nao pode ver oque ele enviou pq?")
   documentoMandado: ['tipo', 'id', 'nome', 'tamanho', 'partes', 'erro', 'atualizadoEm'],
-  documentoDanfe: ['tipo', 'id', 'nome', 'chave', 'partes', 'erro', 'atualizadoEm'],
+  documentoDanfe: ['tipo', 'id', 'nome', 'chave', 'partes', 'erro', 'atualizadoEm', /* a que a empresa recebeu */ 'entrada'],
   // o Faturamento (12/11/2026): resumo/faturamento, os meses de cada empresa pelas notas emitidas no SIEG
   // a receita do PGDAS-D no mês e a data da consulta no e-CAC (25/11/2026)
   faturamento: ['empresas', 'fonte', 'atualizadoEm', 'receitaConsultadaEm'],
