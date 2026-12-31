@@ -3522,6 +3522,8 @@ html.tabelas-compactas thead th{padding-top:6px;padding-bottom:6px;}
 .guias-janela .pessoal-rola > .tarefas-barra.fgts-barra{display:block;margin:0 0 14px;}
 .guias-inicio + .card{margin-top:16px;}
 .guias-linha.guias-linha-so-nome{grid-template-columns:minmax(0,1fr);}
+.guias-linha.guias-linha-3{grid-template-columns:minmax(0,1fr) auto auto;}
+.guias-linha-nome > span{overflow-wrap:anywhere;min-width:0;}
 .guias-linha-nome .link-btn{text-align:left;overflow-wrap:anywhere;}
 .guias-linha-marca{display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0;}
 .guias-linha-marca span{overflow-wrap:anywhere;min-width:0;}

@@ -47,12 +47,10 @@ export function Boletos() {
   const [gerenciando, setGerenciando] = useState(false);
   useCarregando(vm.carregando);
   const r = vm.resumo;
-  const numeros = [
-    { rotulo: 'No lote', valor: String(r.total), tom: 'neutro', icone: 'briefcase' },
-    { rotulo: 'Prontos', valor: String(r.prontos), tom: 'ok', icone: 'check' },
-    { rotulo: 'Pendentes', valor: String(r.pendentes), tom: 'aviso', icone: 'alert' },
-    { rotulo: 'A disparar', valor: formatos.reais(r.aDisparar), tom: 'info', icone: 'dinheiro' },
-  ] as const;
+  // os números do lote moram no próprio filtro (31/12/2026, "refaz dp e financeiro": saíram os quatro cartões coloridos, que
+  // repetiam o filtro e empurravam a lista para baixo); o valor a disparar fica ao lado do Disparar
+  const quantosDoFiltro: Record<string, number> = { todos: r.total, pendentes: r.pendentes, prontos: r.prontos, enviados: r.enviados };
+  const filtros = FILTROS_DO_LOTE.map(o => ({ ...o, rotulo: o.rotulo + ' · ' + (quantosDoFiltro[o.valor] ?? 0) }));
   const quantos = vm.algumaMarcada ? vm.quantasMarcadas : vm.quantasProntas;
   const dicaDoDisparo = !vm.podeDisparar ? 'Só um Diretor pode disparar' : vm.algumaMarcada ? (vm.quantasMarcadas ? 'Dispara os prontos entre os marcados' : 'Nenhum dos marcados está pronto') : 'Dispara todos os boletos prontos';
   return (
@@ -62,7 +60,7 @@ export function Boletos() {
 
       <div className="tarefas-barra-topo fin-barra">
         <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />
-        <Segmentado valor={vm.filtro} opcoes={FILTROS_DO_LOTE} onMudar={vm.setFiltro} />
+        <Segmentado valor={vm.filtro} opcoes={filtros} onMudar={vm.setFiltro} />
         <label className="busca-curta">
           <Icone nome="search" />
           <input type="text" placeholder="Buscar cliente" aria-label="Buscar cliente, arquivo ou e-mail" value={vm.busca}
@@ -71,13 +69,6 @@ export function Boletos() {
         <span className="tarefas-barra-espaco" />
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
         {vm.lendo && <span className="fraco">{vm.lendo.gravando ? 'Salvando' : 'Lendo'} {vm.lendo.feitos} de {vm.lendo.total}…</span>}
-        {/* os que subiram sem cliente: lê o PDF de novo e acha pelo CNPJ, pelo código no nome do arquivo ou pelo sacado (10/11/2026) */}
-        {vm.quantosSemCliente > 0 && (
-          <BotaoAcao className="btn btn-outline" carregando={!!vm.achando} textoCarregando={vm.achando ? `Achando ${vm.achando.feitos} de ${vm.achando.total}…` : 'Achando…'}
-            disabled={!!vm.lendo} onClick={() => void vm.acharClientes()} title="Lê de novo os boletos sem cliente e acha o cliente pelo CNPJ, pelo código no nome do arquivo ou pelo nome do sacado">
-            <Icone nome="search" />Achar clientes · {vm.quantosSemCliente}
-          </BotaoAcao>
-        )}
         <MenuSuspenso rotulo="Mais" titulo="O valor e o dia de vencimento de cada cliente" direita largura={240}
           itens={[{ rotulo: 'Gerenciar clientes', icone: 'briefcase', onClick: () => setGerenciando(true) }]} />
         {/* o boleto com Pix pelo Efí (19/11/2026): os clientes do mês ainda sem boleto; o robô emite e o boleto entra na lista */}
@@ -93,6 +84,7 @@ export function Boletos() {
             <Icone nome="lixeira" width={16} height={16} />Excluir · {vm.quantasParaExcluir}
           </button>
         )}
+        {r.prontos > 0 && <span className="fraco" title="A soma dos boletos prontos">{formatos.reais(r.aDisparar)} a disparar</span>}
         <span title={dicaDoDisparo}>
           <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.podeDisparar || !quantos} onClick={() => void vm.disparar()}>
             <Icone nome="aviao" />Disparar{quantos ? ' · ' + quantos : ''}
@@ -100,6 +92,15 @@ export function Boletos() {
         </span>
       </div>
       {vm.erro && <p className="registro-dica registro-dica-erro"><Icone nome="alert" />{vm.erro}</p>}
+      {/* os que subiram sem cliente (10/11/2026): lê o PDF de novo e acha pelo CNPJ, pelo código no nome do arquivo ou pelo sacado.
+          Dica discreta com o botão, em vez de mais um botão na barra */}
+      {vm.quantosSemCliente > 0 && (
+        <p className="registro-dica">
+          <Icone nome="alert" />{vm.quantosSemCliente === 1 ? '1 boleto está sem cliente.' : vm.quantosSemCliente + ' boletos estão sem cliente.'}{' '}
+          {vm.achando ? <span>Achando {vm.achando.feitos} de {vm.achando.total}…</span>
+            : <button type="button" className="link-btn" disabled={!!vm.lendo} title="Lê de novo os boletos sem cliente e acha o cliente pelo CNPJ, pelo código no nome do arquivo ou pelo nome do sacado" onClick={() => void vm.acharClientes()}>Achar clientes</button>}
+        </p>
+      )}
       {efi.emDobro.map(x => (
         <p key={x.nome} className="registro-dica registro-dica-erro"><Icone nome="alert" />{x.nome}: {x.aviso}</p>
       ))}
@@ -113,16 +114,6 @@ export function Boletos() {
           ].filter(Boolean).join(' · ')}
         </p>
       )}
-
-      <div className="stat-grid dp-numeros fin-numeros">
-        {numeros.map(n => (
-          <div key={n.rotulo} className={'stat painel-numero painel-' + n.tom}>
-            <span className="painel-numero-icone" aria-hidden="true"><Icone nome={n.icone} /></span>
-            <p className="stat-label">{n.rotulo}</p>
-            <p className="stat-value num">{n.valor}</p>
-          </div>
-        ))}
-      </div>
 
       {!vm.carregando && !vm.temLinhas ? (
         <div className="card">

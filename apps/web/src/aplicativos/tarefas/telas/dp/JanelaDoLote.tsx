@@ -6,7 +6,7 @@
 // depois, o resultado de cada um: enviado para quem, gravado em que pasta do Drive, ou o erro). "Salvos" (29/10/2026: "tenha a
 // opção só de salvar para enviar posteriormente"): os lotes ainda não disparados, para abrir, revisar e disparar depois.
 import { AgendarEnvio } from '../janela/AgendarEnvio';
-import { BotaoAcao, BotaoIcone, CampoArquivos, Esqueleto, Icone, LogoGmail, LogoWhatsApp, MenuSuspenso, Segmentado, SeletorMes } from '@nads/ui';
+import { BotaoAcao, BotaoIcone, CampoArquivos, Esqueleto, Icone, LogoGmail, LogoWhatsApp, MenuSuspenso, Segmentado, SeletorMes, Vazio } from '@nads/ui';
 import { robos, type tarefas } from '@nads/core';
 import { useState, type ReactNode } from 'react';
 import type { ArquivoDoLote } from '../../dados/loteDp';
@@ -60,119 +60,133 @@ function LinhaDoArquivo({ vm, a, mexe }: { vm: VmLoteDoDp; a: ArquivoDoLote; mex
   const x = efetivo(a);
   const l = a.leitura;
   return (
-    <li className="dp-lote-arquivo">
-      <span className="badge badge-neutral">{ROTULO_DO_TIPO[x.tipo] || x.tipo || '?'}</span>
-      <span className="dp-lote-nome" title={a.nome}>{l?.nomeFinal || a.nome}</span>
-      {l?.valor && !x.escolhido && <span className="num fraco">{l.valor.replace('R$', 'R$ ')}{l.vencimento ? ' · vence ' + l.vencimento.replace(/-/g, '/') : ''}</span>}
-      {x.escolhido && <span className="fraco">escolhido à mão</span>}
-      {mexe && <BotaoIcone icone="lixeira" pequeno titulo={'Tirar ' + a.nome + ' do lote'} onClick={() => void vm.tirar(a, true)} />}
+    <li className="guias-linha guias-linha-3">
+      <span className="guias-linha-nome">
+        <span className="badge badge-neutral">{ROTULO_DO_TIPO[x.tipo] || x.tipo || '?'}</span>
+        <span title={a.nome}>{l?.nomeFinal || a.nome}</span>
+        {l?.vencimento && !x.escolhido && <span className="fraco">vence {l.vencimento.replace(/-/g, '/')}</span>}
+        {x.escolhido && <span className="fraco">escolhido à mão</span>}
+      </span>
+      <span className="num guias-linha-valor">{l?.valor && !x.escolhido ? l.valor.replace('R$', 'R$ ') : ''}</span>
+      {mexe ? <BotaoIcone icone="lixeira" pequeno titulo={'Tirar ' + a.nome + ' do lote'} onClick={() => void vm.tirar(a, true)} /> : <span />}
     </li>
   );
 }
 
+/**
+ * A janela refeita em 31/12/2026 ("refaz dp e financeiro", no desenho do Enviar guias do Fiscal): duas abas (o lote e os
+ * salvos); sem lote, a tela inteira recebe os arquivos; com o lote aberto, o que trava vem primeiro, depois um bloco por
+ * cliente, e o Agendar e o Disparar ficam presos no pé, com a conta do que vai.
+ */
 export function JanelaDoLote({ fechar }: { fechar: () => void }) {
   const vm = useLoteDoDp();
-  // até a pessoa escolher, o tópico acompanha os lotes que carregam
-  const [topicoEscolhido, setTopico] = useState<'lote' | 'salvos' | 'novo' | null>(null);
-  const topico = topicoEscolhido ?? (vm.carregando || vm.lotes.length ? 'lote' : 'novo');
+  const [topico, setTopico] = useState<'lote' | 'salvos'>('lote');
+  // "Subir outro lote" com um lote aberto: a caixa de escolher no fim da tela
+  const [subindoOutro, setSubindoOutro] = useState(false);
   const lote = vm.atual;
   const s = !lote ? null : vm.parado ? { classe: 'badge badge-parada', rotulo: vm.parado.fase === 'envio' ? 'Envio parou' : vm.parado.fase === 'disparo' ? 'Disparo parado' : 'Parado' }
     : STATUS_DO_LOTE[lote.status] || { classe: 'badge badge-neutral', rotulo: lote.status };
   // depois de disparado, ainda dá para corrigir quem deu erro e disparar de novo (o robô pula quem já recebeu)
   const mexe = !!lote && (lote.status === 'lido' || lote.status === 'disparado');
   const andando = !!lote && ['enviando', 'pendente', 'lendo', 'disparar', 'disparando'].includes(lote.status);
+  const subir = (fs: File[]) => { void vm.subir(fs).then(() => { setSubindoOutro(false); setTopico('lote'); }); };
+  const fora = vm.tirados.length + vm.comErro.length;
+  const resumo = !lote ? '' : andando ? vm.envio || '' : [
+    vm.grupos.length + (vm.grupos.length === 1 ? ' cliente' : ' clientes'),
+    vm.faltam.length ? vm.faltam.length + ' sem cliente' : '',
+    fora ? fora + ' fora do lote' : '',
+  ].filter(Boolean).join(' · ');
   return (
-    <JanelaLateral rotulo="Lote do DP" topico={topico} mudar={setTopico} fechar={fechar} classe="fgts-janela"
+    <JanelaLateral rotulo="Lote do DP" topico={topico} mudar={setTopico} fechar={fechar} classe="fgts-janela guias-janela"
       topicos={[
-        { id: 'lote', rotulo: 'Lote', icone: 'clipe', contador: lote ? lote.total : 0 },
+        { id: 'lote', rotulo: 'Para enviar', icone: 'aviao', contador: vm.paraDisparar },
         { id: 'salvos', rotulo: 'Salvos', icone: 'clock', contador: vm.salvos.length },
-        { id: 'novo', rotulo: 'Subir lote', icone: 'upload' },
       ]}
-      resumo={<div className="usuario-quem"><b>DP › Envios</b>{lote && <span className="fraco">lote de {hora(lote.criadoEm)}</span>}</div>}>
-      {topico === 'novo' ? (
-        <div className="card">
-          <h3>Subir um lote</h3>
-          <div className="dp-lote-subir">
-            {vm.subindo
-              ? <p className="hint">Subindo {vm.subindo.feitos} de {vm.subindo.total}…</p>
-              : <CampoArquivos id="dp-lote-arquivos" aceitar=".pdf" rotulo="Escolher os arquivos (PDF)" onEscolher={fs => { setTopico('novo'); void vm.subir(fs).then(() => setTopico('lote')); }} />}
-          </div>
-        </div>
-      ) : topico === 'salvos' ? (vm.carregando ? <Esqueleto linhas={3} /> : (
+      resumo={<div className="usuario-quem"><b>DP › Envios</b><span className="fraco">Documentos do mês ao cliente</span></div>}
+      pe={topico === 'lote' && lote && mexe && !andando ? (
+        <>
+          <span className="fraco guias-pe-conta">{vm.paraDisparar ? vm.paraDisparar + (vm.paraDisparar === 1 ? ' cliente para enviar' : ' clientes para enviar') : 'Ninguém para enviar'}</span>
+          {vm.paraDisparar > 1 && (
+            <MenuSuspenso rotulo="Todos por" className="btn btn-ghost" titulo="Todos por" dica="Muda de uma vez os clientes que ainda não receberam" acima
+              itens={VIAS.map(v => ({ rotulo: v.rotulo, onClick: () => void vm.enviarPor(v.valor) }))} />
+          )}
+          {/* o envio agendado (17/11/2026, ficha E17): o dia e a hora, e o robô só dispara depois */}
+          <AgendarEnvio desabilitado={!vm.paraDisparar || vm.disparando} agendar={(data, hora) => void vm.disparar({ data, hora })} />
+          <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.paraDisparar} onClick={() => void vm.disparar()}>
+            <Icone nome="aviao" />Disparar
+          </BotaoAcao>
+        </>
+      ) : undefined}>
+      {topico === 'salvos' ? (vm.carregando ? <Esqueleto linhas={3} /> : (
         <div className="card">
           <h3>Salvos para enviar depois{vm.salvos.length ? ' · ' + vm.salvos.length : ''}</h3>
           {vm.salvos.length ? (
-            <ul className="dp-lote-lista">
+            <ul className="guias-clientes">
               {vm.salvos.map(l => (
-                <li key={l.id} className="dp-lote-arquivo">
-                  <span className="dp-lote-nome">Lote de {hora(l.criadoEm)} · {l.total} {l.total === 1 ? 'arquivo' : 'arquivos'}</span>
-                  <span className={(STATUS_DO_LOTE[l.status] || STATUS_DO_LOTE.lido).classe}>{STATUS_DO_LOTE[l.status]?.rotulo || l.status}</span>
-                  <button type="button" className="link-btn" onClick={() => { vm.escolherLote(l.id); setTopico('lote'); }}>Abrir</button>
+                <li key={l.id} className="guias-cliente">
+                  <div className="guias-cliente-topo">
+                    <div className="guias-cliente-quem"><b>Lote de {hora(l.criadoEm)}</b><span className="fraco">{l.total} {l.total === 1 ? 'arquivo' : 'arquivos'}</span></div>
+                    <span className={(STATUS_DO_LOTE[l.status] || STATUS_DO_LOTE.lido).classe}>{STATUS_DO_LOTE[l.status]?.rotulo || l.status}</span>
+                    <button type="button" className="btn btn-outline" onClick={() => { vm.escolherLote(l.id); setTopico('lote'); }}>Abrir</button>
+                  </div>
                 </li>
               ))}
             </ul>
           ) : <p className="hint dp-lote-texto">Nenhum lote salvo.</p>}
         </div>
       )) : vm.carregando ? <Esqueleto linhas={4} /> : !lote ? (
-        <div className="card"><p className="hint dp-lote-texto">Nenhum lote ainda. Em "Subir lote", escolha os arquivos.</p></div>
+        // sem lote: a tela inteira recebe os arquivos
+        <div className="guias-inicio" onDragOver={ev => ev.preventDefault()} onDrop={ev => { ev.preventDefault(); if (!vm.subindo) subir(Array.from(ev.dataTransfer.files)); }}>
+          <Vazio icone="upload" titulo="Suba os documentos do mês" texto="Arraste os PDFs para cá ou escolha no computador. O robô lê o cliente, o tipo e o valor de cada um. Nada sai antes de você disparar." />
+          <div className="dp-lote-subir">
+            {vm.subindo
+              ? <p className="hint">Subindo {vm.subindo.feitos} de {vm.subindo.total}…</p>
+              : <CampoArquivos id="dp-lote-arquivos" aceitar=".pdf" rotulo="Escolher os PDFs no computador" onEscolher={subir} />}
+          </div>
+        </div>
       ) : (
         <>
-          <div className="card">
-            <div className="dp-lote-topo">
-              <h3>Lote de {hora(lote.criadoEm)}</h3>
-              {s && <span className={s.classe}>{s.rotulo}</span>}
-              <span className="tarefas-barra-espaco" />
-              {vm.lotes.length > 1 && (
-                <MenuSuspenso rotulo="Outros lotes" className="btn btn-ghost" titulo="Lotes" direita
-                  itens={vm.lotes.slice(0, 10).map(l => ({ rotulo: hora(l.criadoEm) + ' · ' + l.total + ' arquivos · ' + (STATUS_DO_LOTE[l.status]?.rotulo || l.status), marcado: l.id === lote.id, onClick: () => vm.escolherLote(l.id) }))} />
-              )}
-              {vm.podeSalvar && (
-                <button type="button" className="btn btn-outline" onClick={() => { vm.salvar(); setTopico('salvos'); }}><Icone nome="clock" />Salvar para enviar depois</button>
-              )}
-              {vm.podeExcluir && (
-                <button type="button" className="btn btn-outline btn-danger" onClick={() => void vm.excluirLote()}><Icone nome="lixeira" />Excluir lote</button>
-              )}
-              {!!vm.parado?.chegaram && (
-                <button type="button" className="btn btn-primary" onClick={() => void vm.seguirComOsQueChegaram()}>Seguir com os que chegaram · {vm.parado.chegaram}</button>
-              )}
-              {vm.podeLerDeNovo && (
-                <button type="button" className="btn btn-primary" onClick={() => void vm.lerDeNovo()}>Ler de novo</button>
-              )}
-              {mexe && vm.paraDisparar > 1 && (
-                <MenuSuspenso rotulo="Todos por" className="btn btn-outline" titulo="Todos por" dica="Muda de uma vez os clientes que ainda não receberam"
-                  itens={VIAS.map(v => ({ rotulo: v.rotulo, onClick: () => void vm.enviarPor(v.valor) }))} />
-              )}
-              {mexe && (<>
-                <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.paraDisparar} onClick={() => void vm.disparar()}>
-                  <Icone nome="aviao" />Disparar{vm.paraDisparar ? ' · ' + vm.paraDisparar + (vm.paraDisparar === 1 ? ' cliente' : ' clientes') : ''}
-                </BotaoAcao>
-                {/* o envio agendado (17/11/2026, ficha E17): o dia e a hora, e o robô só dispara depois */}
-                <AgendarEnvio desabilitado={!vm.paraDisparar || vm.disparando} agendar={(data, hora) => void vm.disparar({ data, hora })} /></>
-              )}
+          <div className="guias-lote-topo">
+            <div className="guias-lote-quem">
+              <h3>Lote de {hora(lote.criadoEm)} {s && <span className={s.classe}>{s.rotulo}</span>}</h3>
+              {resumo && <span className="fraco">{resumo}</span>}
             </div>
-            {vm.agendado && (
-              <p className="hint"><span className="badge badge-info">Agendado</span> Sai {vm.agendado}, na primeira vez que o robô passar depois dessa hora. <button type="button" className="btn btn-ghost" onClick={() => void vm.cancelarAgendamento()}>Cancelar agendamento</button></p>
+            {vm.lotes.length > 1 && (
+              <MenuSuspenso rotulo={'Outros lotes · ' + (vm.lotes.length - 1)} className="btn btn-ghost" titulo="Lotes" direita
+                itens={vm.lotes.slice(0, 10).map(l => ({ rotulo: hora(l.criadoEm) + ' · ' + l.total + ' arquivos · ' + (STATUS_DO_LOTE[l.status]?.rotulo || l.status), marcado: l.id === lote.id, onClick: () => vm.escolherLote(l.id) }))} />
             )}
-            {andando && !vm.agendado && !vm.parado && (
-              <span className="tarefas-barra fgts-barra dp-lote-barra" role="progressbar" aria-valuemin={0} aria-valuemax={lote.total} aria-valuenow={lote.lidos} aria-label="Arquivos lidos">
-                <span style={{ width: (lote.status === 'lendo' ? Math.max(5, (lote.lidos / Math.max(1, lote.total)) * 100) : lote.status === 'pendente' ? 3 : 100) + '%' }} />
-              </span>
+            {!!vm.parado?.chegaram && (
+              <button type="button" className="btn btn-primary" onClick={() => void vm.seguirComOsQueChegaram()}>Seguir com os que chegaram · {vm.parado.chegaram}</button>
             )}
-            {lote.erro && <p className="fgts-pedido-erro dp-lote-texto">{lote.erro}</p>}
-            {vm.parado && <p className="fgts-pedido-erro dp-lote-texto" role="alert">{vm.parado.texto}</p>}
-            {vm.envio && <p className="hint dp-lote-texto">{vm.envio}</p>}
-            {!andando && <p className="hint dp-lote-texto">{vm.grupos.length} {vm.grupos.length === 1 ? 'cliente' : 'clientes'} · {vm.faltam.length} sem cliente · {vm.tirados.length} {vm.tirados.length === 1 ? 'tirado' : 'tirados'}{vm.comErro.length ? ' · ' + vm.comErro.length + ' não lidos' : ''}</p>}
+            {vm.podeLerDeNovo && (
+              <button type="button" className="btn btn-primary" onClick={() => void vm.lerDeNovo()}>Ler de novo</button>
+            )}
+            {vm.podeSalvar && (
+              <button type="button" className="btn btn-ghost" onClick={() => { vm.salvar(); setTopico('salvos'); }}><Icone nome="clock" />Salvar para depois</button>
+            )}
+            {vm.podeExcluir && <BotaoIcone icone="lixeira" titulo="Excluir este lote" onClick={() => void vm.excluirLote()} />}
           </div>
+          {vm.agendado && (
+            <p className="hint"><span className="badge badge-info">Agendado</span> Sai {vm.agendado}, na primeira vez que o robô passar depois dessa hora. <button type="button" className="btn btn-ghost" onClick={() => void vm.cancelarAgendamento()}>Cancelar agendamento</button></p>
+          )}
+          {andando && !vm.agendado && !vm.parado && (
+            <span className="tarefas-barra fgts-barra" role="progressbar" aria-valuemin={0} aria-valuemax={lote.total} aria-valuenow={lote.lidos} aria-label="Arquivos lidos">
+              <span style={{ width: (lote.status === 'lendo' ? Math.max(5, (lote.lidos / Math.max(1, lote.total)) * 100) : lote.status === 'pendente' ? 3 : 100) + '%' }} />
+            </span>
+          )}
+          {lote.erro && <p className="fgts-pedido-erro">{lote.erro}</p>}
+          {vm.parado && <p className="fgts-pedido-erro" role="alert">{vm.parado.texto}</p>}
 
+          {/* primeiro o que trava: os arquivos que o robô não soube de quem são */}
           {vm.faltam.length > 0 && (
             <div className="card">
               <h3>Sem cliente · {vm.faltam.length}</h3>
-              <ul className="dp-lote-lista">
+              <ul className="guias-clientes">
                 {vm.faltam.map(a => {
                   const x = efetivo(a);
                   return (
-                    <li key={a.id} className="dp-lote-falta">
-                      <div className="dp-lote-falta-nome"><b title={a.nome}>{a.nome}</b><span className="fraco">{a.leitura?.semTexto ? 'PDF sem texto (escaneado)' : 'o leitor não reconheceu'}</span></div>
+                    <li key={a.id} className="guias-cliente">
+                      <div className="guias-cliente-quem"><b title={a.nome}>{a.nome}</b><span className="fraco">{a.leitura?.semTexto ? 'PDF sem texto (escaneado)' : 'o leitor não reconheceu'}</span></div>
                       {mexe && (
                         <div className="dp-lote-falta-campos">
                           <MenuDeCliente vm={vm} arquivo={a} />
@@ -189,37 +203,49 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
             </div>
           )}
 
-          {vm.grupos.map(g => {
-            const r = g.resultado;
-            const zap = r?.status === 'enviado' ? r.via === 'whatsapp' : g.via === 'whatsapp';
-            return (
-              <div key={g.chave} className="card">
-                <div className="dp-lote-topo">
-                  <h3><span className="num fraco">{g.codigo}</span> {g.nome || 'Cliente ' + g.codigo} · {mesAno(g.competencia)}</h3>
-                  {r ? <span className={r.status === 'enviado' ? 'badge badge-ok' : 'badge badge-parada'}>{r.status !== 'enviado' ? 'Não deu' : zap ? 'Na fila do WhatsApp' : 'Enviado'}</span>
-                    : !zap && !g.email ? <span className="badge badge-parada">Sem e-mail</span> : null}
-                  {mexe && r?.status !== 'enviado' && (<><span className="tarefas-barra-espaco" /><Segmentado valor={g.via} opcoes={VIAS} onMudar={v => void vm.enviarPor(v, g.chave)} /></>)}
-                </div>
-                <p className="fraco dp-lote-texto">Para: {zap ? (r?.status === 'enviado' && r.whatsapp ? 'WhatsApp ' + robos.numeroFormatado(r.whatsapp.para) + (r.whatsapp.teste ? ' (teste: a Central dos robôs não está liberada para clientes)' : '') : 'WhatsApp do cadastro') : r?.para.length ? r.para.join(', ') : g.email || 'sem e-mail no cadastro'}</p>
-                <ul className="dp-lote-lista">
-                  {g.arquivos.map(a => <LinhaDoArquivo key={a.id} vm={vm} a={a} mexe={mexe && r?.status !== 'enviado'} />)}
-                </ul>
-                {r?.status === 'erro' && <p className="fgts-pedido-erro dp-lote-texto">{r.erro}</p>}
-                {r?.status === 'enviado' && (
-                  <div className="dp-lote-texto">
-                    {Object.keys(r.valores).length > 0 && <p className="fraco">No sistema: {Object.entries(r.valores).map(([k, v]) => (ROTULO_DO_VALOR[k] || k) + ' ' + reais(v)).join(' · ')}</p>}
-                    <ul className="dp-envio-historico-arquivos">
-                      {r.salvos.map(sv => <li key={sv.nome + sv.pasta}><Icone nome={sv.erro ? 'alert' : 'pasta'} />{sv.erro ? sv.nome + ': ' + sv.erro : (sv.jaEstava ? 'já estava em ' : 'gravado em ') + sv.pasta}</li>)}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {(vm.tirados.length > 0 || vm.comErro.length > 0) && (
+          {vm.grupos.length > 0 && (
             <div className="card">
-              <h3>Fora do lote</h3>
+              <h3>Clientes · {vm.grupos.length}</h3>
+              <ul className="guias-clientes">
+                {vm.grupos.map(g => {
+                  const r = g.resultado;
+                  const zap = r?.status === 'enviado' ? r.via === 'whatsapp' : g.via === 'whatsapp';
+                  return (
+                    <li key={g.chave} className="guias-cliente">
+                      <div className="guias-cliente-topo">
+                        <div className="guias-cliente-quem">
+                          <b><span className="num fraco">{g.codigo}</span> {g.nome || 'Cliente ' + g.codigo}</b>
+                          <span className="fraco">Competência de {mesAno(g.competencia)}</span>
+                        </div>
+                        {r ? <span className={r.status === 'enviado' ? 'badge badge-ok' : 'badge badge-parada'}>{r.status !== 'enviado' ? 'Não deu' : zap ? 'Na fila do WhatsApp' : 'Enviado'}</span>
+                          : !zap && !g.email ? <span className="badge badge-parada">Sem e-mail</span> : null}
+                        {mexe && r?.status !== 'enviado' && <Segmentado valor={g.via} opcoes={VIAS} onMudar={v => void vm.enviarPor(v, g.chave)} />}
+                      </div>
+                      <div className="guias-cliente-para">
+                        <span className="guias-cliente-para-texto">{zap ? (r?.status === 'enviado' && r.whatsapp ? 'WhatsApp ' + robos.numeroFormatado(r.whatsapp.para) + (r.whatsapp.teste ? ' (teste: a Central dos robôs não está liberada para clientes)' : '') : 'WhatsApp do cadastro') : r?.para.length ? r.para.join(', ') : g.email || 'sem e-mail no cadastro'}</span>
+                      </div>
+                      <ul className="guias-cliente-guias">
+                        {g.arquivos.map(a => <LinhaDoArquivo key={a.id} vm={vm} a={a} mexe={mexe && r?.status !== 'enviado'} />)}
+                      </ul>
+                      {r?.status === 'erro' && <span className="fgts-pedido-erro">{r.erro}</span>}
+                      {r?.status === 'enviado' && (
+                        <>
+                          {Object.keys(r.valores).length > 0 && <span className="fraco">No sistema: {Object.entries(r.valores).map(([k, v]) => (ROTULO_DO_VALOR[k] || k) + ' ' + reais(v)).join(' · ')}</span>}
+                          <ul className="dp-envio-historico-arquivos">
+                            {r.salvos.map(sv => <li key={sv.nome + sv.pasta}><Icone nome={sv.erro ? 'alert' : 'pasta'} />{sv.erro ? sv.nome + ': ' + sv.erro : (sv.jaEstava ? 'já estava em ' : 'gravado em ') + sv.pasta}</li>)}
+                          </ul>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {fora > 0 && (
+            <div className="card">
+              <h3>Fora do lote · {fora}</h3>
               <ul className="dp-lote-lista">
                 {vm.tirados.map(a => (
                   <li key={a.id} className="dp-lote-arquivo">
@@ -238,6 +264,18 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
               </ul>
             </div>
           )}
+
+          {/* outro lote: os arquivos novos vão para um lote separado (o do DP não recebe mais arquivos depois de lido) */}
+          {!andando && (subindoOutro || vm.subindo ? (
+            <div className="card">
+              <h3>Subir outro lote</h3>
+              <div className="dp-lote-subir">
+                {vm.subindo
+                  ? <p className="hint">Subindo {vm.subindo.feitos} de {vm.subindo.total}…</p>
+                  : <CampoArquivos id="dp-lote-arquivos" aceitar=".pdf" rotulo="Arraste os arquivos (PDF) para cá ou escolha" onEscolher={subir} />}
+              </div>
+            </div>
+          ) : <p className="hint"><button type="button" className="link-btn" onClick={() => setSubindoOutro(true)}><Icone nome="upload" />Subir outro lote</button></p>)}
         </>
       )}
     </JanelaLateral>
