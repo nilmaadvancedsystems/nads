@@ -4,9 +4,11 @@
 // A quantidade se escolhe no menos e no mais, descontando do saldo na hora, e cada nota tem o fechamento dela: o total por destino e o que
 // falta, com o resto num clique (o que não chegou é "Não recebi", à parte dos destinos); no fim da lista, o total do mês (30/12/2026: "meio que descontando no saldo que tem da nota... e
 // entregando um total no final e fechando no final, para nao faltar info"). Avisa o que falta, nunca trava o envio.
+// 31/12/2026 ("prefiro o modelo anterior, porem melhorado"): a mesma lista, com os destinos já à mostra em cada nota: um toque manda a nota
+// inteira, "Dividir" abre os itens, e no alto dá para mandar de uma vez todas as que ainda não têm destino, com Desfazer.
 import { areaCliente as ac } from '@nads/core';
 import { CampoReais, Icone } from '@nads/ui';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { semCaixaAlta } from '../telas/useAdministrativo';
 import type { useDestinacao } from './useDestinacao';
 import './destinacaoDasNotas.css';
@@ -22,10 +24,15 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
   /** só as que não tinham fechado no clique: a que fecha continua na tela, para a pessoa ver que fechou */
   const [so, setSo] = useState<readonly string[] | null>(null);
   const alto = useRef<HTMLElement>(null);
+  /** as que foram de uma vez só, para o Desfazer */
+  const [foram, setForam] = useState<{ chaves: readonly string[]; destino: ac.DestinoDaNota } | null>(null);
   if (vm.carregando) return <p className="cli-dest-aviso" role="status"><span className="btn-spinner" aria-hidden="true" />Buscando as notas do mês</p>;
   if (!vm.notas.length) return null;
   const { resumo } = vm, fechadas = vm.notas.length - resumo.abertas.length;
   const lista = so ? vm.notas.filter(n => so.includes(n.chave)) : vm.notas;
+  const semNada = vm.notas.filter(n => !vm.destinos[n.chave]?.length);
+  /** depois de mexer em alguma delas, desfazer levaria junto a mudança */
+  const daParaDesfazer = !!foram && foram.chaves.every(k => vm.destinos[k]?.length === 1 && vm.destinos[k][0].destino === foram.destino);
   const filtrar = (chaves: readonly string[] | null) => { setSo(chaves); setAberta(''); setQuantas(DE_CADA_VEZ); alto.current?.scrollIntoView({ block: 'start' }); };
   return (
     <section ref={alto} className="cli-dest" aria-label="Notas de entrada do mês">
@@ -36,6 +43,14 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
             : vm.estado === 'erro' && <>Não salvou <button type="button" onClick={vm.tentarDeNovo}>Tentar de novo</button></>}
         </span>
       </div>
+      {daParaDesfazer && foram ? (
+        <div className="cli-dest-todas foi" role="status"><span>{contar(foram.chaves.length, 'nota foi', 'notas foram')} para {ac.rotuloDoDestino(foram.destino)}</span><button type="button" className="cli-dest-botao" onClick={() => { vm.limpar(foram.chaves); setForam(null); }}>Desfazer</button></div>
+      ) : semNada.length > 1 && !so && (
+        <div className="cli-dest-todas">
+          <span>{semNada.length === vm.notas.length ? 'Todas foram para o mesmo destino?' : 'As ' + semNada.length + ' que faltam foram para o mesmo destino?'}</span>
+          <Destinos rotulo={'Mandar as ' + semNada.length + ' notas sem destino'} quais={ac.DESTINOS_DA_NOTA.map(d => d.id)} escolher={d => { vm.todas(semNada, d); setForam({ chaves: semNada.map(n => n.chave), destino: d }); setAberta(''); }} />
+        </div>
+      )}
       {resumo.comSaldo.notas.length > 0 && (
         <div className="cli-dest-aviso-saldo">
           <span><b>{contar(resumo.comSaldo.notas.length, 'nota', 'notas')} com saldo</b>{resumo.comSaldo.valor > 0 && <span className="cli-dest-valor">R$ {reais(resumo.comSaldo.valor)}</span>}</span>
@@ -53,7 +68,7 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
               </div>
               {partes.map(p => (
                 <div key={p.destino} className={'cli-dest-parte' + (p.destino === ac.NAO_RECEBIDA ? ' cli-dest-nao' : '')}>
-                  <span><b>{nadaChegou(partes) && ac.saldoDaNota(n, partes).fechada ? 'Nota não recebida' : ac.rotuloDoDestino(p.destino)}</b>{p.itens.length > 0 && (p.itens.length < n.itens.length || p.quantidades) && <small>{p.itens.map(k => ac.itemDaParte(n, partes, p, k, semCaixaAlta(n.itens[k]?.nome ?? ''))).join(', ')}</small>}</span>
+                  <span><b>{inteira(n, partes) && !nadaChegou(partes) && <Icone nome="check" width={15} height={15} />}{nadaChegou(partes) && ac.saldoDaNota(n, partes).fechada ? 'Nota não recebida' : ac.rotuloDoDestino(p.destino)}</b>{p.itens.length > 0 && (p.itens.length < n.itens.length || p.quantidades) && <small>{p.itens.map(k => ac.itemDaParte(n, partes, p, k, semCaixaAlta(n.itens[k]?.nome ?? ''))).join(', ')}</small>}</span>
                   <span className="cli-dest-un">{junto(ac.quantidadeDoDestino(n, partes, p))}</span>
                   <span className="cli-dest-valor">R$ {reais(p.valor)}</span>
                   <button type="button" title="Remover" aria-label={'Remover ' + ac.rotuloDoDestino(p.destino) + ' da nota ' + n.numero} onClick={() => vm.tirar(n, p.destino)}><Icone nome="x" width={15} height={15} /></button>
@@ -89,6 +104,8 @@ export function DestinacaoDasNotas({ vm, trava }: { vm: ReturnType<typeof useDes
 const junto = (t: string) => t.replace(/(\d) /g, '$1\u00a0');
 /** a nota inteira não chegou: uma linha só, "Nota não recebida", sem o certinho verde */
 const nadaChegou = (partes: readonly ac.Destinacao[]) => partes.every(p => p.destino === ac.NAO_RECEBIDA);
+/** a nota toda num destino só: uma linha, com o certinho nela */
+const inteira = (nota: ac.NotaDeEntrada, partes: readonly ac.Destinacao[]) => partes.length === 1 && ac.saldoDaNota(nota, partes).fechada;
 const contar = (n: number, um: string, varios: string) => n.toLocaleString('pt-BR') + ' ' + (n === 1 ? um : varios);
 /** '14 un de Camiseta, 6 un de Detergente e mais 3' */
 function osQueFaltam(nota: ac.NotaDeEntrada, itens: ac.SaldoDaNota['itens']): string {
@@ -96,13 +113,26 @@ function osQueFaltam(nota: ac.NotaDeEntrada, itens: ac.SaldoDaNota['itens']): st
   return nomes.join(', ') + (itens.length > 3 ? ' e mais ' + (itens.length - 3) : '');
 }
 
-/** O fim de cada nota: fechou, quieta, ou o saldo em amarelo, com o que falta e o botão do resto ao lado (30/12/2026: "quando tiver saldo,
- *  deixa isso aparente"). A que nem começou não tem saldo: só o "Adicionar destinação". */
+/** Os destinos à mostra: um toque resolve. */
+function Destinos({ rotulo, quais, escolher, naoRecebi = 'Não recebi', children }: { rotulo: string; quais: readonly ac.DestinoDaNota[]; escolher: (d: ac.DestinoDaNota) => void; naoRecebi?: string; children?: ReactNode }) {
+  return (
+    <div className="cli-dest-resto" role="group" aria-label={rotulo}>
+      {quais.map(d => <button key={d} type="button" className={d === ac.NAO_RECEBIDA ? 'cli-dest-nao' : ''} onClick={() => escolher(d)}>{d === ac.NAO_RECEBIDA ? naoRecebi : ac.rotuloDoDestino(d)}</button>)}
+      {children}
+    </div>
+  );
+}
+
+/** O fim de cada nota: fechou, quieta, ou o saldo em amarelo, com o que falta e os destinos do resto (30/12/2026: "quando tiver saldo,
+ *  deixa isso aparente"). A que nem começou não tem saldo: os destinos, para a nota inteira, e o "Dividir". */
 function Fechamento({ nota, partes, abrir, fechar }: { nota: ac.NotaDeEntrada; partes: readonly ac.Destinacao[]; abrir: () => void; fechar: (d: ac.DestinoDaNota) => void }) {
-  const [escolhendo, setEscolhendo] = useState(false);
-  if (!partes.length) return <div className="cli-dest-mais"><button type="button" className="cli-dest-botao" onClick={abrir}><Icone nome="plus" width={14} height={14} />Adicionar destinação</button></div>;
+  if (!partes.length) return (
+    <Destinos rotulo={'Destino da nota ' + nota.numero} quais={ac.OPCOES_DA_NOTA.map(d => d.id)} escolher={fechar}>
+      <button type="button" className="cli-dest-botao" title="Dividir a nota em mais de um destino" aria-label={'Dividir a nota ' + nota.numero} onClick={abrir}>Dividir</button>
+    </Destinos>
+  );
   const s = ac.saldoDaNota(nota, partes);
-  if (s.fechada) return nadaChegou(partes) ? null : <div className="cli-dest-parte cli-dest-soma cli-dest-quieta"><span><b><Icone nome="check" width={15} height={15} />Nota fechada</b></span><span className="cli-dest-un">{junto(ac.quantidadeDaNota(nota))}</span><span className="cli-dest-valor">R$ {reais(nota.valor)}</span></div>;
+  if (s.fechada) return partes.length === 1 ? null : <div className="cli-dest-parte cli-dest-soma cli-dest-quieta"><span><b><Icone nome="check" width={15} height={15} />Nota fechada</b></span><span className="cli-dest-un">{junto(ac.quantidadeDaNota(nota))}</span><span className="cli-dest-valor">R$ {reais(nota.valor)}</span></div>;
   const oQueFalta = osQueFaltam(nota, s.itens);
   return (
     <div className="cli-dest-faixa">
@@ -111,15 +141,10 @@ function Fechamento({ nota, partes, abrir, fechar }: { nota: ac.NotaDeEntrada; p
           <b>Saldo de {s.falta > 0 ? 'R$\u00a0' + reais(s.falta) : junto(s.quantidadeQueFalta) || contar(s.itens.length, 'item', 'itens')}</b>
           <small>{!s.itens.length ? 'Os itens já foram, falta só o valor' : s.itens.length === 1 ? 'Falta ' + oQueFalta : 'Faltam ' + s.itens.length + ' itens, ' + oQueFalta}</small>
         </span>
-        <button type="button" className="cli-dest-destinar" aria-expanded={escolhendo} onClick={() => setEscolhendo(v => !v)}>Destinar o resto</button>
       </div>
-      {escolhendo && (
-        <div className="cli-dest-resto" role="group" aria-label={'Mandar o resto da nota ' + nota.numero}>
-          <span>Mandar tudo para</span>
-          {ac.destinosDoResto(nota, partes).map(d => <button key={d} type="button" className={d === ac.NAO_RECEBIDA ? 'cli-dest-nao' : ''} onClick={() => { setEscolhendo(false); fechar(d); }}>{d === ac.NAO_RECEBIDA ? 'Não recebi o resto' : ac.rotuloDoDestino(d)}</button>)}
-          {s.falta > 0 && <button type="button" className="cli-dest-botao" onClick={abrir}>{s.itens.length ? 'Escolher os itens' : 'Escolher o valor'}</button>}
-        </div>
-      )}
+      <Destinos rotulo={'Mandar o resto da nota ' + nota.numero} quais={ac.destinosDoResto(nota, partes)} escolher={fechar} naoRecebi="Não recebi o resto">
+        {s.falta > 0 && <button type="button" className="cli-dest-botao" onClick={abrir}>{s.itens.length ? 'Escolher os itens' : 'Escolher o valor'}</button>}
+      </Destinos>
     </div>
   );
 }
