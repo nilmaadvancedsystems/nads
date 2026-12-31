@@ -167,6 +167,37 @@ const TAR = 'C:\\Windows\\System32\\tar.exe', TB = 1024 ** 4;
       const m = G.criar(x.opc); await m.pedir('PESSOA.zip');
       igual('guarda que o tar não mediu', Object.values(m._estado()).map(e => e.semMedida), [true]);
     }
+    { // 31/12/2026: o .rar com um arquivo estragado dentro (a FABIANA): o que saiu fica e entra na fila, e a lista do que faltou fica escrita
+      const falso = path.join(sb, 'unrar-falso.js');
+      // o "rar" é um json: { bons, ruins, volta: os ruins que saem da segunda vez }. Como o UnRAR: pula o que já existe, a data é a de dentro
+      fs.writeFileSync(falso, `const fs=require('fs'),path=require('path');const a=process.argv.slice(2),abs=a[a.length-2],d=a[a.length-1];const j=JSON.parse(fs.readFileSync(abs,'utf8'));
+const v=abs+'.vezes',n=fs.existsSync(v)?+fs.readFileSync(v,'utf8')+1:1;fs.writeFileSync(v,String(n));fs.writeFileSync(abs+'.args',a.join(' '));let c=0;
+for(const x of [...j.bons,...(n>1?j.volta||[]:[])]){const p=path.join(d,x);if(fs.existsSync(p))continue;fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,'vez '+n);fs.utimesSync(p,1e9,1e9);}
+for(const x of j.ruins||[])if(!(n>1&&(j.volta||[]).includes(x))){c=3;process.stderr.write('\\r\\n'+x+' - erro de soma de verificação\\r\\n');}process.exitCode=j.codigo||c;`);
+      const comRar = dados => { const logs = [], x = montar({ unrar: { programa: process.execPath, args: [falso] }, log: t => logs.push(t) }); fs.unlinkSync(path.join(x.origem, 'PESSOA.zip'));
+        fs.mkdirSync(path.join(x.origem, 'r')); fs.writeFileSync(path.join(x.origem, 'r', 'PESSOA.rar'), JSON.stringify(dados)); return { ...x, logs, pasta: path.join(x.origem, 'r') }; };
+      const rel = path.join('r', 'PESSOA.rar');
+      const x = comRar({ bons: ['E\\a.xml', 'b.xml'], ruins: ['E\\nota ção.pdf'] });
+      await x.m.pedir(rel);
+      igual('estragado dentro: guarda o que saiu e não dá por falho', [ls(path.join(x.pasta, '_extraindo PESSOA')), x.avisos, x.prontos, Object.values(x.m._estado()).map(e => e.tentativas)], [['E', 'b.xml'], [], [], [1]]);
+      igual('diz o erro do programa', x.logs.some(t => /saíram 2 arquivos.*nota ção\.pdf - erro de soma/.test(t)), true);
+      await x.m.pedir(rel);
+      igual('nada novo na segunda: os outros entram na fila e o original é guardado', [ls(path.join(x.pasta, 'PESSOA')), x.prontos, fs.readFileSync(path.join(x.pasta, 'PESSOA', 'b.xml'), 'utf8'), fs.existsSync(path.join(x.origem, G.JA_EXTRAIDOS, rel)), x.m._estado()], [['E', 'b.xml'], [path.join('r', 'PESSOA')], 'vez 1', true, {}]);
+      igual('a lista do que não saiu, ao lado do original', fs.readFileSync(path.join(x.origem, G.JA_EXTRAIDOS, 'r', 'O que não saiu de PESSOA.rar.txt'), 'utf8'), '\ufeffE\\nota ção.pdf - erro de soma de verificação\r\n');
+      igual('um aviso só, e é de erro', [x.avisos.length, /^ERRO Extraiu PESSOA\.rar, menos o que está estragado \| 2 arquivos/.test(x.avisos[0])], [1, true]);
+      igual('pede as mensagens ao UnRAR', /-idq/.test(fs.readFileSync(path.join(x.pasta, 'PESSOA.rar.args'), 'utf8')), true);
+      const y = comRar({ bons: ['a.xml'], ruins: ['c.xml'], volta: ['c.xml'] });
+      await y.m.pedir(rel); await G.criar({ ...y.opc }).pedir(rel);
+      igual('foi só uma leitura que falhou: na segunda sai inteiro, sem aviso de erro', [ls(path.join(y.pasta, 'PESSOA')), y.avisos.filter(a => /^ERRO/.test(a)), fs.readFileSync(path.join(y.pasta, 'PESSOA', 'a.xml'), 'utf8')], [['a.xml', 'c.xml'], [], 'vez 1']);
+      const z = comRar({ bons: [], ruins: ['tudo.xml'] });
+      for (let i = 0; i < 7; i++) await z.m.pedir(rel);
+      igual('não saiu nada: tenta 5 vezes, desiste, o original fica', [fs.existsSync(path.join(z.pasta, 'PESSOA.rar')), z.avisos.length, /UnRAR: tudo\.xml.* tar: /.test(z.avisos[0])], [true, 6, true]);
+      // a FABIANA desistida pela regra antiga: volta a tentar
+      const w = comRar({ bons: ['a.xml'] }), st = fs.statSync(path.join(w.pasta, 'PESSOA.rar'));
+      fs.writeFileSync(path.join(w.controle, 'compactados-grandes.json'), JSON.stringify({ [rel + '|' + st.size + '|' + Math.round(st.mtimeMs)]: { tentativas: 5, desistiu: true, aviso: 'desistiu', erro: 'x' } }));
+      await G.criar(w.opc).pedir(rel);
+      igual('desistido pela regra antiga: tenta de novo', ls(path.join(w.pasta, 'PESSOA')), ['a.xml']);
+    }
   } finally { fs.rmSync(sb, { recursive: true, force: true }); }
   console.log((falhas ? falhas + ' FALHA(S) em ' : 'ok: ') + total + ' testes');
   process.exit(falhas ? 1 : 0);
