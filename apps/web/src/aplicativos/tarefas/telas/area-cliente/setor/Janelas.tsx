@@ -124,15 +124,18 @@ const reais = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 
 /** A destinação das notas de entrada: o que o cliente marcou em cada nota, com o valor e os itens. */
 function Destinos({ d }: { d: NonNullable<ReturnType<typeof useArquivoAberto>['destinos']> }) {
   const totais = ac.DESTINOS_DA_NOTA.map(x => ({ rotulo: x.rotulo, valor: d.linhas.filter(l => l.destino === x.rotulo).reduce((s, l) => s + l.valor, 0) })).filter(t => t.valor > 0);
+  // o que o cliente não recebeu, à parte dos destinos (30/12/2026: "coloca algo de nao recebi tambem")
+  const naoVeio = d.linhas.filter(l => l.destino === ac.ROTULO_NAO_RECEBIDA);
   return (
     <>
-      <p className="hint">{d.prontas} de {d.notas} {d.notas === 1 ? 'nota' : 'notas'} com destino · {totais.map(t => t.rotulo + ' R$ ' + reais(t.valor)).join(' · ')}</p>
+      <p className="hint">{d.prontas} de {d.notas} {d.notas === 1 ? 'nota' : 'notas'} com destino{totais.map(t => ' · ' + t.rotulo + ' R$ ' + reais(t.valor)).join('')}</p>
+      {naoVeio.length > 0 && <p><b>Não recebida R$ {reais(naoVeio.reduce((s, l) => s + l.valor, 0))}</b> · o cliente diz que não chegou, não lançar como entrada</p>}
       <div className="table-wrap">
         <table className="table-compact setor-destinos">
           <thead><tr><th>Nota</th><th>Fornecedor</th><th>Destino</th><th>Itens</th><th className="num">Valor</th></tr></thead>
           <tbody>
             {d.linhas.map((l, i) => (
-              <tr key={i}><td>{l.numero}<br /><span className="hint">{l.data.split('-').reverse().join('/')}</span></td><td>{l.fornecedor}</td><td><b>{l.destino}</b></td><td>{l.itens || 'A nota toda'}</td><td className="num">R$ {reais(l.valor)}</td></tr>
+              <tr key={i}><td>{l.numero}<br /><span className="hint">{l.data.split('-').reverse().join('/')}</span></td><td>{l.fornecedor}</td><td><b style={l.destino === ac.ROTULO_NAO_RECEBIDA ? { color: 'var(--warn)' } : undefined}>{l.destino}</b></td><td>{l.itens || 'A nota toda'}</td><td className="num">R$ {reais(l.valor)}</td></tr>
             ))}
           </tbody>
         </table>

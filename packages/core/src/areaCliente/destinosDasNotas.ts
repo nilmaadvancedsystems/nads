@@ -10,14 +10,21 @@ import { danfeDoXml } from '../tarefas/sieg/danfe';
 import type { NotasSieg } from '../tarefas/sieg';
 import { prefixoDaRelacao } from './relacaoDeDocumentos';
 
-export type DestinoDaNota = 'revenda' | 'consumo' | 'servico' | 'industrializacao';
+/** 'naoRecebida' não é destino da mercadoria: é o que não chegou (30/12/2026: "coloca algo de nao recebi tambem"). Desconta do saldo e fecha a
+ *  nota como os outros, mas soma à parte, e a equipe lê "Não recebida", para o Fiscal não lançar como entrada. */
+export type DestinoDaNota = 'revenda' | 'consumo' | 'servico' | 'industrializacao' | 'naoRecebida';
 export const DESTINOS_DA_NOTA: readonly { id: DestinoDaNota; rotulo: string }[] = [
   { id: 'revenda', rotulo: 'Revenda' },
   { id: 'consumo', rotulo: 'Consumo' },
   { id: 'servico', rotulo: 'Serviço' },
   { id: 'industrializacao', rotulo: 'Industrialização' },
 ];
-export const rotuloDoDestino = (d: string): string => DESTINOS_DA_NOTA.find(x => x.id === d)?.rotulo ?? '';
+export const NAO_RECEBIDA = 'naoRecebida';
+/** como a equipe lê (areaClienteRecebidos.destinos) */
+export const ROTULO_NAO_RECEBIDA = 'Não recebida';
+/** O que o cliente escolhe em cada parte da nota: os destinos e o "Não recebi". */
+export const OPCOES_DA_NOTA: readonly { id: DestinoDaNota; rotulo: string }[] = [...DESTINOS_DA_NOTA, { id: NAO_RECEBIDA, rotulo: 'Não recebi' }];
+export const rotuloDoDestino = (d: string): string => OPCOES_DA_NOTA.find(x => x.id === d)?.rotulo ?? '';
 
 /** `quantidade` 0 = a nota não diz; ausente = o produto foi lido antes de a quantidade existir (o robô lê de novo). */
 export interface ItemDaEntrada { nome: string; valor: number; quantidade?: number; unidade?: string }
@@ -95,9 +102,12 @@ export function valorDosItens(nota: NotaDeEntrada, partes: readonly Destinacao[]
   if (livres.every(levaTudo)) return falta;
   return Math.min(falta, itens.reduce((s, i) => s + centavos(valorDoItem(nota, partes, i, quantidades[i])), 0) / 100);
 }
-/** O que o item custa na quantidade dada (sem ela, no que ainda resta dele). */
-export function valorDoItem(nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly Destinacao[], i: number, escolhida?: number): number {
-  const { valor = 0, quantidade = 0 } = nota.itens[i] ?? {};
+/** O que o item custa na quantidade dada (sem ela, no que ainda resta dele). Quando os produtos somam mais que a nota (desconto no total),
+ *  cada um entra na proporção dela: sem isso, os primeiros levariam o valor todo e sobraria item sem valor. */
+export function valorDoItem(nota: Pick<NotaDeEntrada, 'itens'> & { valor?: number }, partes: readonly Destinacao[], i: number, escolhida?: number): number {
+  const { valor: cheio = 0, quantidade = 0 } = nota.itens[i] ?? {};
+  const soma = nota.itens.reduce((s, x) => s + centavos(x.valor), 0);
+  const valor = nota.valor && soma > centavos(nota.valor) ? cheio * centavos(nota.valor) / soma : cheio;
   const q = escolhida ?? quantidadeLivre(nota, partes, i);
   return centavos(quantidade && q ? valor * Math.min(1, q / quantidade) : escolhida === undefined ? valor : 0) / 100;
 }
@@ -116,10 +126,104 @@ export function erroDaDestinacao(nota: NotaDeEntrada, partes: readonly Destinaca
   if (!(centavos(nova.valor) > 0)) return 'Informe o valor.';
   const falta = faltaDestinar(nota, partes);
   if (centavos(nova.valor) > centavos(falta)) return 'O valor passa do que falta desta nota, R$ ' + falta.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '.';
+  const sobra = nova.itens.length && centavos(nova.valor) === centavos(falta) ? itensQueFaltam(nota, [...partes, { ...nova, destino: nova.destino as DestinoDaNota, itens: [...nova.itens] }])[0] : undefined;
+  if (sobra) return 'Este valor fecha a nota, mas ainda falta destinar ' + (sobra.quantidade ? sobra.quantidade + ' de ' : '') + nota.itens[sobra.i].nome + '. Mande junto, ou diminua o valor.';
   if (!divideANota(nota, partes, nova.valor)) return '';
   if (!nota.itens.length) return 'Os itens desta nota ainda estão chegando. Por enquanto, dê um destino só para o valor todo.';
   if (!nova.itens.length || (nota.itens.length > 1 && !partes.length && nova.itens.length === nota.itens.length && !quantidadesParciais(nota, nova.itens, nova.quantidades))) return 'Com mais de um destino, marque quais itens vão para este.';
   return '';
+}
+
+// ---------- o saldo e o fechamento (30/12/2026: "meio que descontando no saldo que tem da nota... e entregando um total no final e
+// fechando no final, para nao faltar info") ----------
+
+/** O menos e o mais: de uma em uma, parando no número inteiro (2,5 → 2 → 1 → 0) e sem passar do que resta. */
+export const passoDaQuantidade = (atual: number, livre: number, sentido: 1 | -1): number => {
+  const q = milesimos(atual) / 1000;
+  return sentido > 0 ? Math.min(livre, Math.floor(q) + 1) : Math.max(0, Math.ceil(q) - 1);
+};
+
+/** Quanto do item vai nesta parte; null quando não dá para dizer: a nota não traz a quantidade, ou o item foi dividido só pelo valor, antes de
+ *  a quantidade existir (cada parte diria o item inteiro). */
+export function quantidadeDaParte(nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly Destinacao[], p: Destinacao, i: number): number | null {
+  const total = nota.itens[i]?.quantidade;
+  if (!total) return null;
+  return p.quantidades?.[i] ?? (partes.some(o => o !== p && o.itens.includes(i)) ? null : total);
+}
+
+/** Uma parte por destino, na ordem em que apareceram e o não recebido por último: a mesma destinação em duas vezes vira uma só, com o valor e as quantidades somados. */
+export function porDestino(nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly Destinacao[]): Destinacao[] {
+  const destinos = [...new Set(partes.map(p => p.destino))].sort((a, b) => Number(a === NAO_RECEBIDA) - Number(b === NAO_RECEBIDA));
+  return destinos.map(destino => {
+    const dele = partes.filter(p => p.destino === destino);
+    if (dele.length === 1) return dele[0];
+    const itens = [...new Set(dele.flatMap(p => p.itens))].sort((a, b) => a - b);
+    const quantidades = quantidadesParciais(nota, itens, Object.fromEntries(itens.map(i =>
+      [i, dele.filter(p => p.itens.includes(i)).reduce((s, p) => s + milesimos(p.quantidades?.[i] ?? nota.itens[i]?.quantidade ?? 0), 0) / 1000])));
+    return { destino, valor: dele.reduce((s, p) => s + centavos(p.valor), 0) / 100, itens, ...(quantidades ? { quantidades } : {}) };
+  });
+}
+
+/** '28 un', '24 un, 2,5 kg'; '' quando falta a quantidade de algum ou são unidades demais para somar. */
+function somaDasQuantidades(xs: readonly { item: ItemDaEntrada | undefined; quantidade: number | null | undefined }[]): string {
+  const porUnidade = new Map<string, number>();
+  for (const { item, quantidade } of xs) {
+    if (quantidade === null || quantidade === undefined || !item?.quantidade) return '';
+    const u = (item.unidade ?? '').toLowerCase();
+    porUnidade.set(u, (porUnidade.get(u) ?? 0) + milesimos(quantidade));
+  }
+  return porUnidade.size > 2 ? '' : [...porUnidade].filter(([, q]) => q > 0).map(([u, q]) => ((q / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' ' + u).trim()).join(', ');
+}
+/** A quantidade da nota inteira. */
+export const quantidadeDaNota = (nota: Pick<NotaDeEntrada, 'itens'>): string => somaDasQuantidades(nota.itens.map(item => ({ item, quantidade: item.quantidade })));
+/** A quantidade de um destino, somada; a parte sem itens é a nota inteira. */
+export const quantidadeDoDestino = (nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly Destinacao[], p: Destinacao): string =>
+  (p.itens.length ? somaDasQuantidades(p.itens.map(i => ({ item: nota.itens[i], quantidade: quantidadeDaParte(nota, partes, p, i) }))) : quantidadeDaNota(nota));
+
+/** Os itens que ainda não têm destino, com quanto falta de cada um ('' quando a nota não diz). */
+export function itensQueFaltam(nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly Destinacao[] = []): { i: number; quantidade: string }[] {
+  if (partes.some(p => !p.itens.length)) return [];
+  return itensLivres(nota, partes).map(i => ({ i, quantidade: quantidadeDoItem(nota.itens[i], quantidadeLivre(nota, partes, i) ?? 0) }));
+}
+
+export interface SaldoDaNota { /** quanto já tem destino e quanto falta, em reais */ foi: number; falta: number; /** o mesmo em quantidade, '' quando a nota não diz */ quantidadeQueFoi: string; quantidadeQueFalta: string; itens: { i: number; quantidade: string }[]; fechada: boolean }
+/** O fechamento da nota: o que já tem destino, o que falta e se fechou. O que foi salvo antes de a quantidade existir fecha pelo valor. */
+export function saldoDaNota(nota: NotaDeEntrada, partes: readonly Destinacao[] = []): SaldoDaNota {
+  const falta = faltaDestinar(nota, partes), itens = itensQueFaltam(nota, partes);
+  const livre = (i: number) => (itens.some(x => x.i === i) ? quantidadeLivre(nota, partes, i) : 0);
+  return {
+    foi: (centavos(nota.valor) - centavos(falta)) / 100, falta, itens,
+    quantidadeQueFoi: somaDasQuantidades(nota.itens.map((item, i) => ({ item, quantidade: item.quantidade ? (milesimos(item.quantidade) - milesimos(livre(i) ?? 0)) / 1000 : null }))),
+    quantidadeQueFalta: itens.length ? somaDasQuantidades(itens.map(({ i }) => ({ item: nota.itens[i], quantidade: livre(i) }))) : '',
+    fechada: notaDestinada(nota, partes) && (!itens.length || !partes.some(p => p.quantidades)),
+  };
+}
+
+/** Para onde o resto pode ir num clique. Só o valor (ou só a quantidade) sobrando, soma num destino que a nota já tem. */
+export const destinosDoResto = (nota: NotaDeEntrada, partes: readonly Destinacao[]): DestinoDaNota[] =>
+  OPCOES_DA_NOTA.map(d => d.id).filter(d => (faltaDestinar(nota, partes) > 0 && itensQueFaltam(nota, partes).length > 0) || partes.some(p => p.destino === d));
+/** A nota com tudo o que falta (os itens, a quantidade e o valor) neste destino. */
+export function fecharComOResto(nota: NotaDeEntrada, partes: readonly Destinacao[], destino: DestinoDaNota): Destinacao[] {
+  const itens = itensQueFaltam(nota, partes).map(x => x.i);
+  const quantidades = quantidadesParciais(nota, itens, Object.fromEntries(itens.map(i => [i, quantidadeLivre(nota, partes, i) ?? 0])));
+  return porDestino(nota, [...partes, { destino, valor: faltaDestinar(nota, partes), itens, ...(quantidades ? { quantidades } : {}) }]);
+}
+
+export interface ResumoDoMes { destinos: { destino: DestinoDaNota; notas: number; valor: number }[]; /** o que não chegou, à parte dos destinos */ naoRecebidas: { notas: number; valor: number }; total: number; semDestino: number; /** as chaves das notas que ainda não fecharam */ abertas: string[]; /** das abertas, as que já têm destino e ainda sobra */ comSaldo: { notas: string[]; valor: number } }
+/** O fim da lista: o mês por destino e o que ainda não fechou. */
+export function resumoDoMes({ notas, destinos }: EntradasDoMes): ResumoDoMes {
+  const partesDe = (n: NotaDeEntrada) => destinos[n.chave] ?? [];
+  const soma = (xs: number[]) => xs.reduce((s, v) => s + centavos(v), 0) / 100;
+  const em = (id: DestinoDaNota) => {
+    const com = notas.map(n => partesDe(n).filter(p => p.destino === id)).filter(ps => ps.length);
+    return { notas: com.length, valor: soma(com.flat().map(p => p.valor)) };
+  };
+  const abertas = notas.filter(n => !saldoDaNota(n, partesDe(n)).fechada), comSaldo = abertas.filter(n => partesDe(n).length);
+  return {
+    destinos: DESTINOS_DA_NOTA.map(({ id }) => ({ destino: id, ...em(id) })).filter(d => d.notas), naoRecebidas: em(NAO_RECEBIDA),
+    total: soma(notas.map(n => n.valor)), semDestino: soma(notas.map(n => faltaDestinar(n, partesDe(n)))),
+    abertas: abertas.map(n => n.chave), comSaldo: { notas: comSaldo.map(n => n.chave), valor: soma(comSaldo.map(n => faltaDestinar(n, partesDe(n)))) },
+  };
 }
 
 // ---------- o pedido que a tela manda ----------
@@ -127,13 +231,13 @@ export function erroDaDestinacao(nota: NotaDeEntrada, partes: readonly Destinaca
 export const TITULO_DO_PEDIDO_DE_DESTINO = 'DESTINO DAS NOTAS';
 /** o texto de um chamado tem até 4.000 letras na regra do banco */
 const MAIOR_TEXTO = 3900;
-const SIGLA: Record<DestinoDaNota, string> = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I' };
+const SIGLA: Record<DestinoDaNota, string> = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I', naoRecebida: 'N' };
 const DA_SIGLA = Object.fromEntries(Object.entries(SIGLA).map(([d, s]) => [s, d])) as Record<string, DestinoDaNota>;
 
 /** [0,1,2,5] → '0-2.5' */
 function emFaixas(itens: readonly number[]): string {
   const xs = [...new Set(itens)].sort((a, b) => a - b), partes: string[] = [];
-  for (let i = 0, j = 0; i < xs.length; i = j + 1) {
+  for (let i = 0, j: number; i < xs.length; i = j + 1) {
     for (j = i; xs[j + 1] === xs[j] + 1; j++);
     partes.push(j > i ? xs[i] + '-' + xs[j] : String(xs[i]));
   }
@@ -240,18 +344,18 @@ export const lerLinhaDeDestino = (x: Record<string, unknown> | null): LinhaDeDes
   return { fornecedor: t(x?.fornecedor), numero: t(x?.numero), data: t(x?.data), destino: t(x?.destino), valor: Number(x?.valor) || 0, itens: t(x?.itens) };
 };
 
-/** 'Arroz (6 de 10 un)'; o item inteiro vai com a quantidade toda, 'Arroz (10 un)'. */
-export function itemDaParte(nota: Pick<NotaDeEntrada, 'itens'>, p: Destinacao, i: number, nome = nota.itens[i]?.nome ?? ''): string {
+/** 'Arroz (6 de 10 un)'; o item inteiro vai com a quantidade toda, 'Arroz (10 un)'; o dividido só pelo valor, sem quantidade. */
+export function itemDaParte(nota: Pick<NotaDeEntrada, 'itens'>, partes: readonly Destinacao[], p: Destinacao, i: number, nome = nota.itens[i]?.nome ?? ''): string {
   const item = nota.itens[i], q = p.quantidades?.[i];
-  const texto = q ? q.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' de ' + quantidadeDoItem(item) : quantidadeDoItem(item);
+  const texto = quantidadeDaParte(nota, partes, p, i) === null ? '' : q ? q.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' de ' + quantidadeDoItem(item) : quantidadeDoItem(item);
   return nome + (texto ? ' (' + texto + ')' : '');
 }
 
 /** As linhas da equipe, na ordem das notas. Os itens vão pelo nome e pela quantidade; quando são todos os da nota, inteiros, "Todos os itens". */
 export function linhasDeDestino(e: EntradasDoMes): LinhaDeDestino[] {
-  return e.notas.flatMap(n => (e.destinos[n.chave] ?? []).map(p => ({
-    fornecedor: n.fornecedor, numero: n.numero, data: n.data, destino: rotuloDoDestino(p.destino), valor: p.valor,
-    itens: !p.itens.length ? '' : p.itens.length === n.itens.length && !p.quantidades ? 'Todos os itens' : p.itens.slice(0, 12).map(i => itemDaParte(n, p, i)).join(', ') + (p.itens.length > 12 ? ' e mais ' + (p.itens.length - 12) : ''),
+  return e.notas.flatMap(n => (e.destinos[n.chave] ?? []).map((p, _, partes) => ({
+    fornecedor: n.fornecedor, numero: n.numero, data: n.data, destino: p.destino === NAO_RECEBIDA ? ROTULO_NAO_RECEBIDA : rotuloDoDestino(p.destino), valor: p.valor,
+    itens: !p.itens.length ? '' : p.itens.length === n.itens.length && !p.quantidades ? 'Todos os itens' : p.itens.slice(0, 12).map(i => itemDaParte(n, partes, p, i)).join(', ') + (p.itens.length > 12 ? ' e mais ' + (p.itens.length - 12) : ''),
   })));
 }
 

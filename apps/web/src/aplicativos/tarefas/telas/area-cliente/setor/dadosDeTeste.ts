@@ -137,7 +137,8 @@ export function dadosDeTeste(cenario: CenarioDeTeste, agora: Date): DadosDeTeste
     { ...recebido(9101, ac.nomeDoDestinoDasNotas(mes), 'nota', ha(0, 5), { tamanho: 0, pastaDrive: '', arquivoDrive: '', notasDoMes: 3, notasDestinadas: 2, destinos: [
       { fornecedor: 'Distribuidora Central Ltda', numero: '700', data: mes + '-28', destino: 'Revenda', valor: 1240, itens: 'Camiseta básica' },
       { fornecedor: 'Distribuidora Central Ltda', numero: '700', data: mes + '-28', destino: 'Consumo', valor: 2021.9, itens: 'Calça jeans, Detergente neutro 5L' },
-      { fornecedor: 'Papelaria do Centro', numero: '701', data: mes + '-26', destino: 'Consumo', valor: 279.9, itens: '' },
+      { fornecedor: 'Papelaria do Centro', numero: '701', data: mes + '-26', destino: 'Consumo', valor: 199.9, itens: 'Papel A4 (5 de 7 cx)' },
+      { fornecedor: 'Papelaria do Centro', numero: '701', data: mes + '-26', destino: ac.ROTULO_NAO_RECEBIDA, valor: 80, itens: 'Papel A4 (2 de 7 cx)' },
     ] }), id: 'teste-destinos' },
     recebido(9101, daRelacao('saidas', 'notas de saida.zip'), 'nota', ha(0, 5)),
     recebido(9101, daRelacao('extrato-sicoob', 'extrato sicoob.pdf'), 'extrato', ha(0, 5)),
