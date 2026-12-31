@@ -7,7 +7,7 @@
 // apuração (o registro do robô; fica mesmo depois que o lote some). "Modelo do e-mail": o assunto e o texto
 // (config/envioFiscal), como o do DP › Envios.
 import { AgendarEnvio } from '../../janela/AgendarEnvio';
-import { BotaoAcao, BotaoIcone, CampoArquivos, ConfigLinha, ConfigSecao, Esqueleto, Icone, LogoEcontador, LogoGmail, LogoSciReport, LogoWhatsApp, MenuSuspenso, Segmentado, SeletorMes } from '@nads/ui';
+import { BotaoAcao, BotaoIcone, CampoArquivos, ConfigLinha, ConfigSecao, Esqueleto, Icone, LogoEcontador, LogoGmail, LogoSciReport, LogoWhatsApp, MenuSuspenso, Segmentado, SeletorMes, Vazio } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { fraseDoSciReport, type GuiaDoLote, type ViaDaGuia } from '../../../dados/loteFiscal';
 import { JanelaLateral } from '../../janela/JanelaLateral';
@@ -249,7 +249,7 @@ function JaNaPasta({ vm, criado }: { vm: VmEnvioDeGuias; criado: () => void }) {
   return (
     <div className="card">
       <div className="dp-lote-topo">
-        <h3>Guias já na pasta do Drive</h3>
+        <h3>Já na pasta do Drive</h3>
         <span className="tarefas-barra-espaco" />
         {p.guias.length > 0 && (
           <BotaoAcao carregando={p.criando} textoCarregando="Criando…" disabled={!p.marcadas} onClick={() => { void p.criarLote().then(ok => { if (ok) criado(); }); }}>
@@ -280,7 +280,7 @@ function JaNaPasta({ vm, criado }: { vm: VmEnvioDeGuias; criado: () => void }) {
 
 export function JanelaDasGuias({ regime, competencia, fechar }: { regime: RegimeDoRelatorio; competencia: string; fechar: () => void }) {
   const vm = useEnvioDeGuias(regime, competencia);
-  const [topico, setTopico] = useState<'enviar' | 'pasta' | 'enviados' | 'modelo'>('enviar');
+  const [topico, setTopico] = useState<'enviar' | 'enviados' | 'modelo'>('enviar');
   // as guias de baixo vão para o lote aberto (lido, antes do disparo; 05/11/2026) ou, se a pessoa escolher, para um lote novo
   const [loteNovo, setLoteNovo] = useState(false);
   const noLote = vm.podeAdicionar && !loteNovo;
@@ -301,7 +301,7 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
     <div className="dp-lote-subir" onDragOver={ev => ev.preventDefault()} onDrop={ev => { ev.preventDefault(); if (!vm.subindo) soltar(Array.from(ev.dataTransfer.files)); }}>
       {vm.subindo
         ? <p className="hint">Subindo {vm.subindo.feitos} de {vm.subindo.total}…</p>
-        : <CampoArquivos id="fiscal-guias-arquivos" aceitar=".pdf" rotulo={quantas ? 'Escolher mais guias (PDF)' : 'Arraste as guias (PDF) para cá ou escolha'} onEscolher={soltar} />}
+        : <CampoArquivos id="fiscal-guias-arquivos" aceitar=".pdf" rotulo={quantas ? 'Escolher mais guias (PDF)' : !lote ? 'Escolher os PDFs no computador' : 'Arraste as guias (PDF) para cá ou escolha'} onEscolher={soltar} />}
       {quantas > 0 && !vm.subindo && (
         <>
           <ul className="dp-lote-lista">
@@ -326,67 +326,73 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
     ? vm.envio || (lote.status === 'disparar' || lote.status === 'disparando' ? 'O robô está enviando os e-mails e pondo os impressos na rota…' : 'O robô está lendo as guias (' + (lote.lidos || 0) + ' de ' + lote.total + ')…')
     : lote.status === 'erro' ? 'O robô não conseguiu terminar este lote.' + (vm.podeLerDeNovo ? ' Peça a leitura de novo, ou exclua e suba as guias outra vez.' : lote.disparadoPor ? ' Confira em "Enviados" quem já recebeu.' : ' Exclua o lote e suba as guias de novo.')
     : prontos.length + (prontos.length === 1 ? ' cliente pronto' : ' clientes prontos') + (vm.faltam.length ? ' · ' + vm.faltam.length + ' para você escolher' : '') + (fora ? ' · ' + fora + ' fora' : '') + '. Fica aqui por 3 dias até você disparar ou excluir.';
+  // a pasta do Drive deixou de ser uma aba (31/12/2026, "refaz completamente"): é outro jeito de começar um lote, na mesma tela
+  const [pastaAberta, setPastaAberta] = useState(false);
+  const naPasta = vm.pasta.guias.length;
+  const guiasProntas = prontos.reduce((n, g) => n + g.arquivos.length, 0);
   return (
     <JanelaLateral rotulo="Enviar guias" topico={topico} mudar={setTopico} fechar={fechar} classe="fgts-janela guias-janela"
       topicos={[
         { id: 'enviar', rotulo: 'Para enviar', icone: 'aviao', contador: vm.paraDisparar },
-        // as guias já arquivadas no Drive (17/11/2026, ficha E15)
-        { id: 'pasta', rotulo: 'Já na pasta', icone: 'pastaAberta', contador: vm.pasta.guias.length },
         { id: 'enviados', rotulo: 'Enviados', icone: 'check', contador: vm.enviados.length },
         { id: 'modelo', rotulo: 'Modelo do e-mail', icone: 'envelope' },
       ]}
-      resumo={<div className="usuario-quem"><b>Fiscal › {vm.grupo.rotulo}</b><span className="fraco">Guias do mês ao cliente</span></div>}>
-      {topico === 'modelo' ? <Modelo vm={vm} /> : topico === 'enviados' ? <Enviados vm={vm} /> : topico === 'pasta' ? <JaNaPasta vm={vm} criado={() => setTopico('enviar')} /> : (
+      resumo={<div className="usuario-quem"><b>Fiscal › {vm.grupo.rotulo}</b><span className="fraco">Guias do mês ao cliente</span></div>}
+      // o Agendar e o Disparar ficam presos embaixo, sempre à vista, com a conta do que vai (31/12/2026)
+      pe={topico === 'enviar' && lote && mexe && !andando ? (
+        <>
+          <span className="fraco guias-pe-conta">{prontos.length ? prontos.length + (prontos.length === 1 ? ' cliente' : ' clientes') + ' · ' + guiasProntas + (guiasProntas === 1 ? ' guia' : ' guias') : 'Nenhum cliente pronto'}{vm.faltam.length ? ' · ' + vm.faltam.length + (vm.faltam.length === 1 ? ' guia espera você' : ' guias esperam você') : ''}</span>
+          {/* o envio agendado (17/11/2026, ficha E17): o dia e a hora, e o robô só dispara depois */}
+          <AgendarEnvio desabilitado={!vm.paraDisparar || vm.disparando} agendar={(data, hora) => void vm.disparar({ data, hora })} />
+          <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.paraDisparar} onClick={() => void vm.disparar()}>
+            <Icone nome="aviao" width={16} height={16} />Disparar
+          </BotaoAcao>
+        </>
+      ) : undefined}>
+      {topico === 'modelo' ? <Modelo vm={vm} /> : topico === 'enviados' ? <Enviados vm={vm} /> : (
         <>
           {vm.carregando ? <Esqueleto linhas={4} /> : !lote ? (
-            // sem lote: só o subir, grande, com a explicação
-            <div className="card">
-              <h3>Subir as guias</h3>
-              {subir}
-              <p className="hint dp-lote-texto">O robô lê cada guia: o cliente pelo CNPJ, o valor e o mês da apuração. Os tipos vêm do regime da empresa: {vm.tiposPorGrupo.map(g => g.rotulo + ' (' + g.tipos.join(', ') + ')').join(' ou ')}. Nada sai antes de você disparar.</p>
-            </div>
+            <>
+              {/* sem lote: a tela é o lugar de soltar as guias, com pouco texto; os tipos de cada regime saíram daqui (estão no
+                  menu Tipo de cada guia) */}
+              <div className="guias-inicio" onDragOver={ev => ev.preventDefault()} onDrop={ev => { ev.preventDefault(); if (!vm.subindo) soltar(Array.from(ev.dataTransfer.files)); }}>
+                <Vazio icone="upload" titulo="Suba as guias do mês" texto="Arraste os PDFs para cá ou escolha no computador. O robô lê o cliente, o valor e o mês de cada guia. Nada sai antes de você disparar." />
+                {subir}
+              </div>
+              {naPasta > 0 && <JaNaPasta vm={vm} criado={() => setPastaAberta(false)} />}
+            </>
           ) : (
             <>
-              {/* o lote aberto: o andamento, o Excluir e o Disparar em cima, e os clientes prontos numa tabela */}
-              <div className="card">
-                <div className="dp-lote-topo">
-                  <h3>Lote de {hora(lote.criadoEm)}</h3>
-                  {s && <span className={s.classe}>{s.rotulo}</span>}
-                  <span className="tarefas-barra-espaco" />
-                  {vm.paraEnviar.length > 1 && (
-                    <MenuSuspenso rotulo={'Outros lotes · ' + (vm.paraEnviar.length - 1)} className="btn btn-ghost" titulo="Lotes para enviar" direita
-                      itens={vm.paraEnviar.slice(0, 10).map(l => ({ rotulo: hora(l.criadoEm) + ' · ' + l.total + (l.total === 1 ? ' guia' : ' guias') + ' · ' + (STATUS_DO_LOTE[l.status]?.rotulo || l.status), marcado: l.id === lote.id, onClick: () => vm.escolherLote(l.id) }))} />
-                  )}
-                  {/* só o ícone (31/12/2026): com o texto, eram dois botões vermelhos lado a lado e o Agendar caía para a linha de baixo */}
-                  {vm.podeExcluir && <BotaoIcone icone="lixeira" titulo="Excluir este lote" onClick={() => void vm.excluirLote()} />}
-                  {!!vm.parado?.chegaram && (
-                    <button type="button" className="btn btn-primary" onClick={() => void vm.seguirComAsQueChegaram()}>Seguir com as que chegaram · {vm.parado.chegaram}</button>
-                  )}
-                  {vm.podeLerDeNovo && (
-                    <button type="button" className="btn btn-primary" onClick={() => void vm.lerDeNovo()}>Ler de novo</button>
-                  )}
-                  {mexe && (<>
-                    {/* o envio agendado (17/11/2026, ficha E17): o dia e a hora, e o robô só dispara depois */}
-                    <AgendarEnvio desabilitado={!vm.paraDisparar || vm.disparando} agendar={(data, hora) => void vm.disparar({ data, hora })} />
-                    <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.paraDisparar} onClick={() => void vm.disparar()}>
-                      <Icone nome="aviao" width={16} height={16} />Disparar{vm.paraDisparar ? ' · ' + vm.paraDisparar + (vm.paraDisparar === 1 ? ' cliente' : ' clientes') : ''}
-                    </BotaoAcao></>
-                  )}
+              {/* o lote aberto: o que é, como está e o Excluir; os clientes embaixo e o Disparar no pé da janela */}
+              <div className="guias-lote-topo">
+                <div className="guias-lote-quem">
+                  <h3>Lote de {hora(lote.criadoEm)} {s && <span className={s.classe}>{s.rotulo}</span>}</h3>
+                  {andamento && <span className="fraco">{andamento}</span>}
                 </div>
-                {vm.agendado && (
-                  <p className="hint"><span className="badge badge-info">Agendado</span> Sai {vm.agendado}, na primeira vez que o robô passar depois dessa hora. <button type="button" className="btn btn-ghost" onClick={() => void vm.cancelarAgendamento()}>Cancelar agendamento</button></p>
+                {vm.paraEnviar.length > 1 && (
+                  <MenuSuspenso rotulo={'Outros lotes · ' + (vm.paraEnviar.length - 1)} className="btn btn-ghost" titulo="Lotes para enviar" direita
+                    itens={vm.paraEnviar.slice(0, 10).map(l => ({ rotulo: hora(l.criadoEm) + ' · ' + l.total + (l.total === 1 ? ' guia' : ' guias') + ' · ' + (STATUS_DO_LOTE[l.status]?.rotulo || l.status), marcado: l.id === lote.id, onClick: () => vm.escolherLote(l.id) }))} />
                 )}
-                {andando && !vm.agendado && !vm.parado && (
-                  <span className="tarefas-barra fgts-barra dp-lote-barra" role="progressbar" aria-valuemin={0} aria-valuemax={lote.total} aria-valuenow={lote.lidos} aria-label="Guias lidas">
-                    <span style={{ width: (lote.status === 'lendo' ? Math.max(5, (lote.lidos / Math.max(1, lote.total)) * 100) : lote.status === 'pendente' ? 3 : 100) + '%' }} />
-                  </span>
+                {!!vm.parado?.chegaram && (
+                  <button type="button" className="btn btn-primary" onClick={() => void vm.seguirComAsQueChegaram()}>Seguir com as que chegaram · {vm.parado.chegaram}</button>
                 )}
-                {lote.erro && <p className="fgts-pedido-erro dp-lote-texto">{lote.erro}</p>}
-                {vm.parado && <p className="fgts-pedido-erro dp-lote-texto" role="alert">{vm.parado.texto}</p>}
-                {andamento && <p className="hint dp-lote-texto">{andamento}</p>}
-                {!andando && prontos.length > 0 && <ListaDosProntos vm={vm} grupos={prontos} mexe={mexe} />}
+                {vm.podeLerDeNovo && (
+                  <button type="button" className="btn btn-primary" onClick={() => void vm.lerDeNovo()}>Ler de novo</button>
+                )}
+                {vm.podeExcluir && <BotaoIcone icone="lixeira" titulo="Excluir este lote" onClick={() => void vm.excluirLote()} />}
               </div>
+              {vm.agendado && (
+                <p className="hint"><span className="badge badge-info">Agendado</span> Sai {vm.agendado}, na primeira vez que o robô passar depois dessa hora. <button type="button" className="btn btn-ghost" onClick={() => void vm.cancelarAgendamento()}>Cancelar agendamento</button></p>
+              )}
+              {andando && !vm.agendado && !vm.parado && (
+                <span className="tarefas-barra fgts-barra" role="progressbar" aria-valuemin={0} aria-valuemax={lote.total} aria-valuenow={lote.lidos} aria-label="Guias lidas">
+                  <span style={{ width: (lote.status === 'lendo' ? Math.max(5, (lote.lidos / Math.max(1, lote.total)) * 100) : lote.status === 'pendente' ? 3 : 100) + '%' }} />
+                </span>
+              )}
+              {lote.erro && <p className="fgts-pedido-erro">{lote.erro}</p>}
+              {vm.parado && <p className="fgts-pedido-erro" role="alert">{vm.parado.texto}</p>}
 
+              {/* primeiro o que trava: as guias que o robô não soube de quem são */}
               {vm.faltam.length > 0 && (
                 <div className="card">
                   <h3>Precisam de você · {vm.faltam.length}</h3>
@@ -414,6 +420,14 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                 </div>
               )}
 
+
+              {!andando && prontos.length > 0 && (
+                <div className="card">
+                  <h3>Prontos para enviar · {prontos.length}</h3>
+                  <ListaDosProntos vm={vm} grupos={prontos} mexe={mexe} />
+                </div>
+              )}
+
               {fora > 0 && (
                 <div className="card">
                   <h3>Fora do lote · {fora}</h3>
@@ -436,17 +450,21 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                 </div>
               )}
 
-              {/* mais guias: no mesmo lote, enquanto não disparou (05/11/2026); senão, ou se a pessoa escolher, outro lote */}
+
+              {/* mais guias: no mesmo lote, enquanto não disparou (05/11/2026); senão, ou se a pessoa escolher, outro lote. Do
+                  computador ou da pasta do Drive, na mesma faixa */}
               <div className="card">
                 <h3>{noLote ? 'Pôr mais guias neste lote' : 'Subir outro lote'}</h3>
                 {subir}
-                {vm.podeAdicionar && (
+                {(vm.podeAdicionar || naPasta > 0) && (
                   <p className="hint dp-lote-texto">
-                    {noLote ? 'O robô lê só as novas, e elas entram na lista de cima. ' : 'As guias vão para um lote separado. '}
-                    <button type="button" className="link-btn" onClick={() => setLoteNovo(!loteNovo)}>{noLote ? 'Subir num lote novo' : 'Pôr neste lote'}</button>
+                    {vm.podeAdicionar && <>{noLote ? 'O robô lê só as novas, e elas entram na lista de cima. ' : 'As guias vão para um lote separado. '}
+                      <button type="button" className="link-btn" onClick={() => setLoteNovo(!loteNovo)}>{noLote ? 'Subir num lote novo' : 'Pôr neste lote'}</button></>}
+                    {naPasta > 0 && <>{vm.podeAdicionar && ' · '}<button type="button" className="link-btn" onClick={() => setPastaAberta(!pastaAberta)}>{pastaAberta ? 'Esconder as da pasta do Drive' : naPasta + (naPasta === 1 ? ' guia já na pasta do Drive' : ' guias já na pasta do Drive')}</button></>}
                   </p>
                 )}
               </div>
+              {pastaAberta && naPasta > 0 && <JaNaPasta vm={vm} criado={() => setPastaAberta(false)} />}
             </>
           )}
         </>

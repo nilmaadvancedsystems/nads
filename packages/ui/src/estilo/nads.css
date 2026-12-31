@@ -3506,6 +3506,21 @@ html.tabelas-compactas thead th{padding-top:6px;padding-bottom:6px;}
 .guias-linha{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:12px;padding:4px 0 4px 12px;border-left:2px solid var(--border);font-size:var(--fs-13);}
 .guias-linha-nome{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0;}
 .guias-linha-valor{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+/* Enviar guias sem lote (31/12/2026): a tela inteira recebe as guias soltas; a explicação e o escolher no meio */
+.guias-inicio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:300px;border:1px dashed var(--border-strong);border-radius:12px;padding:16px;}
+.guias-inicio .dp-lote-subir{width:min(360px,100%);padding:0;}
+.guias-inicio .file-picker{justify-content:center;}
+.guias-inicio .file-picker-name{flex:none;}
+.guias-inicio .gh-blank{padding-top:8px;padding-bottom:12px;}
+/* o lote aberto: o título, o estado e o andamento numa faixa sem cartão; a conta e os botões no pé da janela */
+.guias-lote-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;}
+.guias-lote-quem{display:flex;flex-direction:column;gap:2px;flex:1 1 280px;min-width:0;}
+.guias-lote-quem h3{margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-16);}
+.guias-lote-quem > span{font-size:var(--fs-13);}
+.guias-janela .usuario-pe{flex-wrap:wrap;justify-content:flex-end;}
+.guias-pe-conta{flex:1 1 200px;font-size:var(--fs-13);}
+.guias-janela .pessoal-rola > .tarefas-barra.fgts-barra{display:block;margin:0 0 14px;}
+.guias-inicio + .card{margin-top:16px;}
 .guias-linha.guias-linha-so-nome{grid-template-columns:minmax(0,1fr);}
 .guias-linha-nome .link-btn{text-align:left;overflow-wrap:anywhere;}
 .guias-linha-marca{display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0;}
