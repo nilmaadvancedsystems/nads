@@ -860,6 +860,8 @@ async function decidirUm(nome, rel, buffer, ctx, pronta) {
     : ctx.manual && ctx.manual[rel] ? require('./arquivador-manual').decidirManual(entrada, ctx, ctx.manual[rel]) : semArquivarSemLeitura(entrada, R.decidir(entrada, ctx));
   // a migração (23/10/2026): o que o conteúdo não decidiu, a pasta de origem pode decidir (o mapa da migração)
   if (!(ctx.manual && ctx.manual[rel]) && d.acao === 'NAO_IDENTIFICADO') { try { const m = require('./arquivador-migracao').decidir(entrada, ctx, d); if (m) d = m; } catch (e) { d.evidencias = (d.evidencias || []).concat('mapa da migração: ' + e.message); } }
+  // a pasta de trabalho do escritório (31/12/2026): a conferência fiscal, as notas, as guias e as contas do mês que nem o conteúdo nem o mapa decidiram
+  if (!(ctx.manual && ctx.manual[rel]) && d.acao === 'NAO_IDENTIFICADO') { try { d = require('./arquivador-pasta-de-trabalho').decidir(entrada, ctx, d) || d; } catch (e) { d.evidencias = (d.evidencias || []).concat('pasta de trabalho: ' + e.message); } }
   // a leva única dos NÃO IDENTIFICADOS (22/12/2026): sem tipo e com o cliente certo, CONTÁBIL\OUTROS DOCUMENTOS\ANO
   if (ctx.ultimoRecurso && d.acao === 'NAO_IDENTIFICADO' && !(ctx.manual && ctx.manual[rel])) d = R.ultimoRecurso(entrada, ctx, d) || d;
   // (28/12/2026) o produtor rural que não está no Cadastro: a pasta só deles, fora das pastas de cliente
@@ -1261,7 +1263,7 @@ function arquivosDosNaoIdentificados(pastaNi) {
  */
 function versaoDasRegras() {
   const h = require('crypto').createHash('sha256');
-  for (const f of ['arquivador-regras.js', 'arquivador-novo.js', 'arquivador-migracao.js']) { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) { /* segue */ } }
+  for (const f of ['arquivador-regras.js', 'arquivador-novo.js', 'arquivador-migracao.js', 'arquivador-pasta-de-trabalho.js']) { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) { /* segue */ } }
   return h.digest('hex').slice(0, 16);
 }
 /** Por onde cada documento sairia: chave (índice), sieg, hello (544/545/564), outros, ja, ou o motivo de ficar. */

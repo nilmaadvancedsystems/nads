@@ -841,15 +841,17 @@ function classificarRetEventoQuebrado(texto) {
   return { tipo, sub: 'EVENTOS', nome: diaIso(d) + ' - ' + nomeEvento(desc) + ' ' + tipo + ' ' + numChave(ch) + '.xml', emit: emitChave, partes: emitChave, evento: true, data: d, chave: ch, nomes: {}, quebrado: true, cancelamento: g('tpEvento') === '110111' };
 }
 /** NFS-e do layout <notas><nfse> (SINTESE, Divisa Alegre e outros; B3b, 29/10/2026): o arquivo é a exportação do mês, com uma ou mais notas do mesmo prestador. */
+// (31/12/2026) e o <tcListaNFse><Nfse> do sistema da prefeitura de Taiobeiras (el.com.br): a mesma coisa, com outros nomes de campo
 function classificarNotasNfse(raiz) {
-  const lista = raiz.filhos.filter(f => f.tag === 'nfse');
+  const el = raiz.tag === 'tcListaNFse';
+  const lista = raiz.filhos.filter(f => f.tag === (el ? 'Nfse' : 'nfse'));
   if (!lista.length || lista.length !== raiz.filhos.length) return null;
   const itens = [];
   for (const n of lista) {
-    const num = txt(n, 'numero'), d = txt(n, 'dataEmissao');
-    const prest = limparDocumento(txt(n, 'prestadorServico/cnpj', 'prestadorServico/cpfCnpj') || '');
+    const num = el ? txt(n, 'IdentificacaoNfse/Numero') : txt(n, 'numero'), d = el ? txt(n, 'DataEmissao') : txt(n, 'dataEmissao');
+    const prest = limparDocumento((el ? txt(n, 'DadosPrestador/IdentificacaoPrestador/CpfCnpj') : txt(n, 'prestadorServico/cnpj', 'prestadorServico/cpfCnpj')) || '');
     if (!num || !/^\d+$/.test(num) || !mesAnoIso(d) || !(prest.length === 14 || prest.length === 11)) return null;
-    itens.push({ num: +num, data: d, prest, toma: limparDocumento(txt(n, 'tomadorServico/cpfCnpj', 'tomadorServico/cnpj', 'tomadorServico/cpf') || '') });
+    itens.push({ num: +num, data: d, prest, toma: limparDocumento((el ? txt(n, 'DadosTomador/IdentificacaoTomador/CpfCnpj') : txt(n, 'tomadorServico/cpfCnpj', 'tomadorServico/cnpj', 'tomadorServico/cpf')) || '') });
   }
   // um prestador só e um mês só; senão não é a exportação de um cliente num mês, e fica para olhar
   if (new Set(itens.map(i => i.prest)).size !== 1 || new Set(itens.map(i => mesAnoIso(i.data))).size !== 1) return null;
@@ -860,7 +862,7 @@ function classificarNotasNfse(raiz) {
 }
 function _classificarXml(raiz) {
   const tag = raiz.tag;
-  if (tag === 'notas') return classificarNotasNfse(raiz);
+  if (tag === 'notas' || tag === 'tcListaNFse') return classificarNotasNfse(raiz);
   // a inutilização de numeração (Vitor, 23/10/2026): o XML do cliente (o emitente), em <XML>\<modelo>\INUTILIZAÇÕES
   if (/^(procInut|inut|retInut)(NFe|CTe)$/.test(tag)) {
     const pedido = primeiro(raiz, 'inutNFe') || primeiro(raiz, 'inutCTe') || (/^inut/.test(tag) ? raiz : null);
