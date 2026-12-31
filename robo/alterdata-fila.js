@@ -1423,6 +1423,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       try { require('./ocupado').pedirParada('pedido para reiniciar'); } catch (_) { /* segue */ }
       return;
     }
+    // programa 'pdfDosDownloads' (31/12/2026): traz um PDF da pasta Downloads deste PC, pelo nome exato (vem em "empresa", que a
+    // regra do banco já aceita); não mexe na tela
+    if (p.programa === 'pdfDosDownloads') {
+      const r = require('./alterdata-pdf-dos-downloads').pdfDosDownloads(p.empresa, path.join(require('os').homedir(), 'Downloads'));
+      if (r.erro) return banco.atualizar(id, { status: 'erro', erro: r.erro, andamento: fim('erro'), fimEm: agora() });
+      const g = await banco.gravarArquivo(id, 'foto', r.dados, r.nome, 'olhar');
+      await banco.atualizar(id, { status: 'pronto', erro: '', arquivos: { foto: { status: 'pronto', nome: r.nome, tamanho: r.dados.length, partes: g.partes, erro: '' } }, andamento: fim('pronto'), fimEm: agora() });
+      log('Alterdata: li um PDF dos Downloads', id);
+      return;
+    }
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'olhando a tela', clique: '', em: agora() } });
     log('Alterdata: olhar a tela', id);
     // programa 'deixarDigitado' (23/12/2026): o Contábil aberto com o login preenchido, sem entrar; a foto mostra como ficou
