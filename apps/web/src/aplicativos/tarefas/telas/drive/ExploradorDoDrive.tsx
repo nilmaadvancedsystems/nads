@@ -17,11 +17,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Keyb
 import { JanelaDoArquivo } from '../../../cliente/partes/JanelaDoArquivo';
 import '../area-cliente/base/janelaDoArquivo.css';
 import { EnviarAoSecretario } from './EnviarAoSecretario';
-import { MeusEnvios } from './MeusEnvios';
 import { MenuDeContexto, type LinhaDoMenu, type MenuAberto } from './MenuDeContexto';
 import { useEnvioAoSecretario } from './useEnvioAoSecretario';
 import { VisualizadorDePlanilha } from './VisualizadorDePlanilha';
-import { SeusEnvios } from './SeusEnvios';
+import { BotaoEnviar } from './SeusEnvios';
 import { useExploradorDoDrive, type VmDrive } from './useExploradorDoDrive';
 
 type AoMenu = (ev: MouseEvent, x: e.EntradaDoExplorador | null) => void;
@@ -397,8 +396,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
       <div className="tarefas-barra-topo drive-barra">
         <Ano vm={vm} />
         <Busca vm={vm} campo={busca} />
-        <button type="button" className="btn btn-outline" title="Enviar arquivos para o Claudio Secretário, que põe na pasta do cliente" onClick={() => envio.abrir()}><Icone nome="upload" />Enviar</button>
-        <SeusEnvios vm={envio} />
+        <BotaoEnviar vm={envio} />
         {atualizar}
       </div>
       {vm.semMapa ? (
@@ -472,8 +470,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
         baixar={() => { const id = vm.planilha!.id; void vm.baixarArquivo(id).then(baixar, () => undefined); }} />}
       {vm.arquivo && <JanelaDoArquivo arquivo={vm.arquivo.arquivo} onFechar={vm.fecharArquivo}
         onBaixar={() => { const id = vm.arquivo!.id; void vm.baixarArquivo(id).then(baixar, () => undefined); }} />}
-      <EnviarAoSecretario vm={envio} />
-      <MeusEnvios vm={envio} abrirDestino={vm.abrirDestino} />
+      <EnviarAoSecretario vm={envio} abrirDestino={vm.abrirDestino} />
     </section>
   );
 }

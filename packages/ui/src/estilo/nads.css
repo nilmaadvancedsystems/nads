@@ -2328,32 +2328,58 @@ main.main:has(> .content > .explorador){padding:0;}
 .explorador-soltar svg{width:18px;height:18px;}
 .drive-pedido.com-erro{border-color:var(--danger);}
 .drive-pedido.com-erro .drive-ico{color:var(--danger);}
-.envio-janela{max-width:560px;}
-.envio-janela h3{display:flex;align-items:center;gap:8px;}
-.envio-janela h3 svg{width:16px;height:16px;}
-.envio-corpo{padding:14px 16px;display:flex;flex-direction:column;gap:12px;max-height:calc(100dvh - 200px);overflow:auto;}
+/* a janela Enviar arquivos (31/12/2026): larga, o envio à esquerda e o histórico à direita, da altura do envio */
+.modal.envio-janela{width:100%;max-width:1040px;}
+.modal.envio-janela > h3,.modal.envio-janela > .modal-actions{padding-inline:20px;}
+.envio-corpo{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);max-height:calc(100dvh - 180px);overflow:auto;}
+.envio-novo{display:flex;flex-direction:column;gap:20px;min-width:0;padding:20px;}
+.envio-campo{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.envio-rotulo{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;font-size:var(--fs-14);font-weight:600;color:var(--ink);}
+.envio-rotulo small,.envio-historico h4 small{margin-left:4px;font-size:var(--fs-12);font-weight:400;color:var(--ink-muted);}
+.envio-ano{display:inline-flex;align-items:center;gap:2px;}
+.envio-ano b{min-width:40px;text-align:center;font-variant-numeric:tabular-nums;}
+.envio-campo .seletor-mes-grade{grid-template-columns:repeat(6,1fr);gap:6px;}
+.envio-campo .seletor-mes-item:not(.active){border-color:var(--border);}
+.modal .envio-corpo .hint{font-size:var(--fs-13);color:var(--ink-muted);}
+.modal .envio-corpo .envio-onde{display:flex;align-items:center;gap:8px;font-size:var(--fs-13);color:var(--ink-muted);}
+.drive-solte{display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;border:1px dashed color-mix(in srgb,var(--ink-muted) 55%,transparent);border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:background .15s ease,border-color .15s ease;}
+.drive-solte svg{color:var(--ink-muted);transition:color .15s ease;}
+.drive-solte.medio{flex-direction:column;gap:4px;min-height:168px;padding:20px;}
+.drive-solte.medio svg{box-sizing:border-box;width:44px;height:44px;margin-bottom:8px;padding:11px;border-radius:50%;background:var(--surface-3);}
+.drive-solte b{font-size:var(--fs-16);font-weight:600;}
+.drive-solte span{font-size:var(--fs-13);line-height:1.45;color:var(--ink-muted);}
+.drive-solte.linha{gap:8px;min-height:40px;padding:8px 14px;border-radius:8px;}
+.drive-solte.linha svg{width:16px;height:16px;}
+.drive-solte.linha b{font-size:var(--fs-14);}
+.drive-solte:hover,.drive-solte.chamando{border-color:var(--accent);background:var(--accent-soft);}
+.drive-solte:hover svg,.drive-solte.chamando svg{color:var(--accent);}
+.drive-solte.em-cima{border-style:solid;}
+.drive-solte:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.envio-historico{position:relative;min-width:0;min-height:320px;border-left:1px solid var(--border);}
+.envio-historico-rola{position:absolute;inset:0;overflow:auto;padding:20px;}
+.envio-historico h4{margin:0 0 4px;font-size:var(--fs-14);font-weight:600;line-height:24px;color:var(--ink);}
+.envio-historico ul{list-style:none;margin:0;padding:0;}
+.envio-historico li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:12px 0;font-size:var(--fs-13);}
+.envio-historico li + li{border-top:1px solid var(--border-muted);}
+.envio-historico li > b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-14);font-weight:600;}
+.envio-historico-onde{grid-column:1 / -1;color:var(--ink-muted);overflow-wrap:anywhere;}
+.envio-historico-pe{grid-column:1 / -1;display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-12);color:var(--ink-muted);}
+.envio-historico-pe button{padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;}
+.envio-historico-pe button:hover{text-decoration:underline;}
+.seus-envios > span:empty{display:none;}
+@media (max-width:820px){
+  .envio-corpo{grid-template-columns:minmax(0,1fr);}
+  .envio-historico{min-height:0;border-left:0;border-top:1px solid var(--border);}
+  .envio-historico-rola{position:static;}
+  .envio-novo,.envio-historico-rola{padding:16px;}
+  .envio-campo .seletor-mes-grade{grid-template-columns:repeat(4,1fr);}
+}
 .modal .envio-corpo p{padding:0;margin:0;}
-.envio-dica{font-size:var(--fs-13) !important;color:var(--ink-muted) !important;}
 .envio-lista{list-style:none;margin:0;padding:0;border:1px solid var(--border-muted);border-radius:6px;max-height:200px;overflow:auto;}
 .envio-lista li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;font-size:var(--fs-13);}
 .envio-lista li + li{border-top:1px solid var(--border-muted);}
 .envio-lista li.com-problema .fraco{color:var(--danger);}
 .envio-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-/* a janela de enviar refeita (30/12/2026: "deixa bem ituitivo para uma crianca de 12 anos usar"): três passos numerados, tudo à
-   vista, sem menu para abrir; o botão de soltar é o mesmo do Drive, menor */
-.envio-janela.passos{max-width:600px;}
-.envio-janela.passos .envio-corpo{gap:20px;padding:18px 20px;max-height:calc(100dvh - 160px);}
-.envio-passo{display:flex;flex-direction:column;gap:10px;min-width:0;}
-.envio-passo h4{display:flex;align-items:center;gap:10px;margin:0;font-size:var(--fs-16);font-weight:600;color:var(--ink);}
-.envio-passo h4 small{font-size:var(--fs-13);font-weight:400;color:var(--ink-muted);}
-.envio-num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#FFFFFF;font-size:var(--fs-14);font-weight:700;flex:none;}
-.modal .envio-corpo .hint{font-size:var(--fs-13);}
-.drive-solte.medio{min-height:150px;gap:8px;padding:16px;}
-.drive-solte.medio svg{width:40px;height:40px;}
-.drive-solte.medio b{font-size:20px;}
-.drive-solte.linha{flex-direction:row;min-height:44px;padding:8px 14px;gap:8px;border-width:1px;border-radius:8px;}
-.drive-solte.linha svg{width:18px;height:18px;}
-.drive-solte.linha b{font-size:var(--fs-14);font-weight:600;}
 .envio-busca{display:flex;flex-direction:column;gap:6px;}
 .envio-busca .busca-curta{width:100%;margin:0;}
 .envio-busca .busca-curta input[type="text"]{min-height:40px;}
@@ -2362,18 +2388,8 @@ main.main:has(> .content > .explorador){padding:0;}
 .envio-escolhidos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;}
 .envio-escolhidos li{display:flex;align-items:center;gap:8px;font-size:var(--fs-14);font-weight:600;}
 .envio-escolhidos li > svg{width:16px;height:16px;color:var(--success);flex:none;}
-.envio-meses{display:flex;align-items:center;gap:12px;}
-.envio-ano{display:flex;align-items:center;gap:2px;flex:none;}
-.envio-ano b{min-width:40px;text-align:center;font-size:var(--fs-14);}
-.envio-meses .seletor-mes-grade{flex:1;grid-template-columns:repeat(6,1fr);}
-.envio-meses .seletor-mes-item:not(.active){border-color:var(--border);}
 .envio-resumo{margin-right:auto;align-self:center;font-size:var(--fs-13);color:var(--ink-muted);}
-.envio-janela.passos .envio-enviar{min-height:40px;padding-inline:20px;}
 @media (max-width:560px){
-  .envio-janela.passos .envio-corpo{padding:16px;}
-  .envio-meses{flex-direction:column;align-items:stretch;gap:8px;}
-  .envio-ano{justify-content:center;}
-  .envio-meses .seletor-mes-grade{grid-template-columns:repeat(4,1fr);}
   .envio-resumo{width:100%;}
 }
 .etq-janela{max-width:440px;}
@@ -2416,7 +2432,6 @@ main.main:has(> .content > .explorador){padding:0;}
 .relatorio-empresas-topo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .relatorio-papel .papeis-lista{max-height:min(56vh,560px);}
 .relatorio-pe{display:flex;align-items:center;gap:8px;justify-content:flex-end;border-top:1px solid var(--border);padding-top:14px;}
-.envio-onde{display:flex;align-items:flex-start;gap:8px;font-size:var(--fs-14) !important;}
 .envio-onde .drive-ico{margin-top:2px;}
 
 /* ---------------------------------- Drive com a cara do GitHub (30/09/2026) ----------------------------------
@@ -2426,13 +2441,6 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive{position:relative;}
 .drive.tela-cheia{position:fixed;inset:0;z-index:900;background:var(--bg);overflow:auto;padding:16px;}
 .drive-inicio{max-width:none;margin:0 auto;}
-.drive-solte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;min-height:280px;padding:24px 20px;box-sizing:border-box;border:2px dashed var(--accent);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:background .15s ease;}
-.drive-solte svg{width:52px;height:52px;color:var(--accent);}
-.drive-solte b{font-size:24px;line-height:1.2;font-weight:700;color:var(--accent);}
-.drive-solte span{font-size:var(--fs-14);line-height:1.45;color:var(--ink-muted);}
-.drive-solte:hover,.drive-solte.chamando{background:var(--accent-soft);}
-.drive-solte.em-cima{border-style:solid;}
-.drive-solte:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
 /* a barra da tela inicial: uma linha só, tudo com 36px e o mesmo canto; a pesquisa estica no meio */
 .drive-barra{gap:8px;flex-wrap:nowrap;}
 .drive-barra > .btn,.drive-barra > .popover-wrap > .btn{height:36px;padding-block:0;flex:none;}
@@ -2449,8 +2457,6 @@ main.main:has(> .content > .explorador){padding:0;}
 .envio-status svg{width:13px;height:13px;flex:none;}
 .envio-status.arquivado{background:color-mix(in srgb,#2e9b62 15%,var(--surface));color:color-mix(in srgb,#2e9b62 72%,var(--ink));}
 .envio-status.erro{background:color-mix(in srgb,#c62828 13%,var(--surface));color:color-mix(in srgb,#c62828 80%,var(--ink));}
-.seus-envios > span:empty{display:none;}
-.meus-lado{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none;}
 .drive-faixa{display:inline-flex;align-items:center;gap:6px;}
 .drive-faixa svg{width:14px;height:14px;}
 .drive-card td:not(.drive-col-nome){white-space:nowrap;}
@@ -2542,18 +2548,6 @@ main.main:has(> .content > .explorador){padding:0;}
 .saude-texto .fraco{font-size:var(--fs-12);}
 @media (max-width:640px){.saude-lista li{grid-template-columns:14px 1fr;}.saude-texto{grid-column:2;}}
 
-/* Drive › Seus envios */
-.meus-envios{max-width:640px;}
-.meus-lista{list-style:none;margin:0;padding:0;border:1px solid var(--border-muted);border-radius:6px;max-height:min(420px,calc(100dvh - 300px));overflow:auto;}
-.meus-lista li{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;font-size:var(--fs-13);}
-.meus-lista li + li{border-top:1px solid var(--border-muted);}
-.meus-ico{width:16px;height:16px;flex:none;margin-top:2px;color:var(--ink-muted);}
-.meus-ok .meus-ico{color:var(--success);}
-.meus-aviso .meus-ico{color:var(--danger);}
-.meus-texto{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere;}
-.meus-texto b{font-weight:600;}
-.meus-texto .fraco{font-size:var(--fs-12);}
-.meus-lista .btn{flex:none;}
 
 /* Drive: o ⟳ do "Atualizar o mapa" gira enquanto o robô relê */
 
