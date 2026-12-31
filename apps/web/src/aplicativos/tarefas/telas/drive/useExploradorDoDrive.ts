@@ -124,8 +124,7 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
       ? e.buscarClientes(mapa.clientes, q).map(c => ({ ...e.entradaDoCliente(c), ...(semCadastro ? { tipo: 'Pasta de produtor' } : {}) }))
       : buscando ? e.buscarNaPasta(itens, pasta, q).map(a => e.entradaDoItem(a.item, a.onde))
         : e.filhosDe(itens, pasta).map(x => e.entradaDoItem(x));
-    // os clientes, sempre pelo código: a tela inicial não tem colunas para ordenar
-    const ordenadas = !cliente && !comArquivo ? e.ordenarEntradas(lista, 'nome', false) : e.ordenarEntradas(lista, pref.coluna, pref.desc);
+    const ordenadas = e.ordenarEntradas(lista, pref.coluna, pref.desc);
     if (!agrupa) return { entradas: ordenadas, grupos: null };
     const porData = e.agruparPorData(ordenadas, new Date(), pref.coluna === 'data' && !pref.desc);
     // a ordem da tela é a mesma da seleção com o Shift

@@ -2472,19 +2472,24 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive .drive-ico.pasta{color:var(--ink-muted);fill:currentColor;}
 .drive-card thead th{border-bottom:1px solid var(--border);font-weight:500;}
 .drive-card thead th + th + th{border-left:1px solid var(--border);}
-.drive-card tbody td{border:0;height:34px;padding-block:4px;font-variant-numeric:tabular-nums;}
+.drive-card tbody td{border:0;height:32px;padding-block:2px;vertical-align:middle;font-variant-numeric:tabular-nums;}
 .drive-card tbody tr.drive-secao:hover{background:none;}
 .drive-secao button{display:inline-flex;align-items:center;gap:8px;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;}
 .drive-secao svg{width:14px;height:14px;color:var(--ink-muted);transition:transform .16s ease;}
 .drive-secao button[aria-expanded="true"] svg{transform:rotate(90deg);}
-/* os clientes na tela inicial: tantas colunas quantas couberem */
-.drive-clientes{list-style:none;margin:0;padding:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:2px 8px;}
-.drive-clientes li{display:flex;align-items:center;gap:8px;min-width:0;height:36px;padding:0 10px;border-radius:8px;cursor:pointer;}
-.drive-clientes li:hover,.drive-clientes li.linha-atual{background:var(--hover-bg);}
-.drive-clientes li:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
-.drive-clientes input{flex:none;margin:0;}
-.drive-codigo{flex:none;min-width:30px;text-align:right;color:var(--ink-muted);font-variant-numeric:tabular-nums;}
-.drive-clientes b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}
+/* a lista vai até a borda, e as colunas repartem a largura: a data não fica longe do nome */
+@media (min-width:641px){
+  .drive-card .drive-col-nome{width:48%;}
+  .drive-card .drive-col-data,.drive-card .drive-col-tipo{width:20%;}
+  .drive-card .drive-col-tamanho{width:12%;}
+}
+.drive-card thead th{background:none;}
+.drive-card .drive-col-tamanho{min-width:92px;}
+/* a caixinha só aparece no mouse, no teclado ou com algo marcado */
+@media (hover:hover){
+  .drive-card:not(.com-marcados) .lcdpr-marca input:not(:focus-visible){opacity:0;}
+  .drive-card tr:hover > .lcdpr-marca input{opacity:1 !important;}
+}
 /* o painel do arquivo ao lado da lista; com pouco espaço ele some e o arquivo abre na janela */
 .drive-com-previa{container-type:inline-size;}
 .drive-com-previa > div{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,36cqw,560px);gap:16px;align-items:start;}

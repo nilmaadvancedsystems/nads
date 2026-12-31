@@ -76,8 +76,6 @@ function Lista({ vm, aoMenu, abrir, acima, baixarMarcados }: { vm: VmDrive; aoMe
   // os grupos fechados na setinha; valem enquanto a tela está aberta
   const [fechados, setFechados] = useState<ReadonlySet<string>>(new Set());
   const alternarGrupo = (id: string) => setFechados(f => { const n = new Set(f); if (!n.delete(id)) n.add(id); return n; });
-  // a tela inicial: só clientes, em várias colunas (31/12/2026: "muito grande, muito vazio", a lista esticada de ponta a ponta)
-  const soClientes = vm.naRaiz && vm.entradas.length > 0 && vm.entradas.every(x => x.pasta);
   // abriu outra pasta (ou acabou de carregar): as linhas chegam em cascata, do jeito do app
   const pastaAberta = vm.trilha.map(t => t.p || t.c).join('/'); // digitar na busca não anima (teclado)
   // trocar de pasta é o tempo todo: a lista só acende rápido, sem cascata (uma cascata a cada pasta enjoa)
@@ -104,7 +102,7 @@ function Lista({ vm, aoMenu, abrir, acima, baixarMarcados }: { vm: VmDrive; aoMe
   return (
     <>
     <div ref={lista} className={'card drive-card' + (m > 0 ? ' com-marcados' : '')} onContextMenu={ev => aoMenu(ev, null)}>
-      {soClientes ? clientes() : tabela()}
+      {tabela()}
     </div>
     {m > 0 && createPortal(marcados(), document.body)}
     </>
@@ -120,25 +118,6 @@ function Lista({ vm, aoMenu, abrir, acima, baixarMarcados }: { vm: VmDrive; aoMe
       </div>
     );
   }
-  function clientes() {
-    return (
-      <ul className="drive-clientes">
-        {vm.entradas.map(x => {
-          const { className, 'aria-selected': marcado, ...gestos } = linha(x);
-          const partes = /^(\d+) - (.+)$/.exec(x.nome);
-          return (
-            <li key={x.id} {...gestos} className={className} title={x.nome + (x.data ? '\nModificada em ' + vm.quando(x.data) : '')}>
-              <input type="checkbox" aria-label={'Marcar ' + x.nome} checked={marcado} onClick={ev => ev.stopPropagation()}
-                onChange={ev => vm.selecionar(x.id, { ctrl: true, shift: (ev.nativeEvent as globalThis.MouseEvent).shiftKey })} />
-              <IconeDaEntrada x={x} />
-              {partes && <span className="drive-codigo">{partes[1]}</span>}
-              <b>{partes ? partes[2] : x.nome}</b>
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
   function umaLinha(x: e.EntradaDoExplorador) {
     return (
       <tr key={x.id} {...linha(x)}>
@@ -150,7 +129,7 @@ function Lista({ vm, aoMenu, abrir, acima, baixarMarcados }: { vm: VmDrive; aoMe
         <td className="drive-col-nome"><span className="drive-nome" title={x.nome}><IconeDaEntrada x={x} /><span>{x.nome}{x.onde && <span className="fraco drive-onde">{x.onde}</span>}</span></span></td>
         <td className="fraco drive-col-data">{vm.quando(x.data)}</td>
         <td className="fraco drive-col-tipo">{x.tipo}</td>
-        <td className="fraco num drive-col-tamanho">{!x.pasta && x.bytes ? vm.tamanho(x.bytes) : ''}</td>
+        <td className="fraco num drive-col-tamanho">{x.bytes ? vm.tamanho(x.bytes) : ''}</td>
       </tr>
     );
   }
