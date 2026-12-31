@@ -2421,16 +2421,13 @@ main.main:has(> .content > .explorador){padding:0;}
 
 /* ---------------------------------- Drive com a cara do GitHub (30/09/2026) ----------------------------------
    Só a disposição: as peças são as do nads (tarefas-barra-topo, MenuSuspenso, tarefas-contador, busca-curta, btn,
-   icon-btn, badge, card + card-head + table-wrap, subnav-item, gh-crumbs). Na pasta do ano, a lista e o Sobre ao lado;
+   icon-btn, badge, card + card-head + table-wrap, subnav-item, gh-crumbs). Na pasta do ano, a lista e o quadro de soltar ao lado;
    no cliente, a barra lateral das pastas e a lista. */
 .drive{position:relative;}
 .drive.tela-cheia{position:fixed;inset:0;z-index:900;background:var(--bg);overflow:auto;padding:16px;}
 .drive-inicio{max-width:none;margin:0 auto;}
-.drive-titulo{padding-bottom:16px;border-bottom:1px solid var(--border);}
+.drive-titulo{padding-bottom:16px;}
 .drive-titulo .page-title{margin:0;}
-.drive-colunas{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:24px;align-items:start;}
-/* o botão grande acima do Sobre (30/12/2026: "bem grande"); fica à vista enquanto a lista rola */
-.drive-lado{display:flex;flex-direction:column;gap:16px;position:sticky;top:80px;min-width:0;}
 .drive-solte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;min-height:280px;padding:24px 20px;box-sizing:border-box;border:2px dashed var(--accent);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:background .15s ease;}
 .drive-solte svg{width:52px;height:52px;color:var(--accent);}
 .drive-solte b{font-size:24px;line-height:1.2;font-weight:700;color:var(--accent);}
@@ -2438,26 +2435,20 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive-solte:hover,.drive-solte.chamando{background:var(--accent-soft);}
 .drive-solte.em-cima{border-style:solid;}
 .drive-solte:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
-/* Seus envios (30/12/2026): o histórico embaixo do botão grande, com a etiqueta Arquivando, Arquivado ou Erro */
+/* a faixa: a lista fica com a largura toda da tela */
+.drive-solte.faixa{flex-direction:row;flex-wrap:wrap;gap:6px 14px;min-height:84px;padding:14px 20px;margin-bottom:16px;}
+.drive-solte.faixa svg{width:32px;height:32px;}
+.drive-solte.faixa b{font-size:20px;}
+.drive-titulo .btn .drive-ano-nome{font-size:20px;font-weight:700;line-height:1.2;}
+.drive-titulo .busca-curta{width:260px;}
+@media (max-width:640px){.drive-solte.faixa span{flex-basis:100%;}.drive-titulo .busca-curta{width:100%;}}
+/* Seus envios (30/12/2026): o botão do histórico, com a etiqueta Arquivando, Arquivado ou Erro */
 .envio-status{display:inline-flex;align-items:center;gap:5px;flex:none;padding:3px 9px;border-radius:999px;font-size:var(--fs-12);font-weight:600;white-space:nowrap;background:color-mix(in srgb,#b7791f 15%,var(--surface));color:color-mix(in srgb,#b7791f 72%,var(--ink));}
 .envio-status svg{width:13px;height:13px;flex:none;}
 .envio-status.arquivado{background:color-mix(in srgb,#2e9b62 15%,var(--surface));color:color-mix(in srgb,#2e9b62 72%,var(--ink));}
 .envio-status.erro{background:color-mix(in srgb,#c62828 13%,var(--surface));color:color-mix(in srgb,#c62828 80%,var(--ink));}
-.seus-envios ul{list-style:none;margin:0;padding:0;}
-.seus-envios li + li{border-top:1px solid var(--border-muted);}
-.seus-envios li button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;width:100%;padding:10px 0;border:0;background:none;font:inherit;font-size:var(--fs-13);text-align:left;color:var(--ink);cursor:pointer;}
-.seus-envios li:first-child button{padding-top:0;}
-.seus-envios li button:hover b{text-decoration:underline;}
-.seus-envios li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;}
-.seus-detalhe{grid-column:1 / -1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12);color:var(--ink-muted);}
-.card .seus-vazio{margin:0;font-size:var(--fs-13);color:var(--ink-muted);}
-.seus-todos{display:block;width:100%;padding:12px 0 0;border:0;border-top:1px solid var(--border-muted);background:none;font:inherit;font-size:var(--fs-13);font-weight:600;color:var(--accent);cursor:pointer;}
+.seus-envios > span:empty{display:none;}
 .meus-lado{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none;}
-.drive-sobre p{margin:0 0 12px;font-size:var(--fs-14);}
-.drive-sobre-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:var(--fs-13);color:var(--ink-muted);}
-.drive-sobre-lista li{display:flex;gap:8px;align-items:flex-start;}
-.drive-sobre-lista svg{width:16px;height:16px;flex:none;}
-.drive-sobre-lista b{color:var(--ink);}
 .drive-faixa{display:inline-flex;align-items:center;gap:6px;}
 .drive-faixa svg{width:14px;height:14px;}
 .drive-card td:not(.drive-col-nome){white-space:nowrap;}
@@ -2518,7 +2509,6 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive-no .subnav-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .drive-direita{padding:16px 24px 32px;min-width:0;}
 .drive-trilha{font-size:var(--fs-16);flex-wrap:wrap;min-width:0;}
-@media (max-width:1012px){ .drive-colunas{grid-template-columns:minmax(0,1fr);} .drive-lado{position:static;order:-1;} .drive-solte{min-height:200px;} }
 @media (max-width:768px){
   .drive-navegador{grid-template-columns:minmax(0,1fr);}
   .drive-painel{position:static;max-height:none;}

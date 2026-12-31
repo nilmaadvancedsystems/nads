@@ -1,4 +1,4 @@
-// O botão grande do Drive, acima do Sobre (30/12/2026: "remove esse arquivador e coloca um botao bem grande, SOLTE O ARQUIVO AQUI"):
+// O botão grande do Drive, acima do Seus envios (30/12/2026: "remove esse arquivador e coloca um botao bem grande, SOLTE O ARQUIVO AQUI"):
 // solta ou clica e abre a janela "Enviar para o Claudio Secretário" (30/12/2026, o Vitor: "Sim, abre a janela"). A mesma peça
 // recebe os arquivos dentro da janela (tamanho médio) e, com arquivos já escolhidos, vira uma linha.
 import { Icone } from '@nads/ui';
@@ -10,8 +10,8 @@ export function SolteAqui({ arrastando, aoReceber, aoClicar, tamanho = 'grande',
   aoReceber: (fs: File[]) => void;
   /** o que o clique faz; sem isto, abre a escolha de arquivos */
   aoClicar?: () => void;
-  /** grande: o do Drive; medio: o da janela; linha: a janela com arquivos já escolhidos */
-  tamanho?: 'grande' | 'medio' | 'linha';
+  /** faixa: o do Drive, deitado em cima da lista (31/12/2026: "repensa pra esticar" a lista); medio: o da janela; linha: a janela com arquivos já escolhidos */
+  tamanho?: 'grande' | 'faixa' | 'medio' | 'linha';
   titulo?: string;
   texto?: string;
 }) {

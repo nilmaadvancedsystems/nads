@@ -1,8 +1,8 @@
 // Drive › Pastas, com a cara do GitHub e só com as peças do nads (Vitor, 30/09/2026). Na pasta do ano, a página inicial de
 // um repositório: o nome em cima, a barra (o ano ▾ como o "main ▾", o contador como o "6 Branches",
-// a busca com o T), o card com a lista dos clientes e o Sobre ao lado. Abriu um cliente: o navegador de
+// a busca com o T), o card com a lista dos clientes e, ao lado, o quadro de soltar e o Seus envios. Abriu um cliente: o navegador de
 // arquivos — à esquerda, o painel com as pastas e os arquivos dele (a aberta marcada, com a pasta aberta) e, à direita, a
-// trilha (CLIENTE / PASTA /, copiar e o atualizar) e o card com a lista (com o ".."); o painel e a lista
+// trilha (ANO / CLIENTE / PASTA /, copiar e o atualizar) e o card com a lista (com o ".."); o painel e a lista
 // rolam cada um por si, até o fim da janela. A caixinha de cada linha marca (a do título marca todos; 30/10/2026: "assim
 // como se faz no explorer, podendo selecionar vários e baixar"). Com itens marcados, um popup embaixo: quantos, Baixar e Limpar
 // (várias pastas: um .zip de cada; os arquivos juntos num .zip). Um clique na linha abre (a pasta entra; a planilha abre aqui mesmo, no
@@ -166,7 +166,7 @@ function Lista({ vm, aoMenu, acima, baixarMarcados }: { vm: VmDrive; aoMenu: AoM
           </tbody>
         </table>
       </div>
-      {!vm.carregando && !vm.entradas.length && <Vazio icone="pasta" titulo={vm.buscando ? 'Nada com essa busca' : 'Esta pasta está vazia'} />}
+      {!vm.carregando && !vm.entradas.length && <Vazio icone="pasta" titulo={vm.procurando ? 'Procurando…' : vm.buscando ? 'Nada com essa busca' : 'Esta pasta está vazia'} texto={(vm.buscando && !vm.procurando && vm.avisoDaBusca) || undefined} />}
       </>
     );
   }
@@ -219,7 +219,7 @@ function Busca({ vm, campo, larga }: { vm: VmDrive; campo: RefObject<HTMLInputEl
   return (
     <label className={'busca-curta' + (larga ? ' larga' : '')}>
       <Icone nome="search" />
-      <input ref={campo} type="text" placeholder={vm.naRaiz ? (vm.semCadastro ? 'Ir para o produtor' : 'Ir para o cliente') : 'Ir para arquivo'} aria-label={vm.placeholderBusca} value={vm.busca}
+      <input ref={campo} type="text" placeholder={vm.naRaiz ? (vm.semCadastro ? 'Produtor, ou nome e pdf' : 'Cliente, ou 292 pdf') : 'Nome ou tipo (pdf, planilha)'} aria-label={vm.placeholderBusca} value={vm.busca}
         onChange={ev => vm.setBusca(ev.target.value)} onKeyDown={ev => { if (ev.key === 'Escape') { vm.setBusca(''); ev.currentTarget.blur(); } }} />
       {!vm.busca && <kbd>T</kbd>}
     </label>
@@ -233,7 +233,6 @@ function Ano({ vm }: { vm: VmDrive }) {
     itens={anos.map(a => ({ rotulo: a.rotulo, marcado: a.marcado, onClick: () => vm.escolherAno(a.nome) }))} />;
 }
 
-const contados = (vm: VmDrive) => (vm.semCadastro ? 'produtor' : 'cliente') + (vm.entradas.length === 1 ? '' : vm.semCadastro ? 'es' : 's');
 
 export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean } = {}) {
   const vm = useExploradorDoDrive({ naEmpresa });
@@ -395,54 +394,28 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
     <button type="button" className={'icon-btn' + (vm.atualizandoMapa ? ' girando' : '')} title={vm.atualizandoMapa || vm.dicaDoAtualizar}
       aria-label="Atualizar o mapa" disabled={!!vm.atualizandoMapa} onClick={vm.atualizarMapa}><Icone nome={vm.atualizandoMapa ? 'girar' : 'repeat'} /></button>
   );
-  // só na tela inicial (31/12/2026); dentro da pasta fica o + do painel
-  const enviar = (
-    <MenuSuspenso icone="upload" rotulo="Enviar" direita dica="Enviar arquivos para a pasta Claudio Secretario (a próxima rodada do arquivamento põe na pasta do cliente)"
-      itens={[
-        { rotulo: 'Enviar para o Claudio Secretário…', icone: 'upload', onClick: () => envio.abrir() },
-        { rotulo: 'Seus envios', icone: 'clock', onClick: envio.verMeus },
-      ]} />
-  );
   const corpo: ReactNode = naRaiz ? (
     <div className="drive-inicio">
+      {/* uma linha só (31/12/2026): o ano é o título e troca ali mesmo; a pesquisa e o Enviar ao lado */}
       <div className="tarefas-barra-topo drive-titulo">
-        <Icone nome="pasta" className="drive-ico pasta" />
-        <h2 className="page-title">{vm.ano}</h2>
+        <Ano vm={vm} />
         <span className="tarefas-barra-espaco" />
+        <Busca vm={vm} campo={busca} />
+        <button type="button" className="btn btn-outline" title="Enviar arquivos para o Claudio Secretário, que põe na pasta do cliente" onClick={() => envio.abrir()}><Icone nome="upload" />Enviar</button>
+        <SeusEnvios vm={envio} />
         {atualizar}
       </div>
-      <div className="drive-colunas">
-        <div>
-          <div className="tarefas-barra-topo">
-            <Ano vm={vm} />
-            <span className="tarefas-contador"><Icone nome="pasta" className="drive-ico pasta" /><b>{vm.entradas.length}</b> {contados(vm)}</span>
-            <span className="tarefas-barra-espaco" />
-            <Busca vm={vm} campo={busca} />
-            {enviar}
-          </div>
-          {vm.semMapa ? (
-            <div className="card drive-card">
-              <Vazio icone="calendar" titulo={'A pasta ' + vm.ano + ' ainda não foi mapeada'}
-                texto="O robô mapeia sozinho de madrugada. Para ver agora, clique em Mapear: leva cerca de um minuto e as pastas ficam aqui para todos.">
-                <button type="button" className="btn btn-primary" disabled={!!vm.atualizandoMapa} onClick={vm.atualizarMapa}>
-                  <Icone nome={vm.atualizandoMapa ? 'girar' : 'repeat'} />{vm.atualizandoMapa ? 'Mapeando…' : 'Mapear ' + vm.ano}
-                </button>
-              </Vazio>
-            </div>
-          ) : <Lista vm={vm} aoMenu={abrirMenu} acima={false} baixarMarcados={baixarMarcados} />}
+      <SolteAqui tamanho="faixa" arrastando={soltando} aoReceber={envio.abrir} aoClicar={() => envio.abrir()} />
+      {vm.semMapa ? (
+        <div className="card drive-card">
+          <Vazio icone="calendar" titulo={'A pasta ' + vm.ano + ' ainda não foi mapeada'}
+            texto="O robô mapeia sozinho de madrugada. Para ver agora, clique em Mapear: leva cerca de um minuto e as pastas ficam aqui para todos.">
+            <button type="button" className="btn btn-primary" disabled={!!vm.atualizandoMapa} onClick={vm.atualizarMapa}>
+              <Icone nome={vm.atualizandoMapa ? 'girar' : 'repeat'} />{vm.atualizandoMapa ? 'Mapeando…' : 'Mapear ' + vm.ano}
+            </button>
+          </Vazio>
         </div>
-        <div className="drive-lado">
-        <SolteAqui arrastando={soltando} aoReceber={envio.abrir} aoClicar={() => envio.abrir()} />
-        <SeusEnvios vm={envio} />
-        <aside className="card drive-sobre">
-          <div className="card-head"><h3>Sobre</h3></div>
-          <ul className="drive-sobre-lista">
-            <li><Icone nome="pasta" /><span><b>{vm.entradas.length}</b> {contados(vm)}</span></li>
-            {vm.atualizado && <li><Icone nome="clock" /><span>Mapa do robô de {vm.atualizado}</span></li>}
-          </ul>
-        </aside>
-        </div>
-      </div>
+      ) : <Lista vm={vm} aoMenu={abrirMenu} acima={false} baixarMarcados={baixarMarcados} />}
     </div>
   ) : (
     <div ref={navegador} className={'drive-navegador' + (vm.mostrarArvore ? '' : ' sem-painel') + (alturaNav && !vm.telaCheia ? ' com-altura' : '')} style={alturaNav && !vm.telaCheia ? { height: alturaNav } : undefined}>
@@ -466,12 +439,12 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
       <div ref={direita} className="drive-direita">
         <div className="tarefas-barra-topo">
           {!vm.mostrarArvore && <button type="button" className="icon-btn" title="Abrir o painel" aria-label="Abrir o painel" onClick={alternarPainel}><Icone nome="painel" /></button>}
-          {/* o voltar à vista (31/12/2026: "coloca um botão de voltar aparente"): sobe uma pasta, como o ".." da lista */}
-          {vm.podeSubir && <button type="button" className="btn btn-outline" title={'Voltar para ' + (vm.trilha[vm.trilha.length - 2]?.nome ?? 'todas as pastas')} onClick={vm.subir}><Icone nome="chevronLeft" />Voltar</button>}
           <nav className="gh-crumbs drive-trilha" aria-label="Caminho">
+            {/* o ano na frente, clicável (31/12/2026: "coloca 2026 / 14", "ao invés de Voltar"): volta para os clientes */}
+            <span style={{ display: 'contents' }}><button type="button" className="gh-crumb" title="Voltar para todas as pastas" onClick={vm.irParaRaiz}>{vm.ano}</button></span>
             {vm.trilha.map((p, i) => (
               <span key={p.c + '|' + p.p} style={{ display: 'contents' }}>
-                {i > 0 && <span className="gh-sep">/</span>}
+                <span className="gh-sep">/</span>
                 {i === vm.trilha.length - 1 ? <span className="gh-crumb gh-crumb-fim">{p.nome}</span> : <button type="button" className="gh-crumb" onClick={() => vm.irPara(p.c, p.p)}>{p.nome}</button>}
               </span>
             ))}

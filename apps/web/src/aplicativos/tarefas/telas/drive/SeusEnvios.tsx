@@ -1,36 +1,26 @@
 // "Seus envios" (30/12/2026, o Vitor: "deixa um historico, onde cada usuario ve se o arquivo foi arquivado"; "Status: Arquivando,
-// Arquivado, Erro"): a etiqueta de cada status, a linha do histórico e o quadro embaixo do botão grande do Drive, com os últimos.
+// Arquivado, Erro"): a etiqueta de cada status, e o botão embaixo do quadro grande do Drive, que abre o histórico.
 import { Icone } from '@nads/ui';
 import type { LinhaDoHistorico, VmEnvio } from './useEnvioAoSecretario';
 
 const ICONE = { arquivando: 'clock', arquivado: 'checkCircle', erro: 'alert' } as const;
-const ULTIMOS = 5;
 
 export function EtiquetaDoStatus({ x }: { x: LinhaDoHistorico }) {
   return <span className={'envio-status ' + x.status}><Icone nome={ICONE[x.status]} />{x.rotulo}</span>;
 }
 
+/** O botão embaixo do quadro de soltar (31/12/2026: "coloca isso como um botão"; era um quadro com os últimos): abre a janela
+ *  com o histórico. Ao lado do nome, só o que pede atenção: quantos ainda estão indo, ou o erro do último. */
 export function SeusEnvios({ vm }: { vm: VmEnvio }) {
-  if (!vm.meusCarregados) return null;
-  const sobram = vm.historico.length - ULTIMOS;
+  const indo = vm.historico.filter(x => x.status === 'arquivando').length + vm.esperando;
+  const falhou = !indo && vm.historico[0]?.status === 'erro';
   return (
-    <section className="card seus-envios" aria-label="Seus envios">
-      <div className="card-head"><h3>Seus envios</h3></div>
-      {!vm.historico.length && !vm.esperando ? <p className="seus-vazio">O arquivo que você enviar aparece aqui, até ser arquivado.</p> : (
-        <ul aria-live="polite">
-          {vm.historico.slice(0, ULTIMOS).map(x => (
-            <li key={x.id}>
-              <button type="button" onClick={vm.verMeus} title={x.nome + ' · ' + x.quando}>
-                <b>{x.nome}</b>
-                <EtiquetaDoStatus x={x} />
-                <span className="seus-detalhe">{x.detalhe}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {vm.esperando > 0 && <p className="seus-vazio">{vm.esperando === 1 ? 'Mais 1 arquivo vai subir em seguida' : 'Mais ' + vm.esperando + ' arquivos vão subir em seguida'}</p>}
-      {sobram > 0 && <button type="button" className="seus-todos" onClick={vm.verMeus}>Ver todos</button>}
-    </section>
+    <button type="button" className="btn btn-outline seus-envios" onClick={vm.verMeus}>
+      <Icone nome="clock" />Seus envios
+      <span aria-live="polite">
+        {indo > 0 && <span className="envio-status arquivando">{indo} arquivando</span>}
+        {falhou && <span className="envio-status erro"><Icone nome={ICONE.erro} />Erro</span>}
+      </span>
+    </button>
   );
 }

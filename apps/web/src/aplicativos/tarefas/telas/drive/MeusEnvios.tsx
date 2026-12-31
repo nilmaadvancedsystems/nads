@@ -1,4 +1,4 @@
-// "Seus envios" (pelo quadro embaixo do botão grande): o que a pessoa mandou para o Claudio Secretário nos últimos 30 dias e onde cada
+// "Seus envios" (pelo botão embaixo do quadro de soltar): o que a pessoa mandou para o Claudio Secretário nos últimos 30 dias e onde cada
 // arquivo foi parar depois do arquivamento. Arquivado: "Abrir a pasta" leva o Explorador até a pasta do cliente.
 import { Esqueleto, Icone, useJanela } from '@nads/ui';
 import { useRef } from 'react';

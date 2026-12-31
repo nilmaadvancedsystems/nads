@@ -96,18 +96,32 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
   const itens = conteudo.itens;
   const q = busca.trim();
   const buscando = cliente ? q.length >= 2 : !!q;
+  // na tela inicial, "292 pdf" procura os arquivos daquele cliente (espera a pessoa parar de digitar para ler o índice dele)
+  const [parada, setParada] = useState('');
+  useEffect(() => { const t = setTimeout(() => setParada(q), 400); return () => clearTimeout(t); }, [q]);
+  const comArquivo = useMemo(() => (cliente ? null : e.clienteEArquivo(mapa.clientes, q)), [cliente, mapa.clientes, q]);
+  const cabem = !!comArquivo && comArquivo.clientes.length <= e.MAX_CLIENTES_NA_BUSCA;
+  const lidos = comArquivo && cabem && parada === q ? comArquivo.clientes.map(c => ({ c, ...repo.itens(c.id) })) : [];
+  const procurando = cabem && (!lidos.length || lidos.some(x => !x.carregados));
+  // sempre do mesmo tamanho: entra nas dependências abaixo
+  const achados = Array.from({ length: e.MAX_CLIENTES_NA_BUSCA }, (_, i) => lidos[i]?.itens);
 
   const caminho = useMemo(() => (cliente ? e.caminhoAte(itens, pasta, cliente) : []), [cliente, itens, pasta]);
   const pastaAtual = pasta === cliente ? (pastaCliente ? { i: cliente, n: pastaCliente.nomePasta } : null) : caminho[caminho.length - 1] || null;
-  const porId = useMemo(() => new Map(itens.map(x => [x.i, x])), [itens]);
+  // o item de cada linha e, na busca da tela inicial, de qual cliente ele é
+  const porId = useMemo(() => new Map([itens, ...achados].flatMap(l => l ?? []).map(x => [x.i, x])), [itens, ...achados]); // eslint-disable-line react-hooks/exhaustive-deps
+  const donoDe = (id: string) => lidos.find(x => x.itens.some(i => i.i === id))?.c.id;
 
   const entradas = useMemo(() => {
-    const lista = !cliente
+    const lista = comArquivo
+      ? lidos.flatMap(x => e.buscarNaPasta(x.itens, x.c.id, comArquivo.arquivo).map(a => e.entradaDoItem(a.item, [x.c.nomePasta || x.c.nome, a.onde].filter(Boolean).join(' › '))))
+      : !cliente
       ? e.buscarClientes(mapa.clientes, q).map(c => ({ ...e.entradaDoCliente(c), ...(semCadastro ? { tipo: 'Pasta de produtor' } : {}) }))
       : buscando ? e.buscarNaPasta(itens, pasta, q).map(a => e.entradaDoItem(a.item, a.onde))
         : e.filhosDe(itens, pasta).map(x => e.entradaDoItem(x));
     return e.ordenarEntradas(lista, pref.coluna, pref.desc);
-  }, [cliente, mapa.clientes, semCadastro, q, buscando, itens, pasta, pref.coluna, pref.desc]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lidos é refeito a cada render; os itens dele (achados) só mudam quando chegam
+  }, [cliente, mapa.clientes, semCadastro, q, buscando, itens, pasta, pref.coluna, pref.desc, comArquivo, ...achados]);
 
   // a árvore: o caminho da pasta aberta fica aberto (ela também, como no GitHub), a não ser que a pessoa feche
   const noCaminho = useMemo(() => new Set([cliente, ...caminho.map(x => x.i)].filter(Boolean)), [cliente, caminho]);
@@ -154,7 +168,9 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
 
   /** Entra na pasta da linha (na raiz, a pasta do cliente); o arquivo quem abre é a tela (a aba nasce no clique). */
   function entrar(id: string) {
-    if (!cliente) ir(id);
+    const dono = donoDe(id);
+    if (dono) ir(dono, id);
+    else if (!cliente) ir(id);
     else ir(cliente, id);
   }
 
@@ -223,7 +239,6 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     },
     /** um ano anterior que ainda não tem mapa: a tela oferece pedir ao robô (atualizarMapa) */
     semMapa,
-    atualizado: quando(mapa.atualizadoEm || null),
     naRaiz: !cliente,
     /** a trilha da barra de endereço, depois do ano */
     trilha: [
@@ -232,6 +247,10 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     ],
     busca, setBusca,
     buscando,
+    /** a lista vazia da busca: clientes demais ou como procurar um arquivo */
+    procurando,
+    avisoDaBusca: comArquivo && !cabem ? comArquivo.clientes.length + ' clientes com esse nome. Escreva mais do nome ou o código.'
+      : !cliente && !comArquivo ? 'Para achar um arquivo, escreva o cliente e o tipo ou o nome: 292 pdf' : '',
     placeholderBusca: 'Pesquisar em ' + (pastaAtual?.n || nomeDoAno),
 
     // lista
@@ -271,7 +290,7 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     irParaRaiz: () => ir(''),
     atualizandoMapa,
     /** o que o botão ⟳ relê: a pasta do cliente aberta, ou tudo */
-    dicaDoAtualizar: cliente ? 'Atualizar o mapa desta pasta (o robô relê agora, em segundos)' : 'Atualizar o mapa da pasta ' + nomeDoAno + ' inteira (o robô relê agora, cerca de 1 minuto)',
+    dicaDoAtualizar: cliente ? 'Atualizar o mapa desta pasta (o robô relê agora, em segundos)' : 'Atualizar o mapa da pasta ' + nomeDoAno + ' inteira (o robô relê agora, cerca de 1 minuto)' + (mapa.atualizadoEm ? '. O de agora é de ' + quando(mapa.atualizadoEm) : ''),
     atualizarMapa() {
       if (atualizandoMapa) return;
       // num ano anterior, a pasta inteira é a pasta daquele ano (o robô reconhece pelo id dela)
