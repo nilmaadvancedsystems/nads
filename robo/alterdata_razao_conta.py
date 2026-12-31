@@ -770,9 +770,14 @@ def preencher(h):
         esperar_empresa_carregar(h, mascaras)
     # a conta: a caixa estreita da mesma linha, depois da empresa (as largas são os nomes que o Alterdata mostra)
     textos = sorted([e for e in its if classe(e) == 'TcxTextEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
-    linha = [e for e in textos if abs(caixa(e)[1] - caixa(emp)[1]) < 15 and caixa(e)[0] > caixa(emp)[0] + 5]
+    linha = sorted([e for e in textos if abs(caixa(e)[1] - caixa(emp)[1]) < 15 and caixa(e)[0] > caixa(emp)[0] + 5], key=lambda e: caixa(e)[0])
     estreitas = [e for e in linha if caixa(e)[2] - caixa(e)[0] < 250]
     conta = (estreitas or linha)[:1]
+    # na tela pequena (31/12/2026, a 389: a área remota em 1024x768) a caixa do nome da empresa também fica estreita, e o robô punha
+    # a conta nela. A linha é sempre: código da empresa, nome da empresa, código da conta, nome da conta
+    pequena = len(linha) >= 3 and conta[0] is linha[0]
+    if pequena:
+        conta = [linha[1]]
     if not conta:
         falhar('não achei a caixa da conta')
     if so_digitos(valor_da_caixa(conta[0], its)) == so_digitos(CONTA):
@@ -780,7 +785,7 @@ def preencher(h):
     else:
         passo('conta ' + CONTA)
         # a caixa larga ao lado mostra o nome da conta: só aparece depois que o Contábil achou a conta de verdade
-        nome_conta = next((e for e in linha if caixa(e)[0] > caixa(conta[0])[0] + 5 and caixa(e)[2] - caixa(e)[0] >= 250), None)
+        nome_conta = linha[2] if pequena else next((e for e in linha if caixa(e)[0] > caixa(conta[0])[0] + 5 and caixa(e)[2] - caixa(e)[0] >= 250), None)
         for caminho in caminhos():
             para_frente(h)
             por_na_caixa(conta[0], CONTA, 'campo Conta: ' + CONTA, caminho, '{TAB}')
