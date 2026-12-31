@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAcesso, useExecucoes, useRegimesDoEntregas, useRepo, useTodosOsCadastros } from '../../dados/repo';
 import { useOperador, type Operador } from '../../casca/operador';
-import { competenciasDaTela } from '../../casca/navegacao';
+import { competenciasDaTela, podeAjustarAEmpresa, podeMexerNoCadastro } from '../../casca/navegacao';
 import { useDepartamentoDaTela } from '../../casca/departamento';
 
 export const SITUACOES: readonly { valor: t.SituacaoGeral; rotulo: string }[] = [
@@ -46,6 +46,21 @@ export const ACAO: Record<t.SituacaoGeral, string> = { parada: 'Retomar', 'em-an
  */
 export function useEmpresasDaPessoa() {
   return useEmpresasDoOperador(useOperador().operador as Operador);
+}
+
+/**
+ * As empresas que a pessoa abre na janela do Cadastro: quem mexe nele, todas as que vê; o júnior, só as em que é o responsável
+ * no setor dele (30/12/2026). carregada: antes de o Cadastro chegar não dá para saber.
+ */
+export function useEmpresasQueAjusta() {
+  const op = useOperador().operador;
+  const daPessoa = useEmpresasDaPessoa();
+  const mexe = podeMexerNoCadastro(op);
+  return {
+    carregada: mexe || daPessoa.carregada,
+    pode: (emp: { nome: string; codigo: number | null }) => mexe || (podeAjustarAEmpresa(op) && daPessoa.carregada
+      && (['contabil', 'fiscal'] as const).some(dep => op?.departamento === dep && daPessoa.minha(emp, dep))),
+  };
 }
 
 /**

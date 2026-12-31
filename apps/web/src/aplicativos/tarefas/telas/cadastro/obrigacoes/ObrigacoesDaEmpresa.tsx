@@ -14,11 +14,11 @@ export function ObrigacoesDaEmpresa({ rota }: { rota: string }) {
   return (
     <>
       <ConfigSecao titulo="Obrigações da empresa">
-        <ConfigLinha titulo="A partir de"
+        {!vm.podeMexer ? <ConfigLinha titulo="Regime" descricao="O padrão das obrigações vem do regime."><span>{vm.regime || '—'}</span></ConfigLinha> : <ConfigLinha titulo="A partir de"
           descricao={'O padrão vem do regime' + (vm.regime ? ' (' + vm.regime + ')' : '') + '. Mude só o que esta empresa tem de diferente; vale da competência escolhida em diante.'}>
           <MenuSuspenso rotulo={desdeAtual} className="btn btn-ghost" titulo="A partir de qual competência" direita largura={220}
             itens={vm.opcoesDeDesde.map(o => ({ rotulo: o.rotulo, marcado: o.valor === vm.desde, onClick: () => vm.setDesde(o.valor) }))} />
-        </ConfigLinha>
+        </ConfigLinha>}
       </ConfigSecao>
       {vm.setores.map(s => (
         <ConfigSecao key={s.setor} titulo={s.titulo}>
@@ -26,7 +26,7 @@ export function ObrigacoesDaEmpresa({ rota }: { rota: string }) {
             <ConfigLinha key={e.id} titulo={<span className={e.temAgora ? undefined : 'fraco'}>{e.nome}</span>}
               descricao={e.padrao + (e.diaPadrao ? ' · prazo dia ' + e.diaPadrao : '')}
               aviso={e.ajuste ? 'Nesta empresa: ' + e.ajuste : undefined}>
-              {e.diaPadrao != null && (
+              {!vm.podeMexer ? <span>{e.temAgora ? 'Tem' : 'Não tem'}{e.temAgora && e.diaPadrao != null ? ' · dia ' + (e.dia ?? e.diaPadrao) : ''}</span> : <>{e.diaPadrao != null && (
                 <MenuSuspenso rotulo={'Dia ' + (e.dia ?? e.diaPadrao)} className="btn btn-ghost" titulo={'Dia do prazo de ' + e.nome} direita largura={160}
                   itens={[
                     { rotulo: 'Da tabela (dia ' + e.diaPadrao + ')', marcado: e.dia == null, onClick: () => vm.mudarDia(s.setor, e.id, e.nome, null) },
@@ -34,7 +34,7 @@ export function ObrigacoesDaEmpresa({ rota }: { rota: string }) {
                   ]} />
               )}
               <MenuSuspenso rotulo={ROTULO[e.escolha]} className="btn btn-ghost" titulo={e.nome} direita largura={180}
-                itens={(Object.keys(ROTULO) as EscolhaDaEtapa[]).map(x => ({ rotulo: ROTULO[x], marcado: e.escolha === x, onClick: () => { if (e.escolha !== x) vm.escolher(s.setor, e.id, e.nome, x); } }))} />
+                itens={(Object.keys(ROTULO) as EscolhaDaEtapa[]).map(x => ({ rotulo: ROTULO[x], marcado: e.escolha === x, onClick: () => { if (e.escolha !== x) vm.escolher(s.setor, e.id, e.nome, x); } }))} /></>}
             </ConfigLinha>
           ))}
         </ConfigSecao>

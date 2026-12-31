@@ -56,7 +56,7 @@ export function useObrigacoesDaEmpresa(rota: string) {
   }).filter(s => s.etapas.length);
 
   function gravar(setor: Setor, etapa: string, nome: string, mudar: (a: empresas.cadastro.AjusteDaEtapa) => empresas.cadastro.AjusteDaEtapa) {
-    if (c.carregando) return;
+    if (c.carregando || !c.podeMexer) return;
     const atual = c.cadastro.etapas?.[setor]?.[etapa] || {};
     const novo = mudar({ ...atual });
     if (desde) novo.desde = desde; else delete novo.desde;
@@ -67,6 +67,7 @@ export function useObrigacoesDaEmpresa(rota: string) {
   return {
     empresa: c.empresa,
     carregando: c.carregando,
+    podeMexer: c.podeMexer,
     regime,
     setores,
     /** a partir de qual competência a mudança vale ('' = sempre) */

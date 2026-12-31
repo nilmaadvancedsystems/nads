@@ -6,9 +6,11 @@
 //   2. as notas emitidas no SIEG: siegSaidas/{codigo}_{AAAA-MM}, a soma das NF-e, NFC-e e NFS-e emitidas no mês, sem
 //      as canceladas (o robô grava quando a etapa do Fiscal pede; a NFS-e entrou em 27/11/2026, pelo total que o robô
 //      grava junto: a Zelo, 602, só emite nota de serviço e vinha zerada);
+//   Entre as duas, desde 30/12/2026, o backup do Alterdata (as notas escrituradas; doAlterdata.ts tem a ordem inteira).
 //   3. o SINTEGRA e o balancete: não ficam no banco por mês (fica de fora).
 // Sem dado, a célula fica vazia: nada é inventado.
 import type { NotasSieg, SaidasSieg } from './index';
+import { FONTE_ALTERDATA, FONTE_ALTERDATA_CURTA, receitaDoMes, type ReceitaDoAlterdata } from './doAlterdata';
 import { ehMultaJuros } from './multaJuros';
 import { faturamentoSoPeloPgdas, FONTE_RECEITA, FONTE_RECEITA_CURTA, type PgdasDaEmpresa } from '../pgdas/resumo';
 
@@ -55,21 +57,20 @@ export interface LinhaDoFaturamento extends EmpresaDoFaturamento {
 /** as linhas do relatório (pelo código; as sem dado em nenhum mês ficam, vazias, a não ser com soComDado) */
 /**
  * pgdasDe (25/11/2026): o PGDAS-D da empresa que o robô do e-CAC trouxe. O mês com ele vale pela receita declarada; no
- * Simples (faturamentoSoPeloPgdas), o mês sem ele fica vazio, sem cair para o SIEG.
+ * Simples (faturamentoSoPeloPgdas), o mês sem ele não cai para o SIEG. alterdataDe (30/12/2026): as vendas escrituradas, pelo
+ * backup; valem mais que o SIEG, em todos os regimes.
  */
 export function linhasDoFaturamento(empresas: readonly EmpresaDoFaturamento[], competencias: readonly string[],
   saidasDoMes: (competencia: string) => ReadonlyMap<string, SaidasSieg>, soComDado = false,
-  pgdasDe?: (codigo: number) => PgdasDaEmpresa | null | undefined): LinhaDoFaturamento[] {
+  pgdasDe?: (codigo: number) => PgdasDaEmpresa | null | undefined,
+  alterdataDe?: (codigo: number) => ReceitaDoAlterdata | null | undefined, hoje = new Date()): LinhaDoFaturamento[] {
   return empresas.map(e => {
     const meses: Record<string, ValorDoFaturamento | null> = {};
     const pg = pgdasDe ? pgdasDe(e.codigo) : null;
-    const soReceita = faturamentoSoPeloPgdas(e.regime, pg);
+    const semSieg = faturamentoSoPeloPgdas(e.regime, pg);
+    const escriturado = alterdataDe?.(e.codigo);
     for (const c of competencias) {
-      const r = pg?.meses[c]?.receita;
-      if (r != null) { meses[c] = { valor: r, fonte: FONTE_RECEITA_CURTA }; continue; }
-      if (soReceita) { meses[c] = null; continue; }
-      const v = faturamentoDasSaidas(saidasDoMes(c).get(String(e.codigo)));
-      meses[c] = v == null ? null : { valor: v, fonte: FONTE_SIEG_CURTA };
+      meses[c] = receitaDoMes({ competencia: c, hoje, declarada: pg?.meses[c]?.receita, semSieg, alterdata: escriturado?.[c], sieg: faturamentoDasSaidas(saidasDoMes(c).get(String(e.codigo))) });
     }
     const comDado = competencias.filter(c => meses[c]);
     const total = comDado.length ? Math.round(comDado.reduce((t, c) => t + (meses[c] as ValorDoFaturamento).valor, 0) * 100) / 100 : null;
@@ -78,7 +79,7 @@ export function linhasDoFaturamento(empresas: readonly EmpresaDoFaturamento[], c
     const anterior = i > 0 ? meses[competencias[i - 1]] : null;
     const variacao = ultimo && anterior && anterior.valor > 0 ? Math.round((((meses[ultimo] as ValorDoFaturamento).valor - anterior.valor) / anterior.valor) * 1000) / 10 : null;
     const usadas = new Set(comDado.map(c => (meses[c] as ValorDoFaturamento).fonte));
-    const fontes = [usadas.has(FONTE_RECEITA_CURTA) && FONTE_RECEITA, usadas.has(FONTE_SIEG_CURTA) && FONTE_SIEG].filter((x): x is string => !!x);
+    const fontes = [usadas.has(FONTE_RECEITA_CURTA) && FONTE_RECEITA, usadas.has(FONTE_ALTERDATA_CURTA) && FONTE_ALTERDATA, usadas.has(FONTE_SIEG_CURTA) && FONTE_SIEG].filter((x): x is string => !!x);
     return { ...e, meses, total, variacao, fontes };
   }).filter(l => !soComDado || l.total != null)
     .sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || a.codigo - b.codigo);
@@ -96,6 +97,8 @@ export interface MesDoDetalhe {
   total: number | null;
   /** contra o mês anterior com dado (em %) */
   variacao: number | null;
+  /** de onde veio o total (30/12/2026): Receita, Alterdata ou SIEG */
+  fonte?: string;
 }
 
 const doisCentavos = (v: number) => Math.round(v * 100) / 100;
@@ -198,7 +201,7 @@ export function htmlDoFaturamento(p: { titulo: string; linhas: readonly LinhaDoF
   td.total{font-weight:700}
 </style></head><body>
 <h1>${esc(p.titulo)}</h1>
-<p>Fonte: ${esc(FONTE_RECEITA)} (a receita declarada) quando o robô do e-CAC já trouxe o extrato do Simples; nos outros meses e regimes, ${esc(FONTE_SIEG)} (sem as canceladas). Célula vazia: o mês não tem dado no nads.</p>
+<p>Fonte: ${esc(FONTE_RECEITA)} (a receita declarada) quando o robô do e-CAC já trouxe o extrato do Simples; nos outros, ${esc(FONTE_ALTERDATA)}, pelo backup; e, no mês ainda sem escrituração, ${esc(FONTE_SIEG)} (sem as canceladas). Célula vazia: o mês não tem dado no nads.</p>
 <table><thead><tr><th class="t">Cód.</th><th class="t">Cliente</th><th class="t">Regime</th>${cs.map(c => `<th>${esc(mesCurto(c))}</th>`).join('')}<th>Total</th><th>Var. %</th></tr></thead>
 <tbody>${p.linhas.map(l => `<tr><td class="t">${l.codigo}</td><td class="t">${esc(l.nome)}</td><td class="t">${esc(l.regime)}</td>${cs.map(c => `<td>${brl(l.meses[c]?.valor ?? null)}</td>`).join('')}<td class="total">${brl(l.total)}</td><td>${l.variacao == null ? '' : String(l.variacao).replace('.', ',')}</td></tr>`).join('')}</tbody></table>
 </body></html>`;
@@ -246,18 +249,18 @@ export interface MesNaReceita {
 }
 
 /**
- * Os meses do detalhe pelo PGDAS-D (25/11/2026): no Simples com o PGDAS-D, o total de cada mês é a receita declarada (o mês
- * sem ela fica sem total) e a variação é refeita; a NF-e, a NFC-e e as notas continuam do SIEG. Fora disso, os meses do SIEG.
+ * Os meses do detalhe com o número que vale (25/11/2026, o PGDAS-D; 30/12/2026, o Alterdata; a ordem é a de receitaDoMes) e a
+ * variação refeita. A NF-e, a NFC-e e as notas continuam do SIEG.
  */
-export function mesesPelaReceita(meses: readonly MesDoDetalhe[], pgdas: PgdasDaEmpresa | null | undefined, regime: string | null | undefined): MesDoDetalhe[] {
-  if (!faturamentoSoPeloPgdas(regime, pgdas)) return [...meses];
+export function mesesComAReceita(meses: readonly MesDoDetalhe[], de: { pgdas?: PgdasDaEmpresa | null; regime?: string | null; alterdata?: ReceitaDoAlterdata | null; hoje: Date }): MesDoDetalhe[] {
+  const semSieg = faturamentoSoPeloPgdas(de.regime, de.pgdas);
   let anterior: number | null = null;
   return meses.map(m => {
-    const r = pgdas?.meses[m.competencia];
-    const total = r ? r.receita : null;
+    const r = receitaDoMes({ competencia: m.competencia, hoje: de.hoje, declarada: de.pgdas?.meses[m.competencia]?.receita, semSieg, alterdata: de.alterdata?.[m.competencia], sieg: m.total });
+    const total = r ? r.valor : null;
     const variacao = total != null && anterior != null && anterior > 0 ? Math.round(((total - anterior) / anterior) * 1000) / 10 : null;
     if (total != null) anterior = total;
-    return { ...m, total, variacao };
+    return { ...m, total, variacao, ...(r ? { fonte: r.fonte } : {}) };
   });
 }
 

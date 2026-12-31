@@ -13,7 +13,7 @@ export function ParcelamentosDaEmpresa({ rota }: { rota: string }) {
   const f = vm.form;
   return (
     <>
-      <ConfigSecao titulo="Parcelamentos" acao={vm.editando == null && <button type="button" className="btn btn-outline" onClick={vm.novo}><Icone nome="plus" width={16} height={16} />Novo parcelamento</button>}>
+      <ConfigSecao titulo="Parcelamentos" acao={vm.podeMexer && vm.editando == null && <button type="button" className="btn btn-outline" onClick={vm.novo}><Icone nome="plus" width={16} height={16} />Novo parcelamento</button>}>
         {vm.exemplos && <p className="hint drive-aviso">Dados de exemplo: o parcelamento é inventado e nada vai para o banco.</p>}
         {vm.erroDeLeitura && <p className="feedback-erro">Não consegui ler: {vm.erroDeLeitura}</p>}
         {!vm.linhas.length ? <p className="fraco fis-parc-vazio">Nenhum parcelamento cadastrado para esta empresa.</p> : (
@@ -26,7 +26,7 @@ export function ParcelamentosDaEmpresa({ rota }: { rota: string }) {
                     <td>{l.orgao}</td><td>{l.modalidade || '—'}</td><td className="num">{l.numero || '—'}</td><td className="num">{l.primeira}</td>
                     <td>{l.parcelas}</td><td className="num">{l.valor}</td><td>{l.vencimento}</td><td className="num">{l.proxima || '—'}</td>
                     <td><span className={'badge ' + (l.aberto ? 'badge-ok' : 'badge-neutral')}>{l.situacao}</span></td>
-                    <td><BotaoIcone icone="lapis" pequeno titulo="Editar o parcelamento" onClick={() => vm.editar(l.id)} /></td>
+                    <td>{vm.podeMexer && <BotaoIcone icone="lapis" pequeno titulo="Editar o parcelamento" onClick={() => vm.editar(l.id)} />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -34,7 +34,7 @@ export function ParcelamentosDaEmpresa({ rota }: { rota: string }) {
           </div>
         )}
       </ConfigSecao>
-      {vm.editando != null && (
+      {vm.podeMexer && vm.editando != null && (
         <ConfigSecao titulo={vm.editando ? 'Editar o parcelamento' : 'Novo parcelamento'}>
           <form className="fis-parc-form" onSubmit={ev => { ev.preventDefault(); void vm.gravar(); }}>
             <label className="etq-campo"><span>Órgão</span>

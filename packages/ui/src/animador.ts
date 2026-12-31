@@ -20,20 +20,7 @@ import { afundar, animacoesPedidas, animar, apagarFundo, celebrar, crescerDaOrig
 
 type Entrada = (el: HTMLElement) => void;
 
-// O que entra no meio da página e empurra o resto (a faixa "N selecionados" do Drive): em vez de empurrar de uma vez,
-// abre a altura (o resto desce junto, devagar); ao sair, o fantasma fecha a altura e o resto sobe junto.
-function abrirAltura(el: HTMLElement) {
-  if (semMovimento()) return;
-  const cs = getComputedStyle(el);
-  const h = el.offsetHeight;
-  el.style.overflow = 'hidden';
-  // selecionar é o tempo todo: abre rápido (200 ms), só o suficiente para a tabela não pular
-  animar(el, {
-    height: [0, h], paddingTop: [0, parseFloat(cs.paddingTop)], paddingBottom: [0, parseFloat(cs.paddingBottom)],
-    marginBottom: [0, parseFloat(cs.marginBottom)], opacity: [0, 1], duration: 200, ease: ENTRAR,
-    onComplete: a => { cleanInlineStyles(a); el.style.removeProperty('overflow'); },
-  });
-}
+// O que sai do meio da página: o fantasma fecha a altura e o resto sobe junto, sem pular.
 function fecharAltura(f: HTMLElement): Promise<unknown> {
   f.style.overflow = 'hidden';
   return new Promise(ok => animar(f, { height: 0, paddingTop: 0, paddingBottom: 0, marginTop: 0, marginBottom: 0, opacity: 0, duration: 180, ease: ENTRAR, onComplete: () => ok(null) }));
@@ -118,8 +105,6 @@ const ENTRADAS: [string, Entrada][] = [
     const h = el.querySelector<HTMLElement>('h2');
     if (h) revelarTitulo(h);
   }],
-  // a faixa "N selecionados" do Drive: abre a altura (a tabela desce junto, sem pular)
-  ['.drive-card:not(.drive-faixa-so) > .card-head, .drive-faixa-so', el => { abrirAltura(el); }],
   // "Solte para enviar ao Claudio Secretário": sobe e acende (pelo WAAPI, nas propriedades scale/translate: o CSS dela
   // já usa transform para centralizar)
   ['.explorador-soltar', el => {
@@ -240,8 +225,6 @@ const SAIDAS: [string, Saida, 'fixo' | 'no-lugar'][] = [
     if (volta) return Promise.all([apagarFundo(f), volta]);
     return Promise.all([sairComo('fundo', f), caixa ? sairComo('janela', caixa) : null]);
   }, 'fixo'],
-  // a faixa "N selecionados": fecha a altura (a tabela sobe junto)
-  ['.drive-card:not(.drive-faixa-so) > .card-head, .drive-faixa-so', f => fecharAltura(f), 'no-lugar'],
   ['.explorador-soltar', f => f.animate([{ opacity: 1 }, { opacity: 0, translate: '0 12px', scale: '0.94' }], { duration: 220, easing: 'ease-out', fill: 'forwards' }).finished, 'no-lugar'],
   // o aviso de liberação (aprovou, recusou, pronto): sai para o lado e os outros fecham o espaço
   ['.liberar-aviso', f => new Promise(ok => animar(f, { opacity: 0, translateX: -40, duration: 240, ease: ENTRAR, onComplete: () => { void fecharAltura(f).then(ok); } })), 'no-lugar'],

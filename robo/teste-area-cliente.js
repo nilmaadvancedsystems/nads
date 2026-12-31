@@ -429,6 +429,18 @@ if (modulo) {
     igual('o faturamento com a Receita: o número da declaração não sai para o cliente', JSON.stringify(comReceita).includes('99888777202610001'), false);
   }
   {
+    // o escriturado no Alterdata e o DAS do mês (30/12/2026): os dois passam na lista branca
+    const FA = require('./faturamento-alterdata');
+    const doc = (codigo, ano, json) => ({ formato: G.FORMATO_DOS_TOTAIS, codigo, ano, json });
+    const bons = JSON.stringify({ entradas: [], saidas: [['2026-10', '5102', 900]], duplicatas: [], servicos: [], estoque: [] });
+    const lidas = FA.receitasDosDocumentos([doc(292, 2026, bons), doc(58, 2026, 'torto')], G, () => {});
+    igual('o Alterdata: a empresa torta fica de fora sozinha', [...lidas.keys()], [292]);
+    const esc = G.faturamentoDoCliente([{ codigo: 292, nome: 'FITO', regime: 'Presumido' }], ['2026-10'], () => null, new Date(2026, 11, 30), undefined, undefined, c => lidas.get(c));
+    igual('o faturamento escriturado passa na lista branca', joga(() => R.conferirListaBranca('faturamento', esc)), '');
+    igual('o faturamento escriturado: o total do mês', [esc.empresas[0].meses[0].total, esc.empresas[0].meses[0].escriturado], [900, true]);
+    igual('o DAS do mês passa na lista branca', joga(() => R.conferirListaBranca('faturamento', Object.assign({}, esc, { empresas: [Object.assign({}, esc.empresas[0], { meses: [Object.assign({ das: 10 }, esc.empresas[0].meses[0])] })] }))), '');
+  }
+  {
     const notas = { codigo: '292', competencia: '2026-10', em: '2026-11-01', pasta: '', arquivos: 1, novos: 0, recebidas: [], emitidas: [
       { tipo: 'NF-e', chave: '3126', numero: '1', serie: '1', data: '05/10/2026', emitente: { doc: '', nome: '' }, destinatario: { doc: '11222333000181', nome: 'LOJA X' }, valor: 500, cfop: '5102' },
     ] };

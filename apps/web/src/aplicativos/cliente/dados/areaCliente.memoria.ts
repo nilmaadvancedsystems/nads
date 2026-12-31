@@ -294,9 +294,12 @@ function entradasDeExemplo(mes: string): ac.NotaDeEntrada[] {
     ['EMBALAGENS RAPIDAS ME', [['SACOLA KRAFT M', 415]]],
   ];
   return Array.from({ length: 13 }, (_, i) => {
-    const [fornecedor, itens] = fornecedores[i % fornecedores.length];
+    const [fornecedor, produtos] = fornecedores[i % fornecedores.length];
+    // a décima é comprida (cada peça em três tamanhos)
+    const itens = i === 9 ? produtos.flatMap(([nome, v]) => ['P', 'M', 'G'].map((t): [string, number] => [nome + ' ' + t, v])) : produtos;
     const valor = Math.round((itens.reduce((s, x) => s + x[1], 0) + (i % 3 ? 0 : 45)) * 100) / 100;
-    return { chave: chaveDeExemplo('55', 700 + i), data: String(28 - i * 2).padStart(2, '0') + '/' + mes.slice(5, 7) + '/' + mes.slice(0, 4), numero: String(700 + i), fornecedor, valor, itens: itens.map(([nome, v]) => ({ nome, valor: v })) };
+    return { chave: chaveDeExemplo('55', 700 + i), data: String(28 - i * 2).padStart(2, '0') + '/' + mes.slice(5, 7) + '/' + mes.slice(0, 4), numero: String(700 + i), fornecedor, valor, // a quinta ainda sem os itens e a sexta sem a quantidade, como as que o robô não leu
+      itens: i === 4 ? [] : itens.map(([nome, v], k) => ({ nome, valor: v, ...(i === 5 ? {} : nome.startsWith('TECIDO') ? { quantidade: 38.5, unidade: 'KG' } : { quantidade: [24, 12, 6, 1, 40][k % 5], unidade: 'UN' }) })) };
   });
 }
 

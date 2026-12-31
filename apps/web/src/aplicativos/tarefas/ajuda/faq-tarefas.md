@@ -32,8 +32,11 @@ Em Contábil › Paradas (para o Contábil e admin): a empresa, a etapa, o motiv
 ### Para que serve a página da empresa?
 Clicando numa empresa em Minhas empresas, abre o resumo dela: os números, as etapas, o histórico e os extratos da competência.
 
+### Como ponho um documento na rota de entrega?
+Em Entregas › Nova entrega, que é de todos: escolha a região, o cliente e a competência, adicione os documentos e clique em Adicionar à rota. Se errou, no Painel abra o cliente, aba Entregas, clique na entrega e em Excluir entrega: vale para o que você pôs e ainda não foi entregue. Cliente que não aparece na busca: marque Cliente avulso, ou peça a um administrador para cadastrar.
+
 ### O júnior pode mudar algo no cadastro da empresa?
-Só nas empresas em que é responsável. Abra a empresa e clique no nome dela, no caminho do alto da tela. Dá para mudar o Contato e as Particularidades e usar o Consultar na Receita. A razão social, o CNPJ, os sócios e o regime quem muda é o pleno, o sênior ou o diretor.
+Só nas empresas em que é responsável. Clique na engrenagem, no pé do menu, e escolha a empresa (no Fiscal e no Contábil); ou abra a empresa e clique no nome dela, no caminho do alto da tela. Dá para mudar o Contato e as Particularidades e usar o Consultar na Receita. As contas bancárias, o histórico e o resto ele vê, sem mudar. A razão social, o CNPJ, os sócios e o regime quem muda é o pleno, o sênior ou o diretor.
 
 ## Drive
 

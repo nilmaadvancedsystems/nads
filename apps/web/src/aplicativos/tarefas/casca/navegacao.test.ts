@@ -1,9 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { abasDoCadastroDe, aplicacoesDe, caminhoDeVolta, caminhoDoInicio, ehDiretor, iniciosDe, podeAjustarAEmpresa, ehDoPonto, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro, semMinhasEmpresas } from './navegacao';
+import { abasDoCadastroDe, aplicacoesDe, caminhoDeVolta, caminhoDoInicio, ehDiretor, iniciosDe, podeAjustarAEmpresa, ehDoPonto, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro, semMinhasEmpresas, temConfiguracoes } from './navegacao';
 import type { Operador } from './operador';
 
 const op = (nivel: Operador['nivel'], admin = false): Operador => ({ nome: 'X', departamento: 'contabil', nivel, admin, desenvolvedor: false });
 const cadastroDe = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'cadastro');
+
+describe('a engrenagem do júnior (30/12/2026)', () => {
+  it('o júnior do Fiscal e do Contábil abre as Configurações só com as Empresas; o do DP, não', () => {
+    for (const departamento of ['contabil', 'fiscal'] as const) {
+      const j: Operador = { ...op('junior'), departamento, desenvolvedor: true };
+      expect(temConfiguracoes(j)).toBe(true);
+      expect(cadastroDe(j)?.paginas.map(p => p.id)).toEqual(['empresas']);
+    }
+    expect(cadastroDe({ ...op('junior'), departamento: 'dp' })).toBeUndefined();
+    expect(temConfiguracoes(op(null))).toBe(false);
+    expect(temConfiguracoes({ ...op('pleno'), departamento: 'dp' })).toBe(true);
+  });
+});
 
 describe('a razão social (13/11/2026: "só diretor")', () => {
   it('troca só o nível Diretor e o Dono; o admin sem esse nível, o sênior, o pleno e o júnior não', () => {
@@ -33,7 +46,8 @@ describe('o Cadastro por nível (Vitor, 19/10/2026: o sênior vê e mexe no cada
     const doAdmin = cadastroDe(op('senior', true));
     expect(doAdmin?.nome).toBe('Configurações');
     expect(doAdmin?.paginas.map(p => p.id)).toEqual(['empresas', 'usuarios', 'arquivador', 'banco', 'cota', 'feedbacks', 'registro', 'sci']); // o Registro de alterações (22/11/2026, ficha E20); a Integração SCI (24/11/2026); sem a Visão geral, os robôs, o Uso, o Sistema e a Releitura (25/11/2026)
-    expect(cadastroDe(op('junior'))).toBeUndefined();
+    // o júnior também, só com as empresas dele (30/12/2026)
+    expect(cadastroDe(op('junior'))?.paginas.map(p => p.id)).toEqual(['empresas']);
   });
 
   it('o Financeiro: o Diretor sempre; os outros só com o papel; o admin sem o nível não entra (09/11/2026)', () => {
@@ -78,10 +92,10 @@ describe('a Área do Cliente só para o Diretor e o Dono (30/12/2026: "area do c
   });
 });
 
-describe('Sênior, Pleno e Júnior: Entregas só o Painel, e o Início para todos (Vitor, 06/11/2026)', () => {
+describe('Sênior, Pleno e Júnior: Entregas sem a Rota, e o Início para todos (Vitor, 06/11/2026)', () => {
   const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'entregas')?.paginas.map(p => p.id);
-  it('quem não é Diretor só vê o Painel do Entregas; o Diretor e o admin veem tudo', () => {
-    for (const n of ['senior', 'pleno', 'junior'] as const) expect(paginas({ ...op(n), departamento: 'fiscal' })).toEqual(['painel']);
+  it('quem não é Diretor tem a Nova entrega e o Painel (30/12/2026), sem a Rota; o Diretor e o admin veem tudo', () => {
+    for (const n of ['senior', 'pleno', 'junior'] as const) expect(paginas({ ...op(n), departamento: 'fiscal' })).toEqual(['nova', 'painel']);
     expect(paginas(op('diretor'))).toEqual(['nova', 'rota', 'painel']);
     expect(paginas(op('pleno', true))).toEqual(['nova', 'rota', 'painel']);
   });
@@ -146,10 +160,11 @@ describe('Minhas empresas fora do Fiscal, e o júnior ajusta a empresa dele (30/
     expect(iniciosDe(doFiscal('senior')).map(i => i.valor)).not.toContain('empresas');
     expect(caminhoDoInicio(op('junior'))).toBe('/tarefas/minhas-empresas/empresas');
   });
-  it('o júnior: só os dados, as particularidades e o contato; o pleno, também as outras abas', () => {
+  it('o júnior vê as mesmas abas do pleno', () => {
     expect(podeAjustarAEmpresa(op('junior'))).toBe(true);
     expect(podeAjustarAEmpresa(op(null))).toBe(false);
-    expect(abasDoCadastroDe(op('junior')).map(a => a.id)).toEqual(['empresa', 'particularidades', 'contato']);
+    // 30/12/2026, à tarde: "ele pode ver as coisas normal" (as telas tiram os botões de mudar)
+    expect(abasDoCadastroDe(op('junior'))).toEqual(abasDoCadastroDe(op('pleno')));
     expect(abasDoCadastroDe(op('pleno')).map(a => a.id)).toEqual(expect.arrayContaining(['bancos', 'senhas', 'historico']));
   });
   it('as Ferramentas são de todos', () => {

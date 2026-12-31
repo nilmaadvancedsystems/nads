@@ -36,7 +36,7 @@ const esperado = 'resumo/entradas-900-' + COMP;
   assert.deepEqual(esp().notas.find(n => n.chave === chave(1)).itens.map(i => i.nome), ['PARAFUSO', 'CANETA']);
 
   const pede = async (mudou, token = TOKEN, codigo = 900) => {
-    const letra = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I' };
+    const letra = { revenda: 'R', consumo: 'C', servico: 'S', industrializacao: 'I', naoRecebida: 'N' };
     const linhas = Object.entries(mudou).map(([c, ps]) => c + ' ' + ps.map(x => letra[x.destino] + ':' + Math.round(x.valor * 100) + (x.itens.length ? ':' + x.itens.join('-') : '')).join(';'));
     const p = core.destinosDoPedido({ tipo: 'documento', titulo: 'DESTINO DAS NOTAS', texto: 'destinos:' + codigo + ':' + COMP + '\n' + linhas.join('\n') });
     assert.ok(p, 'o pedido foi lido');
@@ -59,6 +59,11 @@ const esperado = 'resumo/entradas-900-' + COMP;
   await pede({ [chave(1)]: [{ destino: 'revenda', valor: 60, itens: [] }, { destino: 'consumo', valor: 40, itens: [] }] });
   assert.deepEqual(rec().destinosPorNota[chave(1)].map(d => d.itens), [[0], [1]]);
 
+  // o que não chegou conta para fechar a nota e a equipe lê "Não recebida"
+  await pede({ [chave(1)]: [{ destino: 'revenda', valor: 60, itens: [0] }, { destino: 'naoRecebida', valor: 40, itens: [1] }] });
+  assert.equal(rec().notasDestinadas, 2);
+  assert.deepEqual(rec().destinos.filter(l => l.numero === '1').map(l => l.destino + ' ' + l.valor + ' ' + l.itens), ['Revenda 60 PARAFUSO', 'Não recebida 40 CANETA']);
+
   // empresa que não é do link, e link que não vale: nada entra
   const antes = JSON.stringify([...db.docs]);
   await pede({ [chave(1)]: [] }, TOKEN, 901); await pede({ [chave(1)]: [] }, 'outro');
@@ -68,6 +73,16 @@ const esperado = 'resumo/entradas-900-' + COMP;
   await pede({ [chave(1)]: [], [chave(2)]: [] });
   assert.equal(rec(), undefined); assert.deepEqual(esp().destinos, {});
   const g = gravacoes; await e.espelhar(TOKEN, 900); assert.equal(gravacoes, g);
+
+  // o produto lido antes de a quantidade existir continua à vista e é lido de novo no próximo robô
+  const velho = banco(), pv = 'areasCliente/' + TOKEN + '/' + esperado;
+  velho.docs.set(pv, { codigo: 900, competencia: COMP, destinos: {}, notas: [{ chave: chave(1), itens: [{ nome: 'PARAFUSO', valor: 60 }] }] });
+  const e2 = criarEntradas({ db: velho, core: () => core, gravar: async (t, caminho, dados, tipo) => { R.conferirListaBranca(tipo, dados); velho.docs.set('areasCliente/' + t + '/' + caminho, structuredClone(dados)); return true; },
+    espelhoDe: t => velho.collection('areasCliente').doc(t), tokenValido: () => true, log() {}, agora: () => new Date('2026-12-15T12:00:00Z'), pausa: 0,
+    lerXmls: async () => [xml(1, [['PARAFUSO', '60.00']]).replace('<vProd>', '<uCom>UN</uCom><qCom>12.0000</qCom><vProd>')] });
+  e2.guardar(900, COMP, { competencia: COMP, recebidas: [nota(1, 60)] });
+  await e2.espelhar(TOKEN, 900); await e2.emDia();
+  assert.deepEqual(velho.docs.get(pv).notas[0].itens, [{ nome: 'PARAFUSO', valor: 60, quantidade: 12, unidade: 'UN' }]);
 
   const grande = queCabe([{ chave: 'a', itens: [{ nome: 'x'.repeat(500), valor: 1 }] }, { chave: 'b', itens: [{ nome: 'x'.repeat(500), valor: 1 }] }], 700);
   assert.deepEqual(grande.map(n => n.itens.length), [1, 0]);

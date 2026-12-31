@@ -246,7 +246,7 @@ export function JanelaDeDocumentos({ token, codigo, relacao, envios, chamados, h
           </ul>
         )}
         {erro?.id === item.id && <p className="cli-rec-erro" role="alert">{erro.texto}</p>}
-        {item.id === 'entradas' && <DestinacaoDasNotas key={competencia} vm={destinacao} />}
+        {item.id === 'entradas' && <DestinacaoDasNotas key={competencia} vm={destinacao} trava={obrigatoriosQueFaltam.includes(item)} />}
       </li>
     );
   }
@@ -305,7 +305,8 @@ export function JanelaDeDocumentos({ token, codigo, relacao, envios, chamados, h
         <li key={e.id} className="cli-docs-grupo">
           <button type="button" className="cli-rec-linha" onClick={() => irPara(k)}>
             {logo(e)}
-            <span className="cli-rec-nome"><b>{e.nome}</b>{e.opcional && !completa(e) ? <small>Opcional</small> : e.itens.some(i => obrigatoriosQueFaltam.includes(i)) && <small className="cli-docs-obrigatorio">Obrigatório</small>}</span>
+            <span className="cli-rec-nome"><b>{e.nome}</b>{e.opcional && !completa(e) ? <small>Opcional</small> : e.itens.some(i => obrigatoriosQueFaltam.includes(i)) && <small className="cli-docs-obrigatorio">Obrigatório</small>}
+              {e.id === 'notas' && destinacao.comDestino > 0 && destinacao.resumo.abertas.length > 0 && <small>{destinacao.resumo.abertas.length === 1 ? '1 nota de entrada ainda não fechou' : destinacao.resumo.abertas.length + ' notas de entrada ainda não fecharam'}</small>}</span>
             {completa(e) && <span className="cli-docs-marca feita" role="img" aria-label="Tudo enviado"><Icone nome="check" width={14} height={14} /></span>}
             <Icone nome="chevronRight" width={18} height={18} className="cli-docs-seta" />
           </button>

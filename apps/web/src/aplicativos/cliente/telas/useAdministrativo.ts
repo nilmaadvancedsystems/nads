@@ -160,7 +160,8 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const ateHoje = !d?.emAndamento ? porDia.length : Math.min(porDia.length, hoje.getDate(), lidasNoMes ? lidasEm.getDate() : 31);
   const notasAntes = antes ? todos.find(x => x.competencia === antes.competencia)?.notasDoMes : null;
   const diasAntes = notasAntes?.porDia ?? [];
-  const pedacoAntes = d?.emAndamento && ateHoje && diasAntes.length ? somandoDias(diasAntes.slice(0, ateHoje)).at(-1) ?? null : null;
+  // o total das notas escrituradas não vai até o dia de hoje: não se compara com o pedaço do mês anterior (30/12/2026)
+  const pedacoAntes = d?.emAndamento && !m?.escriturado && ateHoje && diasAntes.length ? somandoDias(diasAntes.slice(0, ateHoje)).at(-1) ?? null : null;
   const variacao = !antes || m?.total == null ? null : !d?.emAndamento ? antes.variacao : pedacoAntes ? Math.round(((m.total - pedacoAntes) / pedacoAntes) * 1000) / 10 : null;
 
   const somaDosClientes = (n?.clientes ?? []).reduce((t, c) => t + c.valor, 0) + (n?.outrosClientes?.valor ?? 0);
@@ -170,12 +171,12 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
   const somaDasFormas = formas.reduce((t, x) => t + x.valor, 0);
 
   const painel = !m ? null : {
-    nome: nomeDoMes, titulo: 'Faturado em ' + nomeDoMes + (!d?.emAndamento ? '' : ateHoje ? ' até o dia ' + ateHoje : ', em andamento'),
+    nome: nomeDoMes, titulo: 'Faturado em ' + nomeDoMes + (!d?.emAndamento ? '' : ateHoje && !m.escriturado ? ' até o dia ' + ateHoje : ', em andamento'),
     total: m.total ?? 'Sem nota',
     // a comparação numa frase: "5,8% a mais que outubro"
     variacao: variacao == null ? null : { ...variacaoDe(variacao, nomeAntes), sobre: (variacao >= 0 ? 'a mais que ' : 'a menos que ') + nomeAntes + (d?.emAndamento ? ' até o dia ' + ateHoje : '') },
     // o mês que veio do PGDAS-D (25/11/2026: "um relatório fiel"): o que a empresa declarou à Receita, e quando o escritório consultou
-    fonte: m.receita ? 'Declarado à Receita (e-CAC)' + (Number.isFinite(Date.parse(m.receita.consultadoEm)) ? ', consultado em ' + new Date(m.receita.consultadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') + (n ? '. As colunas são das notas emitidas' : '') : '',
+    fonte: m.receita ? 'Declarado à Receita (e-CAC)' + (Number.isFinite(Date.parse(m.receita.consultadoEm)) ? ', consultado em ' + new Date(m.receita.consultadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '') + (n ? '. As colunas são das notas emitidas' : '') : m.escriturado ? 'Pelas notas escrituradas no escritório' + (n ? '. As colunas são das notas emitidas' : '') : '',
     notas: m.total == null ? '—' : numero(m.notas) + (m.canceladas ? ' (' + plural(m.canceladas, 'cancelada', 'canceladas') + ')' : ''), media: d?.ticketMedio ?? null,
     melhorDia: porDia[melhor] > 0 ? (melhor + 1) + ' de ' + nomeDoMes : '',
     grafico: porDia.slice(0, ateHoje).some(v => v > 0) ? graficoDoMes({ nome: nomeDoMes, dias: porDia, ate: ateHoje, dataDoDia }) : null,

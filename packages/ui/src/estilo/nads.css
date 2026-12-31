@@ -2474,8 +2474,14 @@ main.main:has(> .content > .explorador){padding:0;}
 /* a pasta cinza e cheia, como a do GitHub */
 .drive .drive-ico.pasta{color:var(--ink-muted);fill:currentColor;}
 /* a faixa numa caixa própria (o navegador de arquivos), como a do último commit do GitHub */
-.drive-faixa-so{margin-bottom:16px;}
-.drive-faixa-so > .card-head{border-bottom:none;}
+/* os itens marcados do Drive: o popup embaixo da tela; a lista ganha a folga para a última linha não ficar atrás dele */
+.drive-marcados{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:63;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);
+  padding:8px 8px 8px 18px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow-floating);white-space:nowrap;animation:drive-marcados-entra .18s ease-out;}
+.drive-marcados > b{margin-right:12px;font-weight:600;font-variant-numeric:tabular-nums;}
+.drive-card.com-marcados{margin-bottom:88px;}
+@keyframes drive-marcados-entra{from{opacity:0;transform:translate(-50%,12px);}}
+@media (prefers-reduced-motion:reduce){.drive-marcados{animation:none;}}
+@media (max-width:640px){.drive-marcados{bottom:76px;}.drive-marcados > b{margin-right:4px;}}
 .drive-faixa-arquivo{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--fs-13);}
 .drive-faixa-arquivo .hint{margin-left:4px;}
 /* o ano na largura toda do painel, como o main ▾ */
@@ -2544,7 +2550,7 @@ main.main:has(> .content > .explorador){padding:0;}
 .saude-texto .fraco{font-size:var(--fs-12);}
 @media (max-width:640px){.saude-lista li{grid-template-columns:14px 1fr;}.saude-texto{grid-column:2;}}
 
-/* Drive › Enviar ▾ › Meus envios */
+/* Drive › Seus envios */
 .meus-envios{max-width:640px;}
 .meus-lista{list-style:none;margin:0;padding:0;border:1px solid var(--border-muted);border-radius:6px;max-height:min(420px,calc(100dvh - 300px));overflow:auto;}
 .meus-lista li{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;font-size:var(--fs-13);}
@@ -7053,6 +7059,13 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .conversa-envio-linha{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .conversa-envio-linha .hint{margin:0;}
 .conversa-erro{margin:0;}
+/* o print na conversa (30/12/2026): na mensagem e, antes de enviar, embaixo do campo */
+.conversa-print{display:block;padding:0;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);overflow:hidden;cursor:zoom-in;max-width:min(85%,360px);}
+.conversa-print img{display:block;max-width:100%;max-height:240px;}
+.conversa-anexo{display:flex;align-items:flex-start;gap:8px;}
+.conversa-anexo .conversa-print img{max-height:96px;}
+.conversa-envio-linha{flex-wrap:wrap;}
+.conversa-envio-botoes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;}
 /* a janela grande de quem mandou: o que mandou em cima, a conversa ocupando o resto */
 .conversa-janela{--janela-l:min(860px,94vw);--janela-a:min(720px,88vh);flex-direction:column;}
 .conversa-janela .pessoal-topo{gap:10px;}
@@ -8130,7 +8143,8 @@ p.tdl-cobranca{flex-direction:row;align-items:center;}
   box-shadow:var(--shadow-inset);min-height:32px;padding-left:10px;}
 .campo-reais:focus-within{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
 .campo-reais-cifrao{color:var(--ink-muted);font-size:var(--fs-14);flex:none;}
-.campo-reais input[type="text"]{border:0 !important;background:transparent !important;box-shadow:none !important;min-height:30px;text-align:right;font-variant-numeric:tabular-nums;}
+/* uma caixa só: o contorno do foco fica na de fora, nunca em volta do número (30/12/2026: "parecem estar um dentro do outro") */
+.campo-reais input[type="text"]{border:0 !important;background:transparent !important;box-shadow:none !important;outline:none !important;min-height:30px;text-align:right;font-variant-numeric:tabular-nums;}
 .campo-reais.desabilitado{opacity:.6;}
 /* o cliente do insumo: o menu do Cadastro (ou o nome do avulso) e a caixinha Avulso embaixo, com respiro (13/11/2026) */
 .insumo-cliente{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;}

@@ -147,6 +147,8 @@ export function useNovaEntrega() {
   }, [competencia, tiposComRegra, refazerVencimento]);
 
   // ---- o cliente ----
+  // cadastrar cliente o banco só aceita do admin: os outros não veem o "Adicionar novo cliente" e usam o Cliente avulso
+  const podeCadastrar = !!operador?.admin || !!quem?.papeis.includes('admin');
   const q = busca.trim().toLowerCase();
   const achados = useMemo(() => (q ? clientes.lista.filter(c => c.ativo && entregas.clienteCombina(c, q)).slice(0, 8) : []), [q, clientes.lista]);
   const nomeExato = achados.some(c => c.nome.toLowerCase() === q);
@@ -433,7 +435,7 @@ export function useNovaEntrega() {
     }
     const para: entregas.ParaQuem = banco ? { tipo: 'banco', nome: bancoNome } : avulso ? { tipo: 'avulso', nome: avulsoNome } : (escolhido ? { tipo: 'cliente', cliente: escolhido } : { tipo: 'avulso', nome: '' });
     const faltas = entregas.faltasNaEntrega({ para: !banco && !avulso && !escolhido ? { tipo: 'avulso', nome: '' } : para, competencia, itens });
-    if (!banco && !avulso && !escolhido) faltas.cliente = 'Selecione um cliente da lista, ou informe o nome.';
+    if (!banco && !avulso && !escolhido) faltas.cliente = podeCadastrar ? 'Selecione um cliente da lista, ou informe o nome.' : 'Selecione um cliente da lista. Se ele não aparece, marque Cliente avulso.';
     if (Object.keys(faltas).length) { setErros(faltas); return; }
     // competência já conferida e fechada: uma confirmação a mais em vez de lançar em silêncio no mês errado
     if (repo.competenciasFechadas().includes(competencia) && Date.now() - fechadaConfirmada.current > 8000) {
@@ -492,7 +494,7 @@ export function useNovaEntrega() {
   }
 
   async function adicionarCliente() {
-    if (adicionando) return;
+    if (adicionando || !podeCadastrar) return;
     const nome = busca.trim();
     setAdicionando(true);
     try {
@@ -525,12 +527,12 @@ export function useNovaEntrega() {
     alternarBanco(v: boolean) { setBanco(v); if (v) { setAvulso(false); setAvulsoNome(''); } else setBancoNome(''); setEscolhido(null); trocouCliente(null); setBusca(''); setListaAberta(false); setErros(e => ({ ...e, cliente: undefined })); },
     campoCliente,
     busca, escolhido, achados, listaAberta: listaAberta && !!q, ativo, setAtivo,
-    oferecerNovo: !nomeExato && q.length >= 2,
+    oferecerNovo: podeCadastrar && !nomeExato && q.length >= 2,
     digitarCliente(v: string) { setBusca(v); setEscolhido(null); setListaAberta(true); setAtivo(-1); setMesPassado(null); trocouCliente(null); },
     abrirLista: () => setListaAberta(true),
     fecharLista: () => setListaAberta(false),
     teclaNaLista(tecla: string): boolean {
-      const total = achados.length + (!nomeExato && q.length >= 2 ? 1 : 0);
+      const total = achados.length + (podeCadastrar && !nomeExato && q.length >= 2 ? 1 : 0);
       if (!listaAberta || !total) return false;
       if (tecla === 'ArrowDown') { setAtivo(a => (a + 1 >= total ? 0 : a + 1)); return true; }
       if (tecla === 'ArrowUp') { setAtivo(a => (a <= 0 ? total - 1 : a - 1)); return true; }

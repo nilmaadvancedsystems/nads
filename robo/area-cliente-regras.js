@@ -786,7 +786,7 @@ const CAMPOS_DO_ESPELHO = {
   // a receita do PGDAS-D no mês e a data da consulta no e-CAC (25/11/2026)
   faturamento: ['empresas', 'fonte', 'atualizadoEm', 'receitaConsultadaEm'],
   empresaFat: ['codigo', 'nome', 'regime', 'meses'],
-  mesFat: ['competencia', 'nfe', 'nfce', 'nfse', 'notas', 'total', 'variacao', 'canceladas', 'series', 'notasDoMes', 'banco', 'receita'],
+  mesFat: ['competencia', 'nfe', 'nfce', 'nfse', 'notas', 'total', 'variacao', 'canceladas', 'series', 'notasDoMes', 'banco', 'receita', 'escriturado', 'das'],
   receitaFat: ['valor', 'rbt12', 'consultadoEm'],
   // o que entrou nas contas pelos extratos (13/11/2026): só a soma do mês e quantas contas, nenhum lançamento
   bancoFat: ['entradas', 'saidas', 'contas', 'saldo', 'porBanco'],
@@ -809,7 +809,7 @@ const CAMPOS_DO_ESPELHO = {
   // as notas de entrada com a destinação (30/12/2026): resumo/entradas-{código}-{mês}; as notas que a própria empresa recebeu
   entradasLista: ['codigo', 'competencia', 'notas', 'destinos', 'atualizadoEm'],
   notaDeEntrada: ['chave', 'data', 'numero', 'fornecedor', 'valor', 'itens'],
-  itemDaEntrada: ['nome', 'valor'],
+  itemDaEntrada: ['nome', 'valor', 'quantidade', 'unidade'],
   // a logo da empresa (12/11/2026): resumo/marca
   marca: ['logo', 'atualizadoEm'],
   // o certificado A1 do cofre (17/11/2026, ficha certificado-digital): só a validade e a razão social, nunca o .pfx

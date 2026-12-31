@@ -58,7 +58,7 @@ export function criarDriveFirestore(quem: () => e.Quem | null): e.RepoDriveDoEnt
   }
 
   // os anos anteriores (o seletor de ano): cada um no seu driveIndice/raiz-AAAA, ouvido só depois que alguém o escolhe
-  // (1 leitura ao escolher; o robô só regrava quando alguém pede o mapa daquele ano)
+  // (1 leitura ao escolher; o robô só regrava quando muda alguma pasta daquele ano, no máximo a cada 10 min, ou a pedido)
   const anteriores = new Map<string, e.MapaDoDrive>();
   function mapaDoAno(ano: string): e.MapaDoDrive {
     const pronto = anteriores.get(ano);

@@ -26,7 +26,7 @@ describe('a conversa do feedback (16/11/2026)', () => {
 
   it('a mensagem nova soma uma no resumo, com quem e o começo do texto', () => {
     const a = mensagemNova(null, 'admin', ' Vitor ', '  Qual banco era?  ', agora);
-    expect(a.mensagem).toEqual({ de: 'admin', nome: 'Vitor', texto: 'Qual banco era?', em: '2026-11-16T14:00:00.000Z' });
+    expect(a.mensagem).toEqual({ de: 'admin', nome: 'Vitor', texto: 'Qual banco era?', imagem: '', em: '2026-11-16T14:00:00.000Z' });
     expect(a.resumo).toEqual({ qtd: 1, ultimaDe: 'admin', ultimaEm: '2026-11-16T14:00:00.000Z', ultimoTexto: 'Qual banco era?' });
     const b = mensagemNova(a.resumo, 'autor', 'Clara', 'Bradesco', agora);
     expect(b.resumo).toMatchObject({ qtd: 2, ultimaDe: 'autor', ultimoTexto: 'Bradesco' });
@@ -49,7 +49,7 @@ describe('a conversa do feedback (16/11/2026)', () => {
     expect(lerResumoDaConversa(undefined)).toBeNull();
     expect(lerResumoDaConversa({ qtd: 0, ultimaDe: 'admin' })).toBeNull();
     expect(lerResumoDaConversa({ qtd: 1, ultimaDe: 'outro' })).toBeNull();
-    expect(lerMensagem('m1', { de: 'admin', nome: 'Vitor', texto: 'Oi', em: 'x' })).toEqual({ id: 'm1', de: 'admin', nome: 'Vitor', texto: 'Oi', em: 'x' });
+    expect(lerMensagem('m1', { de: 'admin', nome: 'Vitor', texto: 'Oi', em: 'x' })).toEqual({ id: 'm1', de: 'admin', nome: 'Vitor', texto: 'Oi', imagem: '', em: 'x' });
     expect(lerMensagem('m2', { de: 'admin', texto: '  ' })).toBeNull();
     expect(lerMensagem('m3', { de: 'robo', texto: 'Oi' })).toBeNull();
   });
@@ -57,6 +57,18 @@ describe('a conversa do feedback (16/11/2026)', () => {
   it('as mensagens da mais velha para a mais nova', () => {
     const m = (id: string, em: string) => ({ id, em });
     expect(emOrdem([m('b', '2026-11-16T10:00'), m('a', '2026-11-16T09:00'), m('c', '2026-11-16T10:00')]).map(x => x.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('o print vai com ou sem texto; o que não é imagem embutida fica de fora', () => {
+    const print = 'data:image/jpeg;base64,AAAA';
+    expect(problemaDaMensagem('', print)).toBeNull();
+    expect(problemaDaMensagem('', 'https://fora.exemplo/a.png')).toMatch(/não é uma imagem/);
+    expect(problemaDaMensagem('oi', print + 'A'.repeat(900_000))).toMatch(/grande demais/);
+    const m = mensagemNova(resumo(1, 'admin'), 'autor', 'Ana', '', agora, print);
+    expect(m.mensagem).toMatchObject({ texto: '', imagem: print });
+    expect(m.resumo.ultimoTexto).toBe('Mandou um print');
+    expect(lerMensagem('a', { de: 'autor', nome: 'Ana', imagem: print, em: 'x' })).toMatchObject({ texto: '', imagem: print });
+    expect(lerMensagem('b', { de: 'autor', nome: 'Ana', imagem: 'javascript:1', em: 'x' })).toBeNull();
   });
 
   it('o selo da lista: esperando a resposta de quem mandou, ou ele respondeu', () => {

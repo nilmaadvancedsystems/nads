@@ -11,10 +11,10 @@
 //                                        totais (e o marcador antigo, só de reserva);
 //                                        em `anos`, as outras pastas de ano do Meu Drive
 //   driveIndice/raiz-AAAA                um ano anterior, no mesmo formato (12/11/2026):
-//                                        mapeado só quando alguém pede na tela (o
-//                                        seletor de ano do Drive) e depois congelado
-//                                        até alguém pedir de novo (o botão ⟳). Fora o ano da
-//                                        virada, que também fica ao vivo (tem varreduraEm)
+//                                        mapeado sozinho de madrugada (31/12/2026) e relido
+//                                        só na pasta que mudar (ver "os anos velhos"); o
+//                                        botão ⟳ relê na hora. O ano da virada fica ao vivo
+//                                        como o atual (tem varreduraEm)
 //   driveIndice/marcador                 o marcador de mudanças do Drive (10/11/2026)
 //   driveIndice/{pastaDoCliente}         totais da pasta de um cliente
 //   driveIndice/{pastaDoCliente}/partes/{n}
@@ -49,6 +49,10 @@ const PROCURAR_ANO_A_CADA_MS = 10 * 60 * 1000;   // a pasta do ano novo ainda n�
 const REFAZER_A_CADA_MS = 10 * 60 * 1000;
 const REFAZER_VEZES = 3;
 const REFAZER_POR_VOLTA = 20;
+// Os anos velhos (31/12/2026, o dono: "deixar o drive mapeado assim como do pc so que sem gastar leituras"): a pasta que mudou é
+// relida no máximo a cada 10 min, todas juntas, para quem arruma uma pasta antiga não virar uma gravação por minuto.
+const VELHOS_A_CADA_MS = 10 * 60 * 1000;
+const DIA_DE_CONFERIR_OS_VELHOS = 0;   // domingo, na releitura da madrugada
 const COLECAO = 'driveIndice';
 const MIME_PASTA = 'application/vnd.google-apps.folder';
 const ITENS_POR_PARTE = 4000;          // ~130 bytes cada: ~520 KB por documento
@@ -759,8 +763,7 @@ async function atualizarRaiz(db, documento, pasta, clientes, extra) {
 }
 
 // ---------- os anos anteriores (o seletor de ano do Drive, 12/11/2026) ----------
-// Só o mapa: nada de marcação do Pendências, cadastro, contas, fila do Extratudo ou DP (são do ano corrente). E sem
-// releitura da madrugada nem conferência de mudanças: o ano fica como foi lido até alguém pedir de novo na tela. Custo
+// Só o mapa: nada de marcação do Pendências, cadastro, contas, fila do Extratudo ou DP (são do ano corrente). Custo
 // de mapear um ano: por pasta de cliente, 1 leitura (as partes de antes) e 2 gravações (as partes e o resumo).
 async function mapearAnoAnterior(db, log, ano) {
   const t0 = Date.now();
@@ -793,6 +796,71 @@ async function relerClienteDeAnoAnterior(db, anos, pastaId) {
   return null;
 }
 
+// ---------- os anos velhos sempre mapeados (31/12/2026) ----------
+// Quem diz o que mudou é o Drive (changes.list, que o robô já pergunta a cada minuto e não gasta o banco): aqui só se relê a
+// pasta de cliente que mudou. O que escapa (apagado de vez, ou levado para outro ano) acerta na conferência do domingo.
+
+/** As pastas de ano que não estão ao vivo: Map(id -> nome). Os produtores sem cadastro têm a releitura deles. */
+function anosVelhos(estado, idsAoVivo) {
+  const atual = Number(hojeEmBrasilia().ano);
+  return new Map((estado.anos || []).filter(a => a && a.id && Number(a.nome) < atual && !idsAoVivo.has(a.id)).map(a => [a.id, a.nome]));
+}
+
+/** Anota a pasta de cliente de um ano velho que mudou. relistar: criaram, renomearam ou apagaram uma pasta de cliente. */
+function anotarVelha(estado, anoId, pastaId, relistar) {
+  if (!estado.velhasSujas) estado.velhasSujas = new Map();
+  if (!estado.velhasSujas.has(anoId)) estado.velhasSujas.set(anoId, { ids: new Set(), relistar: false });
+  const v = estado.velhasSujas.get(anoId);
+  if (relistar) v.relistar = true; else v.ids.add(pastaId);
+}
+
+/** Relê as pastas de ano velho anotadas. Por ano: 1 leitura e 1 gravação; por pasta relida, 1 e 2. Sem nada anotado, nada. */
+async function relerVelhas(db, estado, log) {
+  if (!estado.velhasSujas || !estado.velhasSujas.size || Date.now() - (estado.velhasEm || 0) < VELHOS_A_CADA_MS) return 0;
+  estado.velhasEm = Date.now();
+  const fila = estado.velhasSujas;
+  estado.velhasSujas = new Map();
+  let relidas = 0;
+  for (const [anoId, v] of fila) {
+    const nome = ((estado.anos || []).find(a => a.id === anoId) || {}).nome;
+    try {
+      const raiz = nome && (await db.collection(COLECAO).doc('raiz-' + nome).get()).data();
+      if (!raiz) continue;   // ainda sem mapa: a madrugada lê o ano inteiro
+      const antes = new Map((raiz.clientes || []).map(c => [c.id, c]));
+      let topo = [...antes.values()].map(c => ({ id: c.id, name: c.nomePasta }));
+      if (v.relistar) topo = (await listarFilhosDe([anoId])).filter(i => i.t === 'd').map(i => ({ id: i.i, name: i.n }));
+      const resumos = [];
+      await emParalelo(topo, LEITURAS_EM_PARALELO, async p => {
+        const tinha = antes.get(p.id);
+        if (tinha && tinha.nomePasta === p.name && !v.ids.has(p.id)) { resumos.push(tinha); return; }
+        try { resumos.push(await gravarCliente(db, p, await varrerPasta(p.id))); relidas++; }
+        catch (err) { resumos.push(resumoSemLeitura(p, tinha)); anotarVelha(estado, anoId, p.id); log('pasta', nome + '/' + p.name, 'não foi relida:', err.message); }
+      });
+      await atualizarRaiz(db, 'raiz-' + nome, { id: anoId, nome }, resumos);
+    } catch (err) {
+      // cota ou rede: as mesmas pastas voltam para a fila, para a próxima vez
+      v.ids.forEach(id => anotarVelha(estado, anoId, id));
+      if (v.relistar) anotarVelha(estado, anoId, null, true);
+      log('mapa do Drive: a pasta ' + nome + ' não foi conferida (' + err.message + ')');
+    }
+  }
+  if (relidas) log('mapa do Drive: ' + relidas + ' pasta(s) de cliente de anos anteriores atualizada(s)');
+  return relidas;
+}
+
+/** De madrugada, depois da releitura do ano: mapeia os anos velhos que ainda não têm mapa e, no domingo, confere todos. */
+async function mapearAnosVelhos(db, estado, log) {
+  const aoVivo = new Set((await raizesAoVivo(db, estado, log)).map(r => r.id));
+  const todos = new Date().getDay() === DIA_DE_CONFERIR_OS_VELHOS;
+  for (const [id, nome] of anosVelhos(estado, aoVivo)) {
+    try {
+      if (!todos && (await db.collection(COLECAO).doc('raiz-' + nome).get()).exists) continue;
+      await mapearAnoAnterior(db, log, { id, nome });
+      if (estado.velhasSujas) estado.velhasSujas.delete(id);
+    } catch (err) { log('mapa do Drive: a pasta ' + nome + ' não foi lida (' + err.message + ')'); }
+  }
+}
+
 // Os produtores sem cadastro são relidos sozinhos: na releitura da madrugada e quando a pasta entra na lista (os arquivos ainda
 // estão chegando). Um erro aqui não derruba o mapa do ano.
 async function mapearSemCadastro(db, log, anos) {
@@ -806,7 +874,7 @@ async function gravarAnos(db, estado, log) {
   const daRaiz = estado.anoDaRaiz || String(((await db.collection(COLECAO).doc('raiz').get()).data() || {}).pastaNome || hojeEmBrasilia().ano);
   const anos = pastasDeAno(await pastasDoMeuDrive(), daRaiz);
   await db.collection(COLECAO).doc('raiz').set({ anos }, { merge: true });
-  estado.semAnos = false;
+  estado.semAnos = false; estado.anos = anos;
   log('mapa do Drive: pastas de ano no Drive: ' + (anos.map(a => a.nome).join(', ') || 'nenhuma além de ' + daRaiz));
   await mapearSemCadastro(db, log, anos);
 }
@@ -871,7 +939,7 @@ async function varreduraCompleta(db, log, estado) {
   const anos = pastasDeAno(naRaizDoDrive, daRaiz);
   await atualizarRaiz(db, 'raiz', pastaDe.get(daRaiz), resumos.get(daRaiz), { pageToken: inicio.data.startPageToken, varreduraEm, anos });
   if (estado) {
-    estado.pastaId = pastaDe.get(daRaiz).id; estado.anoDaRaiz = daRaiz; estado.raizes = null; estado.semAnos = false;
+    estado.pastaId = pastaDe.get(daRaiz).id; estado.anoDaRaiz = daRaiz; estado.raizes = null; estado.semAnos = false; estado.anos = anos;
     await gravarMarcador(db, estado, inicio.data.startPageToken, true);
   }
   await mapearSemCadastro(db, log, anos);
@@ -925,6 +993,7 @@ async function lerMarcador(db, estado) {
   estado.raizes = null;
   // a raiz de antes do seletor de ano (ou dos produtores sem cadastro) não tem a lista: o robô grava uma vez (gravarAnos)
   estado.semAnos = !!raiz.pastaId && !(Array.isArray(raiz.anos) && raiz.anos.some(a => a && a.nome === PASTA_SEM_CADASTRO));
+  estado.anos = Array.isArray(raiz.anos) ? raiz.anos : [];
   estado.token = (m.data() || {}).pageToken || raiz.pageToken || null;
   return estado.token;
 }
@@ -962,7 +1031,8 @@ async function raizesAoVivo(db, estado, log) {
   }
   // o ano novo entra já no seletor da tela e nas pastas que o abrir-do-drive.js aceita
   if (lista.some(r => r.nova)) {
-    await db.collection(COLECAO).doc('raiz').set({ anos: pastasDeAno(pastas, estado.anoDaRaiz) }, { merge: true });
+    estado.anos = pastasDeAno(pastas, estado.anoDaRaiz);
+    await db.collection(COLECAO).doc('raiz').set({ anos: estado.anos }, { merge: true });
     log('mapa do Drive: a pasta ' + lista.filter(r => r.nova).map(r => r.ano).join(', ') + ' passa a ser acompanhada');
   }
   estado.raizes = { de: deAgora, em: Date.now(), falta, lista };
@@ -1034,7 +1104,8 @@ async function conferirMudancas(db, estado, log) {
   if (!inicial || !estado.pastaId) return false;
   const raizes = await raizesAoVivo(db, estado, log);
   const anoDaPasta = new Map(raizes.map(r => [r.id, r.ano]));
-  const idsDasRaizes = new Set(anoDaPasta.keys());
+  const velhos = anosVelhos(estado, new Set(anoDaPasta.keys()));
+  const idsDasRaizes = new Set([...anoDaPasta.keys(), ...velhos.keys()]);
   const sujas = new Set();
   const relistar = new Set(raizes.filter(r => r.nova).map(r => r.ano));
   let token = inicial;
@@ -1060,10 +1131,15 @@ async function conferirMudancas(db, estado, log) {
     // Apagado ou tirado de lugar: o cache de onde ele estava diz a quem pertencia.
     const antiga = estado.dono.get(ch.fileId);
     if (antiga) sujas.add(antiga);
-    if (!ch.removed && ch.file && !ch.file.trashed) {
-      const dono = await pastaDoClienteDe(ch.fileId, idsDasRaizes, estado.pais);
-      if (dono) sujas.add(dono);
-    }
+    if (ch.removed || !ch.file) continue;
+    const naLixeira = !!ch.file.trashed;
+    // o que foi para a lixeira ainda diz a pasta-mãe: no ano velho, que não tem a lista dos donos na memória, vale ela
+    if (naLixeira && !velhos.size) continue;
+    const dono = await pastaDoClienteDe(ch.fileId, idsDasRaizes, estado.pais);
+    if (!dono) continue;
+    const anoVelho = estado.pais.get(dono);
+    if (velhos.has(anoVelho)) anotarVelha(estado, anoVelho, dono, dono === ch.fileId);
+    else if (!naLixeira) sujas.add(dono);
   }
   pastasARefazer(estado).forEach(id => sujas.add(id));
 
@@ -1198,8 +1274,10 @@ function iniciarIndiceDrive(db, log) {
         await varreduraCompleta(db, log, estado);
         estado.ultimaCompleta = hojeIso();
         estado.pais.clear();
+        await mapearAnosVelhos(db, estado, log);
       } else {
         await conferirMudancas(db, estado, log);
+        await relerVelhas(db, estado, log);
         if (estado.semAnos) await gravarAnos(db, estado, log).catch(err => { estado.semAnos = false; log('mapa do Drive: não listei as pastas de ano (' + err.message + ')'); });
       }
     } catch (err) {
@@ -1266,7 +1344,7 @@ module.exports = {
   // puras, pro teste
   codigoDaPasta, chaveDeNome, caminhos, documentosNaPasta, totais, TIPO_POR_PASTA, bancoDaPasta, pastasDeAno,
   // os anos anteriores (seletor de ano), para o teste com o banco e o Drive imitados
-  mapearAnoAnterior, gravarAnos, atenderPedidoDoMapa, usarDriveDeTeste,
+  mapearAnoAnterior, mapearAnosVelhos, relerVelhas, gravarAnos, atenderPedidoDoMapa, usarDriveDeTeste,
   // a virada do ano: o mapa de um ano (quem lê o índice) e que ano fica na raiz (teste-virada-do-ano.js)
   raizDoAno, hojeEmBrasilia, anoParaARaiz,
   // cadastro pela pasta (bancos, "não se aplica"): exposta pra aplicar/testar fora do robô

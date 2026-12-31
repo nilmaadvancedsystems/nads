@@ -8,7 +8,8 @@
 //   3. o compactado vai para "_já extraídos" (nunca apagado).
 // Um de cada vez, sem segurar a fila. Robô religado no meio: a extração segue por fora (extrator-por-fora.js)
 // e o robô volta a acompanhar; se ela caiu, continua de onde parou (nem religar nem cair conta como falha). Falhou
-// MAX_TENTATIVAS vezes: para de tentar e avisa. Pouco espaço no disco: espera haver (ou para no meio e apaga a própria "_extraindo").
+// MAX_TENTATIVAS vezes: para de tentar e avisa. Um arquivo estragado dentro do .rar não derruba os outros (31/12/2026: a FABIANA saiu
+// três vezes quase inteira e o robô apagou tudo): o que saiu fica, tenta mais uma vez, e se nada novo sair os outros são arquivados. Pouco espaço no disco: espera haver (ou para no meio e apaga a própria "_extraindo").
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -38,6 +39,7 @@ const dormir = ms => new Promise(s => setTimeout(s, ms));
 function criar(o) {
   const grande = o.grande || GRANDE;
   const destino = o.extraidos || o.origem;
+  const unrar = o.unrar || { programa: UNRAR, args: [] };
   // extraindo no G:, quem enche é o disco do Windows (o Drive guarda lá o que ainda não subiu)
   const livre = o.livre || (async () => { const s = await fs.promises.statfs(path.parse(path.resolve(o.extraidos || os.homedir())).root); return s.bavail * s.bsize; });
   const arq = path.join(o.controle, 'compactados-grandes.json');
@@ -83,13 +85,19 @@ function criar(o) {
     p.unref();
     return acompanhar(id, () => naoAbriu);
   }
+  /** O último ponto batido. O extrator de antes das 17h de 30/12/2026 deixava o novo em ".vivo.tmp" quando a troca era recusada. */
+  async function lerPonto(id) {
+    const [a, b] = [await lerJson(ARQ_PEDIDO + '.vivo'), await lerJson(ARQ_PEDIDO + '.vivo.tmp')];
+    const daqui = x => x && (!id || x.id === id);
+    return daqui(b) && (!daqui(a) || b.em > a.em) ? b : a;
+  }
   /** Espera o resultado do extrator: { ok, cortado, erro }, ou { morreu } quando ele sumiu sem deixar resultado. */
   async function acompanhar(id, naoAbriu = () => '') {
     let ultimo = 0, quieto = 0, espera = 50;
     for (;;) {
       if (parado) return { ok: false, cortado: true, erro: 'o robô está saindo' };
       // o ponto antes do resultado: ele grava o resultado e só então sai
-      const v = await lerJson(ARQ_PEDIDO + '.vivo'), sumiu = !!(v && v.id === id && !existePid(v.pid));
+      const v = await lerPonto(id), sumiu = !!(v && v.id === id && !existePid(v.pid));
       const f = await lerJson(ARQ_PEDIDO + '.fim');
       if (f && f.id === id) return f;
       if (sumiu || naoAbriu()) return { ok: false, morreu: true, erro: naoAbriu() || 'o extrator sumiu sem terminar' };
@@ -101,16 +109,16 @@ function criar(o) {
   /** Acaba com o pedido e espera o extrator dele sair (sem o pedido, ele para sozinho): nunca dois na mesma pasta. */
   async function largarPedido() {
     await fs.promises.rm(ARQ_PEDIDO, { force: true });
-    const v = await lerJson(ARQ_PEDIDO + '.vivo');
+    const v = await lerPonto();
     // o número pode já ser de outro programa (o servidor desligou): aí ninguém bate o ponto, e a espera acaba
     let ultimo = v && v.em;
     for (let t = 0, i = 200; v && existePid(v.pid) && t < 60000 && !parado; t += i) {
       await dormir(i);
-      const w = await lerJson(ARQ_PEDIDO + '.vivo');
+      const w = await lerPonto();
       if (w && w.em !== ultimo) { ultimo = w.em; t = 0; }
     }
     if (parado) return;
-    for (const f of ['.fim', '.vivo']) await fs.promises.rm(ARQ_PEDIDO + f, { force: true }).catch(() => {});
+    for (const f of ['.fim', '.vivo', '.vivo.tmp']) await fs.promises.rm(ARQ_PEDIDO + f, { force: true }).catch(() => {});
   }
 
   /** Quanto dá aberto e quantos arquivos ({ bytes, arquivos }), pela lista do tar; null quando ele não lê. */
@@ -182,6 +190,8 @@ function criar(o) {
     }
     const chave = rel + '|' + st.size + '|' + Math.round(st.mtimeMs);
     const e = estado[chave] || (estado[chave] = { tentativas: 0 });
+    // desistiu pela regra antiga, que jogava fora o que saiu: tenta de novo (31/12/2026)
+    if (e.regra !== 2) { e.regra = 2; e.tentativas = 0; delete e.desistiu; delete e.aviso; }
     if (e.feito) { await encerrar(rel); delete estado[chave]; await salvar(); return; }   // religou depois de extrair e antes de guardar
     if (e.desistiu) return;
     const nome = path.basename(rel);
@@ -228,11 +238,28 @@ function criar(o) {
         if (tamanho) o.atividade((retomando ? 'Continuando a extração de ' : 'Extraindo ') + nome, tamanho.arquivos.toLocaleString('pt-BR') + ' arquivos, ' + gb(tamanho.bytes) + ' depois de aberto');
       }
       // o que já saiu não é gravado de novo (-o- e -k)
-      if (!r && /\.rar$/i.test(rel) && await existe(UNRAR)) { etapa = 'unrar'; r = await soltar(chave, etapa, UNRAR, ['x', '-o-', '-inul', '-p-', abs, tmp + path.sep]); }
+      if (!r && /\.rar$/i.test(rel) && await existe(unrar.programa)) { etapa = 'unrar'; r = await soltar(chave, etapa, unrar.programa, [...unrar.args, 'x', '-o-', '-idq', '-scfr', '-p-', abs, tmp + path.sep]); }
+      // o UnRAR terminou reclamando, mas deixou arquivos (o estragado ele mesmo apaga): o que saiu vale. O tar não lê o .rar que ele não leu
+      if (r && !r.ok && !r.morreu && !r.cortado && etapa === 'unrar' && !parado && !(await falta())) {
+        const saiu = await contarArquivos(tmp);
+        if (saiu) {
+          e.tentativas++; e.erro = r.erro;
+          // pode ter sido uma leitura que o Drive não entregou: mais uma vez, só o que falta. Se nada novo saiu, o resto está mesmo estragado
+          if (e.saiu !== saiu && e.tentativas < MAX_TENTATIVAS) {
+            e.saiu = saiu; delete e.quedas; await salvar(); await largarPedido();
+            o.log('compactado grande: ' + rel + ': saíram ' + saiu + ' arquivos e o programa acusou: ' + r.erro + '. Guardo o que saiu e tento só o que falta');
+            return;
+          }
+          e.faltaram = r.erros && r.erros.length ? r.erros : [r.erro];
+          r = { ok: true, erro: '' };
+        }
+      }
+      const doUnrar = r && !r.ok && !r.morreu && etapa === 'unrar' ? r.erro : '';
       if (!r || (!r.ok && !r.morreu && etapa === 'unrar' && !parado && !(await falta()))) {
         // o arquivo que o UnRAR deixou cortado: o -k do tar o manteria como está
         if (r) { await largarPedido(); await tirarPelaMetade(tmp, e.comecouEm); if (parado) return; }
         etapa = 'tar'; r = await soltar(chave, etapa, TAR, ['-xkf', abs, '-C', tmp]);
+        if (doUnrar && !r.ok) r = { ...r, erro: 'UnRAR: ' + doUnrar + ' · tar: ' + r.erro };
       }
       if (parado) return;                                                      // o robô vai religar: a extração segue por fora
       if (r.morreu && (e.quedas = (e.quedas || 0) + 1) < MAX_QUEDAS) {
@@ -249,7 +276,8 @@ function criar(o) {
       if (r.ok && !saiu) r = { ok: false, erro: 'não saiu nenhum arquivo' };
       if (!r.ok) {
         e.tentativas++; e.erro = r.erro; delete e.quedas; await salvar(); await largarPedido();
-        await fs.promises.rm(tmp, { recursive: true, force: true }).catch(() => {});   // só a pasta que este módulo criou
+        // passou do prazo com arquivo já extraído: continua de onde parou
+        if (!(saiu && /12 horas/.test(r.erro))) await fs.promises.rm(tmp, { recursive: true, force: true }).catch(() => {});   // só a pasta que este módulo criou
         o.log('compactado grande: ' + rel + ' não abriu: ' + r.erro);
         o.atividade('Não consegui extrair ' + nome + ' (tentativa ' + e.tentativas + ' de ' + MAX_TENTATIVAS + ')', r.erro, true);
         return;
@@ -269,7 +297,14 @@ function criar(o) {
     e.feito = true;
     // esta na hora: religar entre a pasta pronta e o "feito" faria extrair tudo de novo
     try { escrita.agora(JSON.stringify(estado)); } catch (err) { o.log('compactado grande: não gravei o estado: ' + err.message); }
-    o.atividade('Extraiu ' + nome, e.extraido.toLocaleString('pt-BR') + ' arquivos entraram na fila. O original foi para "' + JA_EXTRAIDOS + '"');
+    if (e.faltaram) {
+      // a lista do que não saiu fica ao lado do original
+      const lista = 'O que não saiu de ' + nome + '.txt';
+      try { await fs.promises.mkdir(path.join(o.origem, JA_EXTRAIDOS, path.dirname(rel)), { recursive: true }); await fs.promises.writeFile(path.join(o.origem, JA_EXTRAIDOS, path.dirname(rel), lista), '\ufeff' + e.faltaram.join('\r\n') + '\r\n'); }
+      catch (err) { o.log('compactado grande: não gravei a lista do que não saiu: ' + err.message); }
+      o.log('compactado grande: ' + rel + ': ' + e.extraido + ' arquivos entraram na fila; não saíram: ' + e.faltaram.slice(0, 5).join(' · ').slice(0, 600));
+      o.atividade('Extraiu ' + nome + ', menos o que está estragado', e.extraido.toLocaleString('pt-BR') + ' arquivos entraram na fila. O que não saiu está escrito em "' + JA_EXTRAIDOS + '\\' + lista + '", ao lado do original', true);
+    } else o.atividade('Extraiu ' + nome, e.extraido.toLocaleString('pt-BR') + ' arquivos entraram na fila. O original foi para "' + JA_EXTRAIDOS + '"');
     o.aposExtrair(path.relative(destino, pasta));
     await encerrar(rel); delete estado[chave]; await salvar();
   }

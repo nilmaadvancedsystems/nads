@@ -34,7 +34,7 @@ export function EscolherEmpresaCadastro() {
     <section>
       {nova && <JanelaNovaEmpresa fechar={() => setNova(false)} />}
       <div className="tarefas-barra-topo">
-        <span className="tarefas-contador"><Icone nome="briefcase" /><b>{vm.total}</b> empresas</span>
+        <span className="tarefas-contador"><Icone nome="briefcase" /><b>{vm.total}</b> {vm.soAjusta ? (vm.total === 1 ? 'empresa sua' : 'empresas suas') : 'empresas'}</span>
         {/* o que falta (13/10/2026): clicar filtra as incompletas; o robô que lê agência e conta foi para Robôs e agentes */}
         <button type="button" className={'tarefas-contador cad-contador-botao' + (vm.situacao === 'incompletos' ? ' ativo' : '')}
           onClick={() => vm.setSituacao(vm.situacao === 'incompletos' ? '' : 'incompletos')} title="Mostrar só as empresas com o cadastro incompleto">
@@ -49,10 +49,10 @@ export function EscolherEmpresaCadastro() {
         <MenuSuspenso rotulo={vm.rotuloSituacao} titulo="Situação" direita className={'btn btn-outline' + (vm.situacao ? ' ativo' : '')}
           itens={[{ rotulo: 'Todas', marcado: !vm.situacao, onClick: () => vm.setSituacao('') },
             ...SITUACOES.map(s => ({ rotulo: s.rotulo, marcado: s.valor === vm.situacao, onClick: () => vm.setSituacao(s.valor) }))]} />
-        <button type="button" className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="plus" />Nova empresa</button>
+        {!vm.soAjusta && <button type="button" className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="plus" />Nova empresa</button>}
       </div>
 
-      {!vm.carregando && !vm.linhas.length ? <Vazio icone="search" titulo="Nenhuma empresa com isso">
+      {!vm.carregando && !vm.linhas.length ? <Vazio icone="search" titulo={vm.soAjusta && !vm.total ? 'Você ainda não é responsável por nenhuma empresa' : 'Nenhuma empresa com isso'}>
         {/* a saída do vazio (revisão da UI, 18/10/2026) */}
         {(vm.busca || vm.situacao) && <button type="button" className="btn btn-outline" onClick={() => { vm.setBusca(''); vm.setSituacao(''); }}>Limpar a busca e a situação</button>}
       </Vazio> : (

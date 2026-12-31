@@ -5,9 +5,10 @@
 import { demo, empresas, formatos } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { caminhoDoCadastro } from '../../../casca/navegacao';
+import { caminhoDoCadastro, podeMexerNoCadastro } from '../../../casca/navegacao';
+import { useOperador } from '../../../casca/operador';
 import { useBancosDoEntregas, useRegimesDoEntregas, useTodosOsCadastros } from '../../../dados/repo';
-import { useEmpresasPermitidas } from '../../empresas/andamento';
+import { useEmpresasPermitidas, useEmpresasQueAjusta } from '../../empresas/andamento';
 
 const cad = empresas.cadastro;
 
@@ -62,6 +63,8 @@ export function useListaDoCadastro() {
 
   // a lista do escritório com as empresas cadastradas pelo nads (Nova empresa)
   const permitidas = useEmpresasPermitidas();
+  const ajusta = useEmpresasQueAjusta();
+  const soAjusta = !podeMexerNoCadastro(useOperador().operador);
   const doEscritorio = useMemo<LinhaEmpresa[]>(() => [...demo.comEmpresaDemo(empresas.EMPRESAS, demo.EMPRESA_DEMO), ...cad.empresasCadastradasNoNads(todos.porId.values())
     .filter(n => !empresas.EMPRESAS.some(e => e.nome === n.nome))].map(x => {
     const c = todos.porId.get(formatos.slug(x.nome)) || null;
@@ -93,7 +96,9 @@ export function useListaDoCadastro() {
     };
   }), [todos.porId, entregas.porCodigo]);
   // só as empresas da pessoa (29/10/2026; o admin e o diretor, todas)
-  const linhas = permitidas.filtrar(doEscritorio);
+  const linhas = soAjusta
+    ? doEscritorio.filter(l => !l.inativa && ajusta.pode(l))
+    : permitidas.filtrar(doEscritorio);
 
   const achadas = useMemo(() => {
     const q = busca.trim();
@@ -107,7 +112,9 @@ export function useListaDoCadastro() {
   }, [linhas, busca, situacao]);
 
   return {
-    carregando: !todos.carregada || !entregas.carregado,
+    carregando: !todos.carregada || !entregas.carregado || !ajusta.carregada,
+    /** o júnior: só as empresas dele, sem cadastrar empresa (30/12/2026) */
+    soAjusta,
     linhas: achadas,
     total: linhas.length,
     cadastradas: linhas.filter(l => l.origem === 'cadastro').length,

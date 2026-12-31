@@ -169,15 +169,15 @@ export function criarFeedbackFirestore(quem: () => Quem): RepoFeedback {
     },
     // a mensagem e o resumo no mesmo lote: a regra confere quem escreve (o admin, ou o dono depois que o admin perguntou) e
     // que a contagem só sobe de um em um
-    async escrever(id, de, txt) {
+    async escrever(id, de, txt, imagem = '') {
       const q = quem();
       if (!q) throw new Error('entre com a conta do Entregas');
       const f = todos?.lista.find(x => x.id === id) ?? meus?.lista.find(x => x.id === id);
       if (f && !suporte.podeEscrever(de, f.status, f.conversa)) throw new Error('a conversa está fechada (o pedido já foi resolvido).');
-      const { mensagem, resumo } = suporte.mensagemNova(f?.conversa ?? null, de, q.nome || q.email, txt, new Date());
+      const { mensagem, resumo } = suporte.mensagemNova(f?.conversa ?? null, de, q.nome || q.email, txt, new Date(), imagem);
       const ref = doc(db, 'feedbacks', id);
       const lote = writeBatch(db);
-      lote.set(doc(collection(ref, 'mensagens')), { ...mensagem, uid: q.uid });
+      lote.set(doc(collection(ref, 'mensagens')), { de: mensagem.de, nome: mensagem.nome, texto: mensagem.texto, em: mensagem.em, uid: q.uid, ...(mensagem.imagem ? { imagem: mensagem.imagem } : {}) });
       lote.update(ref, { 'conversa.qtd': increment(1), 'conversa.ultimaDe': resumo.ultimaDe, 'conversa.ultimaEm': resumo.ultimaEm, 'conversa.ultimoTexto': resumo.ultimoTexto });
       try { await lote.commit(); }
       catch (e) {

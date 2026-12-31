@@ -358,11 +358,17 @@ export const podeMexerNoCadastro = (op: Operador | null) => !!op && (op.admin ||
 
 /**
  * O júnior ajusta a empresa dele (30/12/2026, o dono: "da permissão pra júnior entrar aqui, consultar na receita, alterar
- * parâmetros da empresa dele (nada de cadastro) só coisas como contato e afins"): só as Particularidades e o Contato, e só nas
- * empresas em que é responsável (useCartaoDaEmpresa). Os dados do cadastro ele vê e consulta na Receita, sem mudar.
+ * parâmetros da empresa dele (nada de cadastro) só coisas como contato e afins"): muda só as Particularidades e o Contato, e só
+ * nas empresas em que é responsável (useEmpresasQueAjusta). As outras abas ele vê sem os botões de mudar (no mesmo dia: "ele
+ * pode ver as coisas normal"): cada tela olha o podeMexer (useCadastroAberto).
  */
 export const podeAjustarAEmpresa = (op: Operador | null) => !!op && (podeMexerNoCadastro(op) || op.nivel === 'junior');
-const ABAS_DE_QUEM_SO_AJUSTA = ['empresa', 'particularidades', 'contabil', 'fiscal', 'contato'];
+/**
+ * Quem abre as Configurações (a engrenagem): quem mexe no Cadastro e, desde 30/12/2026 ("cade as config limitada pros juniors?"),
+ * o júnior do Fiscal e do Contábil, só com a lista das empresas dele. O DP não tem responsável por empresa.
+ */
+export const temConfiguracoes = (op: Operador | null) => podeMexerNoCadastro(op)
+  || (podeAjustarAEmpresa(op) && (op?.departamento === 'fiscal' || op?.departamento === 'contabil'));
 
 /** A tela para onde se volta quando a pedida não é da pessoa: Minhas empresas; para quem não tem, o Início. */
 export const caminhoDeVolta = (op: Operador | null) => (op && !semMinhasEmpresas(op) ? caminhoDaPagina('minhas-empresas', 'empresas') : BASE + '/inicio');
@@ -392,7 +398,7 @@ export const podeVerOutrosSetores = (op: Operador | null) => !!op && (op.admin |
 
 /**
  * O que só o Diretor (ou o admin) faz; Sênior, Pleno e Júnior de todos os setores não (Vitor, 06/11/2026): excluir
- * certificado, fazer entrega (no Entregas eles só veem o Painel) e trocar empresas entre responsáveis.
+ * certificado, confirmar entrega (no Entregas eles têm a Nova entrega e o Painel, sem a Rota) e trocar empresas entre responsáveis.
  */
 export const ehDiretor = (op: Operador | null) => !!op && (op.admin || usuarios.nivelDeDiretor(op.nivel));
 
@@ -400,7 +406,6 @@ export const ehDiretor = (op: Operador | null) => !!op && (op.admin || usuarios.
 export const abasDoCadastroDe = (op: Operador | null) =>
   ABAS_DO_CADASTRO.filter(a => (a.grupo !== 'Contábil' || podeVerOutrosSetores(op) || op?.departamento === 'contabil') && (a.id !== 'obrigacoes' || novidadeLigada('obrigacoes-por-empresa'))
     && (a.id !== 'area-cliente' || (!!op && usuarios.nivelDeDiretor(op.nivel)))
-    && (podeMexerNoCadastro(op) || ABAS_DE_QUEM_SO_AJUSTA.includes(a.id))
     // com as Particularidades, os dois Parâmetros saem da lista (estão dentro dela); sem, a aba nova não aparece
     && (novidadeLigada('particularidades') ? a.id !== 'contabil' && a.id !== 'fiscal' : a.id !== 'particularidades')
     // o Plano de contas da empresa desligado por enquanto (26/11/2026: "Plano de contas por enquanto desabilita isso aqui")
@@ -456,7 +461,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // a Área do Cliente só para o Diretor e o Dono (30/12/2026: "area do cliente somente para diretores e donos")
     (a.id !== 'area-cliente' || usuarios.nivelDeDiretor(op.nivel)) &&
     // o Cadastro (empresas e equipe): o admin, o diretor (Vitor, 05/10/2026) e o sênior (19/10/2026)
-    (a.id !== 'cadastro' || podeMexerNoCadastro(op)) &&
+    (a.id !== 'cadastro' || temConfiguracoes(op)) &&
     // o Financeiro (as notas fiscais do escritório): o Diretor e quem ele autorizar (09/11/2026)
     (a.id !== 'financeiro' || podeVerOFinanceiro(op)) &&
     // o Administrativo: só o Diretor e o Dono (o nível, não o admin), e só no modo desenvolvedor até o Vitor aprovar
@@ -477,6 +482,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     .map(a => (op.desenvolvedor || !a.paginas.some(p => p.soDesenvolvedor) ? a : { ...a, paginas: a.paginas.filter(p => !p.soDesenvolvedor) }))
     .map(a => (a.id !== 'cadastro' || novidadeLigada('ajustes-da-sona') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'sona') }))
     .map(a => (a.id !== 'cadastro' || novidadeLigada('gestao-de-documentos') ? a : { ...a, paginas: a.paginas.filter(p => p.id !== 'gestao-de-documentos') }))
+    // o júnior, nas Configurações, só as Empresas (30/12/2026)
+    .map(a => (a.id !== 'cadastro' || podeMexerNoCadastro(op) ? a : { ...a, paginas: a.paginas.filter(p => p.id === 'empresas') }))
     .map(a => (a.id === 'dp' ? { ...a, paginas: a.paginas.filter(p => (ehDoPonto(p.id) ? veOPonto(op) : veODp(op))) } : a))
     // a Área do Cliente por setor (30/12/2026): uma tela no lugar de Hoje, Solicitações e Documentos; os Comunicados saem
     // (o sino da Área do Cliente está oculto) e os Atendimentos pelo WhatsApp ficam com quem abre a Sona (Diretor e Dono)
@@ -488,8 +495,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     .map(a => (a.id === 'carteira' && ihulParaTodos(op) ? { ...a, paginas: a.paginas.filter(p => p.id !== 'insumos') }
       : a.id === 'carteira' && !ihulParaTodos(op) ? { ...a, paginas: a.paginas.filter(p => p.id === 'painel' || p.id === 'insumos') }
       : a.id === 'financeiro' && !carteiraLiberada(op) ? { ...a, paginas: a.paginas.filter(p => !PAGINAS_DA_CARTEIRA_NO_FINANCEIRO.includes(p.id)) } : a))
-    // no Entregas, quem não é Diretor só vê o Painel (06/11/2026: "não pode realizar nenhuma entrega"); os links da Nova
-    // entrega, da Rota e das Solicitações caem no Painel
+    // no Entregas, a Rota (confirmar a entrega) é do Diretor (06/11/2026); a Nova entrega voltou para todos (30/12/2026: "libera
+    // nova entrega pra geral")
     // o Financeiro dos diretores (19/11/2026: "pode publicar tudo para versao final, apenas para diretores"): a aba Equipe no lugar das
     // Comissões da equipe, do Enviar holerites e dos Insumos; os outros, as abas de antes. O Plano de contas voltou a ser aba para
     // todos (19/11/2026: "pode colocar de volta em uma aba separada so que com o visual bonito"); o Configurar das Configurações
@@ -497,7 +504,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     .map(a => (a.id !== 'financeiro' ? a : usuarios.nivelDeDiretor(op.nivel)
       ? { ...a, paginas: a.paginas.filter(p => !['comissoes-equipe', 'holerites-equipe', 'insumos-equipe'].includes(p.id)) }
       : { ...a, paginas: a.paginas.filter(p => p.id !== 'equipe') }))
-    .map(a => (a.id === 'entregas' && !ehDiretor(op) ? { ...a, paginas: a.paginas.filter(p => p.id === 'painel') } : a))
+    .map(a => (a.id === 'entregas' && !ehDiretor(op) ? { ...a, paginas: a.paginas.filter(p => p.id !== 'rota') } : a))
     // a lista dos usuários cadastrados só para o Diretor e o admin (Vitor, 06/11/2026: "O sênior, pleno e júnior não pode em
     // hipótese alguma ter acesso onde ele vê os usuários cadastrados, em qualquer função"): os Usuários das Configurações e a
     // Liberação de acessos das Senhas saem; o link direto cai na primeira página liberada. O Sênior também não abre

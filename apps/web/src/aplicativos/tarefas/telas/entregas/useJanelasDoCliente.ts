@@ -53,8 +53,9 @@ export function useJanelaDaEntrega(e: Entrega, nome: string, clienteId: string |
       ['Recebido por', e.recebedor || 'não informado'], ['Entregue por', e.entregadoPorNome || e.entregadoPor || 'não informado'], ['Data/hora', entregas.dataHoraDaEntrega(entregas.quandoFoi(e))],
     ] as [string, string][],
     mapa: e.geo ? 'https://maps.google.com/?q=' + e.geo.lat + ',' + e.geo.lng : '',
-    // quem não é Diretor só olha a entrega (06/11/2026): sem excluir e sem mandar o comprovante
-    podeExcluir: ehDiretor(operador) && entregas.podeExcluir(e, { admin: !!operador?.admin || !!quem?.papeis.includes('admin'), email: quem?.email || '' }),
+    // quem não é Diretor só olha a entrega (06/11/2026): sem mandar o comprovante; tira só a parada que ele
+    // mesmo pôs e que ainda não foi entregue (30/12/2026, com a Nova entrega para todos; a regra do banco é a mesma)
+    podeExcluir: entregas.podeExcluir(e, { admin: !!operador?.admin || !!quem?.papeis.includes('admin'), email: quem?.email || '' }),
     podeEnviarComprovante: ehDiretor(operador),
     fechar,
     salvar(tipo: 'assinatura' | 'foto') {

@@ -85,6 +85,8 @@ export interface RepoAlterdata {
   quem(): string;
   /** os totais do Fiscal do ano para a DEFIS (defisFiscal); null = o robô não gravou (a planilha sai só pelo contábil) */
   totaisDoFiscal(codigo: number, ano: number): TotaisGuardados<defis.TotaisDoFiscal>;
+  /** os totais do Fiscal de todas as empresas num ano, numa consulta só (o Excel do Faturamento); quem não vê a DEFIS recebe vazio */
+  todosOsTotaisDoFiscal(ano: number): Promise<ReadonlyMap<number, defis.TotaisDoFiscal>>;
   /** os totais do DP do ano para a DEFIS (defisDp), só a soma da empresa; null = o robô não gravou */
   totaisDoDp(codigo: number, ano: number): TotaisGuardados<defis.TotaisDoDp>;
   /** o aluguel e o parcelamento digitados na DEFIS (defisDigitado), ao vivo */
@@ -110,6 +112,19 @@ export function tipoDoArquivo(nome: string): string {
 
 /** Nos exemplos: um pedido anda sozinho (na fila → com o robô → pronto) em 4 s; o razão de exemplo sai com erro. */
 const SEM_TOTAIS: TotaisGuardados<never> = { carregado: true, versao: '', dados: null };
+
+/** Nos exemplos: as vendas escrituradas (inventadas) de umas empresas, até o mês passado; a 58 fica só com o SIEG. */
+function totaisDeExemplo(codigo: number, ano: number): defis.TotaisDoFiscal | null {
+  const base = ({ 10: 96400, 15: 41200.5, 23: 98100, 51: 18750 } as Record<number, number>)[codigo];
+  if (!base) return null;
+  const agora = new Date(), atual = agora.getFullYear() + '-' + String(agora.getMonth() + 1).padStart(2, '0');
+  const saidas: [string, string, number][] = [];
+  for (let i = 0; i <= 12; i++) {
+    const mes = i ? ano + '-' + String(i).padStart(2, '0') : ano - 1 + '-12';
+    if (mes < atual) saidas.push([mes, '5102', Math.round(base * (0.8 + (((i || 12) * 7) % 5) / 10) * 100) / 100]);
+  }
+  return { entradas: [], saidas, duplicatas: [], servicos: [], estoque: [] };
+}
 
 export function criarAlterdataMemoria(): RepoAlterdata {
   let ver = 0;
@@ -177,7 +192,8 @@ export function criarAlterdataMemoria(): RepoAlterdata {
     guardarCorrecao: async (codigo, competencia, c) => { correcoes.set(codigo + '_' + competencia, c); },
     quem: () => 'Você',
     balancete: (codigo, competencia) => ({ carregado: true, dados: (codigo === 9002 || codigo < 9000 ? balanceteDaCorrecaoDeExemplo(codigo, competencia) : null) || balanceteDosErrosDeExemplo(codigo, competencia) || dadosDaCompetencia([balanceteDeExemplo(codigo)], competencia), erro: '' }),
-    totaisDoFiscal: () => SEM_TOTAIS,
+    totaisDoFiscal: (codigo, ano) => { const dados = totaisDeExemplo(codigo, ano); return dados ? { carregado: true, versao: '1', dados } : SEM_TOTAIS; },
+    todosOsTotaisDoFiscal: async ano => new Map([10, 15, 23, 51].flatMap(c => { const x = totaisDeExemplo(c, ano); return x ? [[c, x] as const] : []; })),
     totaisDoDp: () => SEM_TOTAIS,
     digitadoDaDefis: (codigo, ano) => digitados.get(codigo + '_' + ano) ?? { carregado: true, versao: '', dados: defis.lerDigitado(null), por: '', erro: '' },
     guardarDigitado: async (codigo, ano, dados) => { digitados.set(codigo + '_' + ano, { carregado: true, versao: agora(), dados, por: 'Você', erro: '' }); mudou(); },

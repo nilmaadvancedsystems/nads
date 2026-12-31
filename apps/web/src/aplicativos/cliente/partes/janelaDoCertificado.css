@@ -1,0 +1,9 @@
+/* O certificado vencido: uma frase e as duas saídas (30/12/2026) */
+.cli-app.cli-rec.cli-cert{width:min(420px,100%);gap:0;padding:32px 24px 24px;text-align:center;}
+.cli-app.cli-rec.cli-cert h2{font-size:22px;}
+.cli-app.cli-cert p{margin:8px 0 24px;font-size:16px;line-height:1.5;color:var(--ink-muted);text-wrap:pretty;}
+.cli-app.cli-cert p b{color:var(--ink);font-weight:600;}
+.cli-app.cli-rec.cli-cert footer{flex-direction:column;gap:8px;}
+.cli-app.cli-rec.cli-cert footer .cli-q-pilula{flex:none;width:100%;height:48px;font-size:16px;}
+.cli-app.cli-cert footer .principal svg{width:20px;height:20px;}
+.cli-app.cli-cert footer .principal svg path{fill:currentColor;}

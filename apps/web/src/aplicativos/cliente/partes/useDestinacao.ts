@@ -1,7 +1,7 @@
 // As notas de entrada do mês com a destinação de cada uma (30/12/2026): carrega ao abrir a etapa das notas, guarda na hora cada
 // mudança e diz se salvou. O que não salvou fica esperando o "Tentar de novo".
 import { areaCliente as ac } from '@nads/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { repoAreaCliente } from '../dados/repo';
 
 const VAZIO: ac.EntradasDoMes = { notas: [], destinos: {} };
@@ -34,18 +34,25 @@ export function useDestinacao(token: string, codigo: number | undefined, compete
       setEstado('erro');
     }
   }
-  function mudar(nota: ac.NotaDeEntrada, partes: ac.Destinacao[]) {
-    setDoMes(m => (m ? { ...m, entradas: { ...m.entradas, destinos: { ...m.entradas.destinos, [nota.chave]: partes } } } : m));
-    pendente.current = { ...pendente.current, [nota.chave]: partes };
+  function mudarVarias(quais: ac.DestinosDoMes) {
+    setDoMes(m => (m ? { ...m, entradas: { ...m.entradas, destinos: { ...m.entradas.destinos, ...quais } } } : m));
+    pendente.current = { ...pendente.current, ...quais };
     void salvar();
   }
+  const mudar = (nota: ac.NotaDeEntrada, partes: ac.Destinacao[]) => mudarVarias({ [nota.chave]: partes });
   const comDestino = notas.filter(n => destinos[n.chave]?.length).length;
+  const resumo = useMemo(() => ac.resumoDoMes({ notas, destinos }), [notas, destinos]);
   const prontas = notas.filter(n => ac.notaDestinada(n, destinos[n.chave])).length;
 
   return {
-    carregando: !!codigo && doMes?.chave !== chave, notas, destinos, estado, comDestino, prontas,
-    adicionar: (nota: ac.NotaDeEntrada, nova: ac.Destinacao) => mudar(nota, [...(destinos[nota.chave] ?? []), nova]),
-    tirar: (nota: ac.NotaDeEntrada, i: number) => mudar(nota, (destinos[nota.chave] ?? []).filter((_, k) => k !== i)),
+    carregando: !!codigo && doMes?.chave !== chave, notas, destinos, estado, comDestino, prontas, resumo,
+    /** o mesmo destino duas vezes na nota é um só, somado */
+    adicionar: (nota: ac.NotaDeEntrada, nova: ac.Destinacao) => mudar(nota, ac.porDestino(nota, [...(destinos[nota.chave] ?? []), nova])),
+    fecharComOResto: (nota: ac.NotaDeEntrada, destino: ac.DestinoDaNota) => mudar(nota, ac.fecharComOResto(nota, destinos[nota.chave] ?? [], destino)),
+    /** as notas inteiras para o mesmo destino, de uma vez, e o desfazer delas */
+    todas: (quais: readonly ac.NotaDeEntrada[], destino: ac.DestinoDaNota) => mudarVarias(Object.fromEntries(quais.map(n => [n.chave, ac.fecharComOResto(n, [], destino)]))),
+    limpar: (chaves: readonly string[]) => mudarVarias(Object.fromEntries(chaves.map(k => [k, []]))),
+    tirar: (nota: ac.NotaDeEntrada, destino: ac.DestinoDaNota) => mudar(nota, (destinos[nota.chave] ?? []).filter(p => p.destino !== destino)),
     tentarDeNovo: () => void salvar(),
   };
 }

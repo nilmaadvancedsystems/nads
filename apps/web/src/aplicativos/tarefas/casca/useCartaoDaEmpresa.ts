@@ -5,12 +5,9 @@
 import { tarefas } from '@nads/core';
 import { useState } from 'react';
 import { useCadastro, useDadosDaEmpresaNoEntregas } from '../dados/repo';
-import { useEmpresasDaPessoa } from '../telas/empresas/andamento';
-import { podeAjustarAEmpresa, podeMexerNoCadastro } from './navegacao';
-import { useOperador } from './operador';
+import { useEmpresasQueAjusta } from '../telas/empresas/andamento';
 
 export function useCartaoDaEmpresa(empresa: { codigo: number | null; nome: string; rota: string }) {
-  const op = useOperador().operador;
   const c = useCadastro(empresa.nome, empresa.codigo);
   const doEntregas = useDadosDaEmpresaNoEntregas(empresa.codigo);
   /** a aba da janela aberta (null: fechada) */
@@ -36,9 +33,7 @@ export function useCartaoDaEmpresa(empresa: { codigo: number | null; nome: strin
     { rotulo: 'Responsável no Fiscal', valor: resp.fiscal || '' },
   ].filter(l => l.valor);
   // o júnior abre a janela só nas empresas em que é o responsável (30/12/2026); nas outras, os dados sem editar
-  const daPessoa = useEmpresasDaPessoa();
-  const dele = (['contabil', 'fiscal'] as const).some(dep => op?.departamento === dep && daPessoa.minha(empresa, dep));
-  const pode = podeMexerNoCadastro(op) || (podeAjustarAEmpresa(op) && daPessoa.carregada && dele);
+  const pode = useEmpresasQueAjusta().pode(empresa);
   return {
     nome: empresa.nome,
     aba, abrir: () => setAba('empresa'), irPara: (id: string) => setAba(id), fechar: () => setAba(null),
