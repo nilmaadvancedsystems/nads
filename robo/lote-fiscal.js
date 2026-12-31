@@ -575,6 +575,7 @@ async function dispararLote(db, ref, lote, deps) {
   const drive = deps.getDrive();
   const DA = require('./drive-arquivos');
   const vias = lote.vias && typeof lote.vias === 'object' ? lote.vias : {};
+  const semEmail = lote.semEmail && typeof lote.semEmail === 'object' ? lote.semEmail : {};
   // cada guia na pasta FISCAL do cliente no Drive (sem sobrescrever: o mesmo arquivo de novo não duplica)
   async function salvarNoDrive(itens, buffers) {
     const salvos = [];
@@ -633,7 +634,9 @@ async function dispararLote(db, ref, lote, deps) {
         await ref.update({ ['resultados.' + chave]: resultado });
         continue;
       }
-      const { cliente, para } = await dp.destinatarios(db, codigo, ativos);
+      const { cliente, para: doCadastro } = await dp.destinatarios(db, codigo, ativos);
+      const para = quemRecebe(doCadastro, semEmail[String(codigo)]);
+      if (!para.length) throw new Error('nenhum e-mail do cliente ficou marcado para receber');
       const nome = String(cliente.nome || '').trim();
       const anexos = [];
       for (const i of itens) anexos.push({ nome: i.vai.nome, mime: dp.mimeDe(i.vai.nome), buffer: await L.bufferDoArquivo(i.ref, i, deps), rotulo: [i.vai.tipo === 'OUTRO' ? '' : i.vai.tipo, i.vai.tributo].filter(Boolean).join(' '), valor: i.vai.valor, vencimento: ((i.leitura || {}).vencimento) || '' });
@@ -721,8 +724,17 @@ function iniciarLoteFiscal(db, deps) {
   log('lote do Fiscal: ligado');
 }
 
+/**
+ * Os e-mails do cadastro que recebem, sem os desmarcados na revisão do lote (lotesFiscal/{lote}.semEmail[código], 31/12/2026:
+ * "quero opcao de enviar ou nao"). O que não for lista de e-mails não tira ninguém.
+ */
+function quemRecebe(para, fora) {
+  const tirados = new Set((Array.isArray(fora) ? fora : []).map(e => String(e || '').trim().toLowerCase()).filter(Boolean));
+  return (para || []).filter(e => !tirados.has(String(e).trim().toLowerCase()));
+}
+
 module.exports = {
-  iniciarLoteFiscal,
+  iniciarLoteFiscal, quemRecebe,
   // puras, pro teste
   depoisDeReiniciar: L.depoisDeReiniciar,
   grupoDoRegime, grupoDoClientePeloCadastro, colunaDaGuia, colunaDoIcmsDoSimples, camposDaGuiaFiscal, leituraDaGuia, doGuia, gruposFiscais, valoresPorColuna, guiasQueSomam, textoDoValor, diaEmBrasilia, linhaDepoisDoEnvio,

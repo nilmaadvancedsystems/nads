@@ -60,6 +60,7 @@ function loteFiscalDoBanco(id: string, d: Record<string, unknown>): LoteFiscal {
       ...sciReportDoBanco(r[x.chave]?.sciReport),
     })),
     vias: Object.fromEntries(Object.entries((d.vias || {}) as Record<string, unknown>).map(([k, v]) => [k, viaDaGuia(v)] as const)),
+    semEmail: Object.fromEntries(Object.entries((d.semEmail && typeof d.semEmail === 'object' ? d.semEmail : {}) as Record<string, unknown>).map(([k, v]) => [k, textos(v)] as const)),
   };
 }
 
@@ -185,6 +186,10 @@ export function criarLoteFiscalFirestore(quem: () => e.Quem | null): RepoLoteFis
     async definirVias(lote, vias) {
       // a regra deixa mudar só as vias, com o lote parado (lido ou disparado)
       await updateDoc(doc(db, 'lotesFiscal', lote), { vias });
+    },
+    async definirSemEmail(lote, semEmail) {
+      // como as vias: a regra deixa com o lote parado (lido ou disparado)
+      await updateDoc(doc(db, 'lotesFiscal', lote), { semEmail });
     },
     async disparar(lote, agendadoPara) {
       const q = quem();

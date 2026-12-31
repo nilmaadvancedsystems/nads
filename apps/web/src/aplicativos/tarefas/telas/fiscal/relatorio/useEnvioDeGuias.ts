@@ -137,8 +137,16 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
 
   // os clientes para escolher e para mostrar: o nome da lista do escritório, o e-mail e o WhatsApp (os do Cadastro do nads, senão os do Entregas)
   const emailsDoEntregas = new Map(gmail.clientes().lista.map(c => [c.codigo, [c.email, ...c.emails].filter(Boolean)]));
+  // todos os e-mails que o robô usa (robo/envios-do-dp.js, paraQuem): o do Cadastro do nads e os outros dele; sem nenhum, os do Entregas
+  const emailsDe = (nome: string, codigo: number): string[] => {
+    const contato = cadastros.porId.get(formatos.slug(nome))?.contato;
+    const doNads = financeiro.separarEmails([contato?.email || '', ...(contato?.outrosEmails || [])].join(' ')).filter(financeiro.emailValido);
+    const lista = doNads.length ? doNads : financeiro.separarEmails((emailsDoEntregas.get(String(codigo)) || []).join(' ')).filter(financeiro.emailValido);
+    return [...new Set(lista.map(x => x.toLowerCase()))];
+  };
   const clientes = tarefas.listarEmpresas().filter(e => e.codigo != null).map(e => ({
     codigo: e.codigo as number, nome: e.nome,
+    emails: emailsDe(e.nome, e.codigo as number),
     email: (cadastros.porId.get(formatos.slug(e.nome))?.contato?.email || '').trim().toLowerCase() || (emailsDoEntregas.get(String(e.codigo)) || [])[0] || (repo.exemplos ? 'financeiro@exemplo.com.br' : ''),
     whatsapp: financeiro.telefoneParaWhatsapp(cadastros.porId.get(formatos.slug(e.nome))?.contato?.whatsapp || contatosDoEntregas.get(e.codigo as number)?.whatsapp || (repo.exemplos ? '11999990000' : '')),
   })).sort((a, b) => a.codigo - b.codigo);
@@ -183,7 +191,10 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
     const email = doCodigo.get(g.codigo)?.email || '';
     // o grupo do regime da empresa; o do outro relatório aparece na linha (o robô preenche lá)
     const doCliente = grupoDe(g.codigo);
-    return { chave, ...g, grupo: doCliente, outroRelatorio: doCliente !== grupo ? t.grupoDoControle(doCliente).rotulo : '', nome: doCodigo.get(g.codigo)?.nome || '', email, whatsapp: doCodigo.get(g.codigo)?.whatsapp || '', via: viaDe(g.codigo, g.competencia, email), resultado: resultadoDe.get(chave) || null };
+    // os e-mails do cliente e os desmarcados neste lote (31/12/2026): só os marcados recebem
+    const emails = doCodigo.get(g.codigo)?.emails || [];
+    const fora = new Set(atual?.semEmail[String(g.codigo)] || []);
+    return { chave, ...g, emails: emails.map(e => ({ email: e, recebe: !fora.has(e) })), grupo: doCliente, outroRelatorio: doCliente !== grupo ? t.grupoDoControle(doCliente).rotulo : '', nome: doCodigo.get(g.codigo)?.nome || '', email, whatsapp: doCodigo.get(g.codigo)?.whatsapp || '', via: viaDe(g.codigo, g.competencia, email), resultado: resultadoDe.get(chave) || null };
   }).sort((a, b) => a.codigo - b.codigo || a.competencia.localeCompare(b.competencia));
   const pendentes = grupos.filter(g => g.resultado?.status !== 'enviado');
 
@@ -363,6 +374,18 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
     async mudarVia(codigo: number, via: ViaDaGuia) {
       if (!atual) return;
       try { await repo.definirVias(atual.id, { ...atual.vias, [String(codigo)]: via }); }
+      catch (e) { toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e))); }
+    },
+    /** marca ou desmarca um e-mail do cliente neste lote (31/12/2026: "quero opcao de enviar ou nao"); pelo menos um fica */
+    async mudarEmail(codigo: number, email: string, recebe: boolean) {
+      if (!atual) return;
+      const todos = doCodigo.get(codigo)?.emails || [];
+      const fora = new Set(atual.semEmail[String(codigo)] || []);
+      if (recebe) fora.delete(email); else fora.add(email);
+      if (!todos.some(e => !fora.has(e))) { toast('Pelo menos um e-mail precisa receber. Para não mandar e-mail, troque o Envio do cliente.'); return; }
+      const novo = { ...atual.semEmail, [String(codigo)]: todos.filter(e => fora.has(e)) };
+      if (!novo[String(codigo)].length) delete novo[String(codigo)];
+      try { await repo.definirSemEmail(atual.id, novo); }
       catch (e) { toast('Não consegui salvar: ' + (e instanceof Error ? e.message : String(e))); }
     },
     /** o lote aberto recebe mais guias: lido e ainda não disparado (05/11/2026) */

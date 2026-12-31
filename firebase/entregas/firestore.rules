@@ -2607,7 +2607,11 @@ service cloud.firestore {
         // a via de cada cliente (04/11/2026: Gmail ou Impresso; o impresso vira entrega na rota do Entregas): só as vias, com o lote parado
         || (resource.data.status in ['lido', 'disparado'] && d.status == resource.data.status
           && d.diff(resource.data).affectedKeys().hasOnly(['vias'])
-          && d.vias is map && d.vias.size() <= 150)); }
+          && d.vias is map && d.vias.size() <= 150)
+        // os e-mails do cliente que não recebem neste lote (31/12/2026: "quero opcao de enviar ou nao"): só eles, com o lote parado
+        || (resource.data.status in ['lido', 'disparado'] && d.status == resource.data.status
+          && d.diff(resource.data).affectedKeys().hasOnly(['semEmail'])
+          && d.semEmail is map && d.semEmail.size() <= 150)); }
       allow update: if muda1(request.resource.data);
       allow delete: if false;
       match /arquivos/{k} {

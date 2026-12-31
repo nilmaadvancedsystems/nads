@@ -97,7 +97,7 @@ function TabelaDosProntos({ vm, grupos, mexe }: { vm: VmEnvioDeGuias; grupos: Vm
             const r = vm.noRelatorio(a);
             const erro = g.resultado?.status === 'erro' ? g.resultado.erro : g.via === 'email' && !g.email ? 'sem e-mail no cadastro' : g.via === 'zap' && !g.whatsapp ? 'sem WhatsApp no Cadastro nem no Entregas' : '';
             const jaNaRota = g.resultado?.jaNaRota || [];
-            const destino = g.via === 'impresso' ? (jaNaRota.length ? 'já estava na rota do Entregas: ' + jaNaRota.join(', ') : 'vai para a rota do Entregas') : g.via === 'econtador' ? 'vai pelo eContador do Alterdata' : g.via === 'scireport' ? (fraseDoSciReport(g.resultado?.sciReport) || 'vai pelo SCI Report') : g.via === 'zap' ? foneLegivel(g.whatsapp) : g.resultado?.para.length ? g.resultado.para.join(', ') : g.email;
+            const destino = g.via === 'impresso' ? (jaNaRota.length ? 'já estava na rota do Entregas: ' + jaNaRota.join(', ') : 'vai para a rota do Entregas') : g.via === 'econtador' ? 'vai pelo eContador do Alterdata' : g.via === 'scireport' ? (fraseDoSciReport(g.resultado?.sciReport) || 'vai pelo SCI Report') : g.via === 'zap' ? foneLegivel(g.whatsapp) : g.resultado?.para.length ? g.resultado.para.join(', ') : g.emails.filter(e => e.recebe).map(e => e.email).join(', ') || g.email;
             return (
               <tr key={g.chave + '|' + a.id}>
                 {k === 0 && (
@@ -109,7 +109,17 @@ function TabelaDosProntos({ vm, grupos, mexe }: { vm: VmEnvioDeGuias; grupos: Vm
                       {g.outroRelatorio && <span className="fraco" title={'O robô preenche o Relatório do ' + g.outroRelatorio}>{g.outroRelatorio}</span>}
                       {/* o WhatsApp (12/11/2026): a conversa com a mensagem do modelo e as guias baixadas para anexar; na mesma linha
                           do número (30/11/2026: "os layouts mudam quando eu troco", a linha a mais crescia a tabela) */}
-                      {erro ? <span className="fgts-pedido-erro">{erro}</span> : (
+                      {/* mais de um e-mail no cadastro (31/12/2026: "quero opcao de enviar ou nao"): uma caixinha por e-mail, só os marcados recebem */}
+                      {erro ? <span className="fgts-pedido-erro">{erro}</span> : g.via === 'email' && mexe && g.emails.length > 1 && g.resultado?.status !== 'enviado' ? (
+                        <span className="dp-guia-emails" role="group" aria-label={'E-mails que recebem as guias de ' + (g.nome || g.codigo)}>
+                          {g.emails.map(e => (
+                            <label key={e.email} title={e.recebe ? 'Recebe as guias. Desmarque para não mandar a este e-mail neste lote' : 'Não recebe neste lote'}>
+                              <input type="checkbox" checked={e.recebe} onChange={() => void vm.mudarEmail(g.codigo, e.email, !e.recebe)} />
+                              <span className={e.recebe ? '' : 'fraco'}>{e.email}</span>
+                            </label>
+                          ))}
+                        </span>
+                      ) : (
                         <span className="fraco" title={destino}>{destino}
                           {g.via === 'zap' && g.whatsapp && g.resultado?.status !== 'enviado' && <>{' · '}<button type="button" className="link-btn" title="Abre a conversa com a mensagem do Modelo do e-mail e baixa as guias para anexar" onClick={() => vm.abrirWhatsApp(g)}>Abrir</button></>}
                         </span>

@@ -89,6 +89,8 @@ export interface LoteFiscal extends Omit<LoteDp, 'resultados'> {
   resultados: ResultadoDoLoteFiscal[];
   /** a via de cada cliente (o código), gravada no disparo; sem o cliente, Gmail */
   vias: Record<string, ViaDaGuia>;
+  /** os e-mails de cada cliente (o código) que NÃO recebem neste lote, desmarcados na revisão (31/12/2026: "quero opcao de enviar ou nao") */
+  semEmail: Record<string, string[]>;
 }
 /** um e-mail de guias já enviado (o registro do robô em solicitacoesEmail, tipo envioFiscal): a aba "Enviados" */
 export interface EnvioDasGuias {
@@ -145,6 +147,8 @@ export interface RepoLoteFiscal {
   tirar(lote: string, arquivo: string, fora: boolean): Promise<void>;
   /** grava a via de cada cliente (o código) no lote, antes do disparo */
   definirVias(lote: string, vias: Record<string, ViaDaGuia>): Promise<void>;
+  /** grava os e-mails de cada cliente (o código) que não recebem neste lote, antes do disparo */
+  definirSemEmail(lote: string, semEmail: Record<string, string[]>): Promise<void>;
   /**
    * pede o disparo ao robô; com agendadoPara ('2026-11-20T08:00:00-03:00'), o robô só dispara depois da hora (plano do Acessórias, 17/11/2026, ficha E17)
    */
@@ -288,7 +292,7 @@ export function criarLoteFiscalMemoria(controle: () => RepoControleTributos): Re
     },
     async subir(grupo, lista, andamento) {
       const id = 'ex-guias-' + Date.now();
-      lotes.push({ id, grupo, status: 'pendente', criadoEm: agora(), criadoPor: 'exemplo', total: lista.length, lidos: 0, erro: '', disparadoPor: '', agendadoPara: '', resultados: [], vias: {} });
+      lotes.push({ id, grupo, status: 'pendente', criadoEm: agora(), criadoPor: 'exemplo', total: lista.length, lidos: 0, erro: '', disparadoPor: '', agendadoPara: '', resultados: [], vias: {}, semEmail: {} });
       lista.forEach((a, k) => bytes.set(id + '/' + k, a.bytes));
       arquivos.set(id, lista.map((a, k) => ({ id: String(k), nome: a.nome, tamanho: a.bytes.length, status: 'pendente', erro: '', leitura: null, escolha: null, fora: false })));
       andamento(lista.length, lista.length);
@@ -320,6 +324,7 @@ export function criarLoteFiscalMemoria(controle: () => RepoControleTributos): Re
     async escolher(id, a, escolha) { mudarArquivo(id, a, { escolha }); },
     async tirar(id, a, fora) { mudarArquivo(id, a, { fora }); },
     async definirVias(id, vias) { mudarLote(id, { vias: { ...vias } }); },
+    async definirSemEmail(id, semEmail) { mudarLote(id, { semEmail: { ...semEmail } }); },
     async excluir(id) {
       const k = lotes.findIndex(l => l.id === id);
       if (k >= 0) lotes.splice(k, 1);
