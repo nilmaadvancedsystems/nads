@@ -2,12 +2,12 @@
 // um repositório: o nome em cima, a barra (o ano ▾ como o "main ▾", o contador como o "6 Branches",
 // a busca com o T), o card com a lista dos clientes e o Sobre ao lado. Abriu um cliente: o navegador de
 // arquivos — à esquerda, o painel com as pastas e os arquivos dele (a aberta marcada, com a pasta aberta) e, à direita, a
-// trilha (CLIENTE / PASTA /, copiar, Enviar ▾ e o atualizar) e o card com a lista (com o ".."); o painel e a lista
+// trilha (CLIENTE / PASTA /, copiar e o atualizar) e o card com a lista (com o ".."); o painel e a lista
 // rolam cada um por si, até o fim da janela. A caixinha de cada linha marca (a do título marca todos; 30/10/2026: "assim
 // como se faz no explorer, podendo selecionar vários e baixar"). Com itens marcados, um popup embaixo: quantos, Baixar e Limpar
 // (várias pastas: um .zip de cada; os arquivos juntos num .zip). Um clique na linha abre (a pasta entra; a planilha abre aqui mesmo, no
 // VisualizadorDePlanilha; o outro arquivo, na JanelaDoArquivo, também aqui); Ctrl e Shift marcam; o botão
-// direito abre o menu (MenuDeContexto); arrastar arquivos, ou Enviar, manda para o Claudio Secretário. Tela cheia cobre
+// direito abre o menu (MenuDeContexto); arrastar arquivos, ou o + do painel, manda para o Claudio Secretário. Tela cheia cobre
 // o nads (Esc sai). "T" vai para a busca, como no GitHub.
 import { createPortal } from 'react-dom';
 import type { entregas as e } from '@nads/core';
@@ -304,7 +304,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
     const n = varios.length;
     const baixarRotulo = n > 1 ? 'Baixar ' + n + ' itens (.zip)' : x.pasta ? 'Baixar pasta (.zip)' : 'Baixar';
     // enxuto (Vitor, 06/10/2026: "muitos botões com funções idênticas"): sem a fileira de ícones (repetia a lista), sem
-    // Propriedades, Copiar caminho, Selecionar tudo (é o Ctrl+A) e Enviar (é o botão Enviar ▾, não é do item)
+    // Propriedades, Copiar caminho, Selecionar tudo (é o Ctrl+A) e Enviar (é o + do painel, não é do item)
     setMenu({
       ...pontoDoMenu(ev),
       linhas: [
@@ -395,6 +395,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
     <button type="button" className={'icon-btn' + (vm.atualizandoMapa ? ' girando' : '')} title={vm.atualizandoMapa || vm.dicaDoAtualizar}
       aria-label="Atualizar o mapa" disabled={!!vm.atualizandoMapa} onClick={vm.atualizarMapa}><Icone nome={vm.atualizandoMapa ? 'girar' : 'repeat'} /></button>
   );
+  // só na tela inicial (31/12/2026); dentro da pasta fica o + do painel
   const enviar = (
     <MenuSuspenso icone="upload" rotulo="Enviar" direita dica="Enviar arquivos para a pasta Claudio Secretario (a próxima rodada do arquivamento põe na pasta do cliente)"
       itens={[
@@ -417,6 +418,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
             <span className="tarefas-contador"><Icone nome="pasta" className="drive-ico pasta" /><b>{vm.entradas.length}</b> {contados(vm)}</span>
             <span className="tarefas-barra-espaco" />
             <Busca vm={vm} campo={busca} />
+            {enviar}
           </div>
           {vm.semMapa ? (
             <div className="card drive-card">
@@ -477,7 +479,6 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
           </nav>
           <button type="button" className="icon-btn" title="Copiar o caminho" aria-label="Copiar o caminho" onClick={() => copiar(caminhoDaPasta, 'Caminho')}><Icone nome="copiar" /></button>
           <span className="tarefas-barra-espaco" />
-          {enviar}
           {atualizar}
         </div>
         <Lista vm={vm} aoMenu={abrirMenu} acima={vm.podeSubir} baixarMarcados={baixarMarcados} />

@@ -2550,7 +2550,7 @@ main.main:has(> .content > .explorador){padding:0;}
 .saude-texto .fraco{font-size:var(--fs-12);}
 @media (max-width:640px){.saude-lista li{grid-template-columns:14px 1fr;}.saude-texto{grid-column:2;}}
 
-/* Drive › Enviar ▾ › Meus envios */
+/* Drive › Seus envios */
 .meus-envios{max-width:640px;}
 .meus-lista{list-style:none;margin:0;padding:0;border:1px solid var(--border-muted);border-radius:6px;max-height:min(420px,calc(100dvh - 300px));overflow:auto;}
 .meus-lista li{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;font-size:var(--fs-13);}
