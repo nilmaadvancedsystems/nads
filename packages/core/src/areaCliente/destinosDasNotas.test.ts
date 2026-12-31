@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NotaDoSieg } from '../tarefas/sieg';
 import { arquivoDaRelacao } from './chegada';
-import { comOsItens, destinosDoPedido, divideANota, ehDestinoDasNotas, entradasDoMes, erroDaDestinacao, faltaDestinar, itensDaEntrada, itensLivres, juntarDestinos, lerEntradasDoEspelho, linhasDeDestino, nomeDoDestinoDasNotas, notaDestinada, quantidadeDoItem, quantidadeLivre, quantidadesParciais, valorDoItem, pedidosDeDestino, valorDosItens, destinosDoResto, fecharComOResto, passoDaQuantidade, porDestino, quantidadeDaNota, quantidadeDoDestino, resumoDoMes, saldoDaNota, type Destinacao, type NotaDeEntrada } from './destinosDasNotas';
+import { comOsItens, destinosDoPedido, divideANota, ehDestinoDasNotas, entradasDoMes, erroDaDestinacao, faltaDestinar, itensDaEntrada, itensLivres, juntarDestinos, lerEntradasDoEspelho, linhasDeDestino, nomeDoDestinoDasNotas, notaDestinada, quantidadeDoItem, quantidadeLivre, quantidadesParciais, valorDoItem, pedidosDeDestino, valorDosItens, destinosDoResto, fecharComOResto, passoDaQuantidade, podeDividir, porDestino, quantidadeDaNota, quantidadeDoDestino, resumoDoMes, saldoDaNota, type Destinacao, type NotaDeEntrada } from './destinosDasNotas';
 
 const chave = (n: number) => '3126110000000000019155001' + String(n).padStart(9, '0') + '1000000010';
 const sieg = (n: number, mais: Partial<NotaDoSieg> = {}) => ({ tipo: 'NF-e', chave: chave(n), numero: String(n), serie: '1', data: '10/11/2026', emitente: { doc: '00000000000191', nome: 'FORNECEDOR ' + n }, destinatario: { doc: '', nome: '' }, valor: 100, ...mais }) as NotaDoSieg;
@@ -43,7 +43,8 @@ describe('a destinação', () => {
   });
   it('o resto dos erros', () => {
     expect(erroDaDestinacao(nota, [], { destino: '', valor: 110, itens: [] })).toBe('Escolha o destino.');
-    expect(erroDaDestinacao(nota, [], { destino: 'consumo', valor: 0, itens: [] })).toBe('Informe o valor.');
+    expect(erroDaDestinacao(nota, [], { destino: 'consumo', valor: 0, itens: [] })).toBe('Marque o que vai para este destino.');
+    expect(erroDaDestinacao({ ...nota, itens: [] }, [], { destino: 'consumo', valor: 0, itens: [] })).toBe('Informe o valor.');
     expect(erroDaDestinacao(nota, [parte('revenda', 60, [0])], { destino: 'consumo', valor: 50.01, itens: [1] })).toMatch(/passa do que falta/);
     expect(erroDaDestinacao({ ...nota, itens: [] }, [], { destino: 'consumo', valor: 50, itens: [] })).toMatch(/ainda estão chegando/);
   });
@@ -116,7 +117,7 @@ describe('o saldo e o fechamento', () => {
     expect(fecharComOResto(comQtd, [seis], 'revenda')).toEqual([parte('revenda', 110, [0, 1])]);
   });
   it('o valor todo com quantidade sobrando não passa: a nota ficaria sem a informação', () => {
-    expect(erroDaDestinacao(comQtd, [], { destino: 'revenda', valor: 110, itens: [0, 1], quantidades: { 0: 6, 1: 2.5 } })).toBe('Este valor fecha a nota, mas ainda falta destinar 4 un de ARROZ. Mande junto, ou diminua o valor.');
+    expect(erroDaDestinacao(comQtd, [], { destino: 'revenda', valor: 110, itens: [0, 1], quantidades: { 0: 6, 1: 2.5 } })).toBe('Ainda sobra 4 un de ARROZ, que não tem valor na nota. Mande junto.');
     expect(erroDaDestinacao(comQtd, [], { destino: 'revenda', valor: 110, itens: [0, 1], quantidades: { 0: 10, 1: 2.5 } })).toBe('');
     const salva = [{ ...parte('revenda', 110, [0, 1]), quantidades: { 0: 6 } }];   // salva antes desta conferência
     expect(saldoDaNota(comQtd, salva)).toMatchObject({ falta: 0, quantidadeQueFalta: '4 un', fechada: false });
@@ -133,6 +134,31 @@ describe('o saldo e o fechamento', () => {
     const comDesconto = { ...comQtd, valor: 50 };
     expect(valorDosItens(comDesconto, [], [0])).toBe(30);
     expect(valorDosItens(comDesconto, [parte('revenda', 30, [0])], [1])).toBe(20);
+  });
+  it('só divide o que dá para separar: mais de um item, ou um com quantidade; sem os itens, a nota vai inteira', () => {
+    const um = (quantidade?: number) => ({ ...nota, itens: [{ nome: 'CIMENTO', valor: 110, ...(quantidade ? { quantidade } : {}) }] });
+    expect([nota, comQtd, um(24), um(), { ...nota, itens: [] }].map(n => podeDividir(n))).toEqual([true, true, true, false, false]);
+    expect(podeDividir(nota, [parte('revenda', 90, [0, 1])])).toBe(false);   // resta um só, sem quantidade
+    expect(podeDividir(nota, [parte('revenda', 60, [0])])).toBe(true);
+  });
+  it('o valor escrito à mão antes de 31/12/2026: o que resta entra na proporção do que falta, e a conta fecha', () => {
+    const antes = [parte('revenda', 100, [0])];   // o arroz custa 60: sobram R$ 10 para R$ 40 de itens
+    expect([valorDoItem(nota, antes, 1), valorDoItem(nota, antes, 2)]).toEqual([7.5, 2.5]);
+    const d = { destino: 'consumo' as const, valor: valorDosItens(nota, antes, [1]), itens: [1] };
+    expect(d.valor).toBe(7.5);
+    expect(erroDaDestinacao(nota, antes, d)).toBe('');
+    expect(valorDosItens(nota, [...antes, d], [2])).toBe(2.5);
+  });
+  it('o valor parcial numa nota sem os itens continua lá e fecha com o resto', () => {
+    const semItens = { ...nota, itens: [] }, antes = [parte('revenda', 60)];
+    expect(saldoDaNota(semItens, antes)).toMatchObject({ foi: 60, falta: 50, fechada: false });
+    expect(destinosDoResto(semItens, antes)).toEqual(['revenda']);
+    expect(fecharComOResto(semItens, antes, 'revenda')).toEqual([parte('revenda', 110)]);
+  });
+  it('o brinde não fica para trás nem vai sozinho', () => {
+    const comBrinde = { ...nota, valor: 60, itens: [{ nome: 'ARROZ', valor: 60 }, { nome: 'BRINDE', valor: 0 }] };
+    expect(erroDaDestinacao(comBrinde, [], { destino: 'revenda', valor: 60, itens: [0] })).toBe('Ainda sobra BRINDE, que não tem valor na nota. Mande junto.');
+    expect(erroDaDestinacao(comBrinde, [], { destino: 'consumo', valor: 0, itens: [1] })).toMatch(/não tem valor na nota/);
   });
   it('o que foi salvo antes de a quantidade existir continua fechado, sem repetir a quantidade do item', () => {
     const um = { ...comQtd, itens: [{ nome: 'CIMENTO', valor: 110, quantidade: 24, unidade: 'UN' }] };
