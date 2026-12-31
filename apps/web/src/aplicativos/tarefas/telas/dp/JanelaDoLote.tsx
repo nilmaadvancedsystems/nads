@@ -93,7 +93,7 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
   const fora = vm.tirados.length + vm.comErro.length;
   const resumo = !lote ? '' : andando ? vm.envio || '' : [
     vm.grupos.length + (vm.grupos.length === 1 ? ' cliente' : ' clientes'),
-    vm.faltam.length ? vm.faltam.length + ' sem cliente' : '',
+    vm.faltam.length ? (vm.faltam.length === 1 ? '1 arquivo espera você' : vm.faltam.length + ' arquivos esperam você') : '',
     fora ? fora + ' fora do lote' : '',
   ].filter(Boolean).join(' · ');
   return (
@@ -177,23 +177,25 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
           {lote.erro && <p className="fgts-pedido-erro">{lote.erro}</p>}
           {vm.parado && <p className="fgts-pedido-erro" role="alert">{vm.parado.texto}</p>}
 
-          {/* primeiro o que trava: os arquivos que o robô não soube de quem são */}
+          {/* primeiro o que trava, como no Fiscal: os arquivos em que o robô não achou o cliente ou o mês. O motivo diz o que
+              falta, e o Confirmar grava o que está na tela (o mês mostrado é só a sugestão do lote até alguém confirmar) */}
           {vm.faltam.length > 0 && (
             <div className="card">
-              <h3>Sem cliente · {vm.faltam.length}</h3>
+              <h3>Precisam de você · {vm.faltam.length}</h3>
               <ul className="guias-clientes">
                 {vm.faltam.map(a => {
                   const x = efetivo(a);
                   return (
                     <li key={a.id} className="guias-cliente">
-                      <div className="guias-cliente-quem"><b title={a.nome}>{a.nome}</b><span className="fraco">{a.leitura?.semTexto ? 'PDF sem texto (escaneado)' : 'o leitor não reconheceu'}</span></div>
+                      <div className="guias-cliente-quem"><b title={a.nome}>{a.nome}</b><span className="fraco">{a.leitura?.semTexto ? 'PDF sem texto (escaneado): escolha o cliente, o tipo e o mês' : x.codigo != null ? 'o robô achou o cliente, mas não o mês: confira a competência e o tipo' : 'o leitor não reconheceu o cliente'}</span></div>
                       {mexe && (
                         <div className="dp-lote-falta-campos">
                           <MenuDeCliente vm={vm} arquivo={a} />
                           <MenuSuspenso rotulo={'Tipo: ' + (ROTULO_DO_TIPO[x.tipo] || 'escolher')} className="btn btn-outline" titulo="Tipo"
                             itens={TIPOS_DO_LOTE.map(o => ({ rotulo: o.rotulo, marcado: x.tipo === o.valor, onClick: () => void vm.escolher(a, { tipo: o.valor }) }))} />
                           <SeletorMes valor={x.competencia || vm.competenciaDoLote} onMudar={c => void vm.escolher(a, { competencia: c })} rotulo="Competência" />
-                          <BotaoIcone icone="lixeira" pequeno titulo={'Tirar ' + a.nome + ' do lote'} onClick={() => void vm.tirar(a, true)} />
+                          {x.codigo != null && <button type="button" className="btn btn-primary" onClick={() => void vm.escolher(a, {})}>Confirmar</button>}
+                          <button type="button" className="link-btn" onClick={() => void vm.tirar(a, true)}>Tirar</button>
                         </div>
                       )}
                     </li>
