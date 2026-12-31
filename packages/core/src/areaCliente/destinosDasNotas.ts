@@ -94,7 +94,7 @@ export function quantidadesParciais(nota: Pick<NotaDeEntrada, 'itens'>, itens: r
   });
   return parciais.length ? Object.fromEntries(parciais) : undefined;
 }
-/** O valor que a tela já preenche: tudo o que sobrou leva o que falta da nota (o frete e o arredondamento vão junto); só uma parte, a soma
+/** O valor do que a pessoa escolheu, sempre calculado (31/12/2026: ela só mexe na quantidade): tudo o que sobrou leva o que falta da nota (o frete e o arredondamento vão junto); só uma parte, a soma
  *  dos itens, cada um pela quantidade. */
 export function valorDosItens(nota: NotaDeEntrada, partes: readonly Destinacao[], itens: readonly number[], quantidades: Record<string, number> = {}): number {
   const falta = faltaDestinar(nota, partes), livres = itensLivres(nota, partes);
@@ -102,14 +102,24 @@ export function valorDosItens(nota: NotaDeEntrada, partes: readonly Destinacao[]
   if (livres.every(levaTudo)) return falta;
   return Math.min(falta, itens.reduce((s, i) => s + centavos(valorDoItem(nota, partes, i, quantidades[i])), 0) / 100);
 }
-/** O que o item custa na quantidade dada (sem ela, no que ainda resta dele). Quando os produtos somam mais que a nota (desconto no total),
- *  cada um entra na proporção dela: sem isso, os primeiros levariam o valor todo e sobraria item sem valor. */
+/** O que o item custa na quantidade dada (sem ela, no que ainda resta dele). Quando o que resta soma mais que o que falta da nota (desconto no
+ *  total, ou um valor escrito à mão antes de 31/12/2026), cada um entra na proporção: sem isso, os primeiros levariam tudo e sobraria item sem valor. */
 export function valorDoItem(nota: Pick<NotaDeEntrada, 'itens'> & { valor?: number }, partes: readonly Destinacao[], i: number, escolhida?: number): number {
   const { valor: cheio = 0, quantidade = 0 } = nota.itens[i] ?? {};
-  const soma = nota.itens.reduce((s, x) => s + centavos(x.valor), 0);
-  const valor = nota.valor && soma > centavos(nota.valor) ? cheio * centavos(nota.valor) / soma : cheio;
+  const resta = nota.valor ? itensLivres(nota, partes).reduce((s, k) => {
+    const { valor: v, quantidade: q } = nota.itens[k];
+    return s + centavos(v) * (q ? (quantidadeLivre(nota, partes, k) ?? q) / q : 1);
+  }, 0) : 0;
+  const falta = nota.valor ? centavos(faltaDestinar({ valor: nota.valor }, partes)) : 0;
+  const valor = resta > falta ? cheio * falta / resta : cheio;
   const q = escolhida ?? quantidadeLivre(nota, partes, i);
   return centavos(quantidade && q ? valor * Math.min(1, q / quantidade) : escolhida === undefined ? valor : 0) / 100;
+}
+/** Dá para separar o que resta da nota em mais de um destino: há mais de um item, ou um só com quantidade. Sem os itens, ela vai inteira
+ *  (31/12/2026: "editar apenas as quantidades"). */
+export function podeDividir(nota: NotaDeEntrada, partes: readonly Destinacao[] = []): boolean {
+  const livres = itensQueFaltam(nota, partes);
+  return faltaDestinar(nota, partes) > 0 && (livres.length > 1 || (livres.length === 1 && !!nota.itens[livres[0].i].quantidade));
 }
 /** A nota fica com mais de um destino: já tem outro, ou este não leva o valor todo. */
 export const divideANota = (nota: Pick<NotaDeEntrada, 'valor'>, partes: readonly Destinacao[], valor: number): boolean => partes.length > 0 || centavos(valor) < centavos(nota.valor);
@@ -123,11 +133,11 @@ export function erroDaDestinacao(nota: NotaDeEntrada, partes: readonly Destinaca
     if (!(q > 0)) return 'Informe a quantidade de ' + nota.itens[i].nome + '.';
     if (milesimos(q) > milesimos(livre)) return 'De ' + nota.itens[i].nome + ' só ' + (livre === 1 ? 'resta ' : 'restam ') + quantidadeDoItem(nota.itens[i], livre) + '.';
   }
-  if (!(centavos(nova.valor) > 0)) return 'Informe o valor.';
+  if (!(centavos(nova.valor) > 0)) return nova.itens.length ? 'O que você marcou não tem valor na nota. Mande junto com outro item.' : nota.itens.length ? 'Marque o que vai para este destino.' : 'Informe o valor.';
   const falta = faltaDestinar(nota, partes);
   if (centavos(nova.valor) > centavos(falta)) return 'O valor passa do que falta desta nota, R$ ' + falta.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '.';
   const sobra = nova.itens.length && centavos(nova.valor) === centavos(falta) ? itensQueFaltam(nota, [...partes, { ...nova, destino: nova.destino as DestinoDaNota, itens: [...nova.itens] }])[0] : undefined;
-  if (sobra) return 'Este valor fecha a nota, mas ainda falta destinar ' + (sobra.quantidade ? sobra.quantidade + ' de ' : '') + nota.itens[sobra.i].nome + '. Mande junto, ou diminua o valor.';
+  if (sobra) return 'Ainda sobra ' + (sobra.quantidade ? sobra.quantidade + ' de ' : '') + nota.itens[sobra.i].nome + ', que não tem valor na nota. Mande junto.';
   if (!divideANota(nota, partes, nova.valor)) return '';
   if (!nota.itens.length) return 'Os itens desta nota ainda estão chegando. Por enquanto, dê um destino só para o valor todo.';
   if (!nova.itens.length || (nota.itens.length > 1 && !partes.length && nova.itens.length === nota.itens.length && !quantidadesParciais(nota, nova.itens, nova.quantidades))) return 'Com mais de um destino, marque quais itens vão para este.';
