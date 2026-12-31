@@ -5,20 +5,22 @@
 // trilha (ANO / CLIENTE / PASTA /, copiar e o atualizar) e o card com a lista (com o ".."); o painel e a lista
 // rolam cada um por si, até o fim da janela. A caixinha de cada linha marca (a do título marca todos; 30/10/2026: "assim
 // como se faz no explorer, podendo selecionar vários e baixar"). Com itens marcados, um popup embaixo: quantos, Baixar e Limpar
-// (várias pastas: um .zip de cada; os arquivos juntos num .zip). Um clique na linha abre (a pasta entra; a planilha abre aqui mesmo, no
-// VisualizadorDePlanilha; o outro arquivo, na JanelaDoArquivo, também aqui); Ctrl e Shift marcam; o botão
+// (várias pastas: um .zip de cada; os arquivos juntos num .zip). A lista é a do Explorador do Windows (31/12/2026):
+// Nome, Data de modificação, Tipo e Tamanho, separada por data. Um clique na pasta entra; no arquivo, mostra no painel ao lado
+// (PainelDaPrevia); o duplo clique abre maior, na janela. Ctrl e Shift marcam; o botão
 // direito abre o menu (MenuDeContexto); arrastar arquivos, ou o + do painel, manda para o Claudio Secretário. Tela cheia cobre
 // o nads (Esc sai). "T" vai para a busca, como no GitHub.
 import { createPortal } from 'react-dom';
 import type { entregas as e } from '@nads/core';
 import { cleanInlineStyles } from 'animejs';
 import { Alerta, animar, entrar, GAVETA, Icone, MenuSuspenso, semMovimentoForte, useCarregando, useEntradaAnimada, useLinhasQueSeMovem, useRetorno, Vazio } from '@nads/ui';
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { JanelaDoArquivo } from '../../../cliente/partes/JanelaDoArquivo';
 import '../area-cliente/base/janelaDoArquivo.css';
 import { EnviarAoSecretario } from './EnviarAoSecretario';
 import { MenuDeContexto, type LinhaDoMenu, type MenuAberto } from './MenuDeContexto';
 import { useEnvioAoSecretario } from './useEnvioAoSecretario';
+import { PainelDaPrevia } from './PainelDaPrevia';
 import { VisualizadorDePlanilha } from './VisualizadorDePlanilha';
 import { BotaoEnviar } from './SeusEnvios';
 import { useExploradorDoDrive, type VmDrive } from './useExploradorDoDrive';
@@ -41,46 +43,41 @@ function baixar(url: string) {
   a.remove();
 }
 
-function abrirArquivo(vm: VmDrive, x: e.EntradaDoExplorador) {
-  void (vm.podeVerPlanilha(x.id) ? vm.verPlanilha(x.id) : vm.verArquivo(x.id));
-}
-
-function abrir(vm: VmDrive, x: e.EntradaDoExplorador) {
-  if (x.pasta) vm.entrar(x.id); else abrirArquivo(vm, x);
-}
-
-/** "há 3 horas", "ontem", "há 5 dias", "12/08/2026" — como as datas do GitHub (a completa no title). */
-function relativo(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const s = (Date.now() - d.getTime()) / 1000;
-  if (s < 60) return 'agora';
-  if (s < 3600) return 'há ' + Math.floor(s / 60) + ' min';
-  if (s < 86400) return 'há ' + Math.floor(s / 3600) + (Math.floor(s / 3600) === 1 ? ' hora' : ' horas');
-  const dias = Math.floor(s / 86400);
-  if (dias === 1) return 'ontem';
-  if (dias < 7) return 'há ' + dias + ' dias';
-  if (dias < 14) return 'semana passada';
-  if (dias < 30) return 'há ' + Math.floor(dias / 7) + ' semanas';
-  return d.toLocaleDateString('pt-BR');
-}
+/** Abre a linha: a pasta entra; o arquivo vai para o painel ao lado (ou, `maior` ou sem painel na tela, para a janela). */
+type Abrir = (x: Pick<e.EntradaDoExplorador, 'id' | 'pasta'>, maior?: boolean) => void;
 
 function IconeDaEntrada({ x }: { x: e.EntradaDoExplorador }) {
   const nome = x.pasta ? 'pasta' : /Google|texto|Word/.test(x.tipo) ? 'fileText' : 'arquivo';
-  const cor = x.pasta ? ' pasta' : /PDF/.test(x.tipo) ? ' pdf' : /Excel|CSV|Planilha/.test(x.tipo) ? ' planilha' : /Word|Documento Google/.test(x.tipo) ? ' texto' : '';
-  return <Icone nome={nome} className={'drive-ico' + cor} />;
+  return <Icone nome={nome} className={'drive-ico' + (x.pasta ? ' pasta' : '')} />;
 }
 
-/** As colunas da lista, como as do GitHub (Name, Last commit message, Last commit date). */
+/** As colunas da lista, como as do Explorador do Windows (31/12/2026, os prints do dono). */
 const COLUNAS_DA_LISTA: { id: e.ColunaDoExplorador; rotulo: string; num?: boolean }[] = [
-  { id: 'nome', rotulo: 'Nome' }, { id: 'tipo', rotulo: 'Detalhes' }, { id: 'data', rotulo: 'Modificado', num: true },
+  { id: 'nome', rotulo: 'Nome' }, { id: 'data', rotulo: 'Data de modificação' }, { id: 'tipo', rotulo: 'Tipo' }, { id: 'tamanho', rotulo: 'Tamanho', num: true },
 ];
+
+/** O "Classificar" do Explorador: por qual coluna, em que sentido e se a lista vem separada por data. */
+function Classificar({ vm }: { vm: VmDrive }) {
+  return <MenuSuspenso icone="ordenar" rotulo="Classificar" titulo="Classificar" direita itens={[
+    ...COLUNAS_DA_LISTA.map(c => ({ rotulo: c.rotulo, marcado: vm.coluna === c.id, onClick: () => { if (vm.coluna !== c.id) vm.ordenarPor(c.id); } })),
+    'separador',
+    { rotulo: 'Crescente', marcado: !vm.desc, onClick: () => vm.mudarSentido(false) },
+    { rotulo: 'Decrescente', marcado: vm.desc, onClick: () => vm.mudarSentido(true) },
+    'separador',
+    { rotulo: 'Agrupar por data', marcado: vm.agrupado, onClick: vm.alternarGrupos },
+  ]} />;
+}
 
 /**
  * A lista: o card da tabela (o ".." quando dá para subir) e, com itens marcados, o popup embaixo da tela: quantos e o que fazer com eles
  * (31/12/2026: "ao invés de ser aqui, quando eu seleciono vem um popup lá embaixo"; era uma faixa em cima, que empurrava a lista).
  */
-function Lista({ vm, aoMenu, acima, baixarMarcados }: { vm: VmDrive; aoMenu: AoMenu; acima: boolean; baixarMarcados: () => void }) {
+function Lista({ vm, aoMenu, abrir, acima, baixarMarcados }: { vm: VmDrive; aoMenu: AoMenu; abrir: Abrir; acima: boolean; baixarMarcados: () => void }) {
+  // os grupos fechados na setinha; valem enquanto a tela está aberta
+  const [fechados, setFechados] = useState<ReadonlySet<string>>(new Set());
+  const alternarGrupo = (id: string) => setFechados(f => { const n = new Set(f); if (!n.delete(id)) n.add(id); return n; });
+  // a tela inicial: só clientes, em várias colunas (31/12/2026: "muito grande, muito vazio", a lista esticada de ponta a ponta)
+  const soClientes = vm.naRaiz && vm.entradas.length > 0 && vm.entradas.every(x => x.pasta);
   // abriu outra pasta (ou acabou de carregar): as linhas chegam em cascata, do jeito do app
   const pastaAberta = vm.trilha.map(t => t.p || t.c).join('/'); // digitar na busca não anima (teclado)
   // trocar de pasta é o tempo todo: a lista só acende rápido, sem cascata (uma cascata a cada pasta enjoa)
@@ -90,23 +87,24 @@ function Lista({ vm, aoMenu, acima, baixarMarcados }: { vm: VmDrive; aoMenu: AoM
   const m = vm.marcados.length;
   const linha = (x: e.EntradaDoExplorador) => ({
     'data-linha': x.id,
-    className: 'linha-abre' + (vm.estaMarcado(x.id) ? ' linha-atual' : ''),
+    className: 'linha-abre' + (vm.estaMarcado(x.id) || vm.abertoId === x.id || vm.abrindo === x.id ? ' linha-atual' : ''),
     tabIndex: 0,
     'aria-selected': vm.estaMarcado(x.id),
     onContextMenu: (ev: MouseEvent) => aoMenu(ev, x),
     onClick: (ev: MouseEvent) => {
       if (ev.ctrlKey || ev.metaKey || ev.shiftKey) vm.selecionar(x.id, { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey });
-      else abrir(vm, x);
+      else abrir(x);
     },
+    onDoubleClick: () => { if (!x.pasta) abrir(x, true); },
     onKeyDown: (ev: KeyboardEvent) => {
-      if (ev.key === 'Enter') { ev.preventDefault(); abrir(vm, x); }
+      if (ev.key === 'Enter') { ev.preventDefault(); abrir(x); }
       else if (ev.key === ' ') { ev.preventDefault(); vm.selecionar(x.id, { ctrl: true }); }
     },
   });
   return (
     <>
     <div ref={lista} className={'card drive-card' + (m > 0 ? ' com-marcados' : '')} onContextMenu={ev => aoMenu(ev, null)}>
-      {tabela()}
+      {soClientes ? clientes() : tabela()}
     </div>
     {m > 0 && createPortal(marcados(), document.body)}
     </>
@@ -122,6 +120,40 @@ function Lista({ vm, aoMenu, acima, baixarMarcados }: { vm: VmDrive; aoMenu: AoM
       </div>
     );
   }
+  function clientes() {
+    return (
+      <ul className="drive-clientes">
+        {vm.entradas.map(x => {
+          const { className, 'aria-selected': marcado, ...gestos } = linha(x);
+          const partes = /^(\d+) - (.+)$/.exec(x.nome);
+          return (
+            <li key={x.id} {...gestos} className={className} title={x.nome + (x.data ? '\nModificada em ' + vm.quando(x.data) : '')}>
+              <input type="checkbox" aria-label={'Marcar ' + x.nome} checked={marcado} onClick={ev => ev.stopPropagation()}
+                onChange={ev => vm.selecionar(x.id, { ctrl: true, shift: (ev.nativeEvent as globalThis.MouseEvent).shiftKey })} />
+              <IconeDaEntrada x={x} />
+              {partes && <span className="drive-codigo">{partes[1]}</span>}
+              <b>{partes ? partes[2] : x.nome}</b>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+  function umaLinha(x: e.EntradaDoExplorador) {
+    return (
+      <tr key={x.id} {...linha(x)}>
+        {/* a caixinha marca sem abrir (como a do Explorador do Windows); o clique na linha continua abrindo */}
+        <td className="lcdpr-marca" onClick={ev => ev.stopPropagation()} onDoubleClick={ev => ev.stopPropagation()}>
+          <input type="checkbox" aria-label={'Marcar ' + x.nome} checked={vm.estaMarcado(x.id)}
+            onChange={ev => vm.selecionar(x.id, { ctrl: true, shift: (ev.nativeEvent as globalThis.MouseEvent).shiftKey })} />
+        </td>
+        <td className="drive-col-nome"><span className="drive-nome" title={x.nome}><IconeDaEntrada x={x} /><span>{x.nome}{x.onde && <span className="fraco drive-onde">{x.onde}</span>}</span></span></td>
+        <td className="fraco drive-col-data">{vm.quando(x.data)}</td>
+        <td className="fraco drive-col-tipo">{x.tipo}</td>
+        <td className="fraco num drive-col-tamanho">{!x.pasta && x.bytes ? vm.tamanho(x.bytes) : ''}</td>
+      </tr>
+    );
+  }
   function tabela() {
     return (
       <>
@@ -135,7 +167,7 @@ function Lista({ vm, aoMenu, acima, baixarMarcados }: { vm: VmDrive; aoMenu: AoM
                   ref={el => { if (el) el.indeterminate = vm.algunsMarcados; }} />
               </th>
               {COLUNAS_DA_LISTA.map(c => (
-                <th key={c.id} className={'th-sort' + (c.num ? ' num' : '')} onClick={() => vm.ordenarPor(c.id)}
+                <th key={c.id} className={'th-sort drive-col-' + c.id + (c.num ? ' num' : '')} onClick={() => vm.ordenarPor(c.id)}
                   aria-sort={vm.coluna === c.id ? (vm.desc ? 'descending' : 'ascending') : undefined}>
                   {c.rotulo}{vm.coluna === c.id && <Icone nome="caretDown" className={'th-seta' + (vm.desc ? '' : ' cima')} />}
                 </th>
@@ -149,17 +181,15 @@ function Lista({ vm, aoMenu, acima, baixarMarcados }: { vm: VmDrive; aoMenu: AoM
                 <td colSpan={COLUNAS_DA_LISTA.length}><span className="drive-nome"><Icone nome="pasta" className="drive-ico pasta" />..</span></td>
               </tr>
             )}
-            {vm.entradas.map(x => (
-              <tr key={x.id} {...linha(x)}>
-                {/* a caixinha marca sem abrir (como a do Explorador do Windows); o clique na linha continua abrindo */}
-                <td className="lcdpr-marca" onClick={ev => ev.stopPropagation()}>
-                  <input type="checkbox" aria-label={'Marcar ' + x.nome} checked={vm.estaMarcado(x.id)}
-                    onChange={ev => vm.selecionar(x.id, { ctrl: true, shift: (ev.nativeEvent as globalThis.MouseEvent).shiftKey })} />
-                </td>
-                <td className="drive-col-nome"><span className="drive-nome" title={x.nome}><IconeDaEntrada x={x} /><span>{x.nome}{x.onde && <span className="fraco drive-onde">{x.onde}</span>}</span></span></td>
-                <td className="fraco">{x.tipo}{!x.pasta && x.bytes ? ' · ' + vm.tamanho(x.bytes) : ''}</td>
-                <td className="fraco num" title={vm.quando(x.data)}>{relativo(x.data)}</td>
-              </tr>
+            {!vm.grupos ? vm.entradas.map(umaLinha) : vm.grupos.map(g => (
+              <Fragment key={g.id}>
+                <tr className="drive-secao">
+                  <td colSpan={COLUNAS_DA_LISTA.length + 1}>
+                    <button type="button" aria-expanded={!fechados.has(g.id)} onClick={() => alternarGrupo(g.id)}><Icone nome="chevronRight" />{g.rotulo}</button>
+                  </td>
+                </tr>
+                {!fechados.has(g.id) && g.itens.map(umaLinha)}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -171,7 +201,7 @@ function Lista({ vm, aoMenu, acima, baixarMarcados }: { vm: VmDrive; aoMenu: AoM
 }
 
 /** A barra lateral do cliente: as pastas dele (a aberta marcada), nos itens da barra lateral do nads. */
-function Arvore({ vm, aoMenu }: { vm: VmDrive; aoMenu: (ev: MouseEvent, no: e.NoDaArvore) => void }) {
+function Arvore({ vm, abrir, aoMenu }: { vm: VmDrive; abrir: Abrir; aoMenu: (ev: MouseEvent, no: e.NoDaArvore) => void }) {
   const cliente = vm.pastaCliente?.id || '';
   const nos = vm.arvore.filter(no => no.cliente === cliente && no.nivel >= 1);
   // abriu uma pasta: as subpastas que apareceram só acendem rápido (as que já estavam ficam paradas)
@@ -193,7 +223,7 @@ function Arvore({ vm, aoMenu }: { vm: VmDrive; aoMenu: (ev: MouseEvent, no: e.No
           {no.arquivo ? (
             <>
               <span className="imp-seta" />
-              <button type="button" className="subnav-item" title={no.nome} onClick={() => abrirArquivo(vm, { id: no.id, nome: no.nome, pasta: false, tipo: '', data: null, bytes: 0, onde: '' })}>
+              <button type="button" className={'subnav-item' + (vm.abertoId === no.id ? ' active' : '')} title={no.nome} onDoubleClick={() => abrir({ id: no.id, pasta: false }, true)} onClick={() => abrir({ id: no.id, pasta: false })}>
                 <Icone nome="arquivo" className="drive-ico" /><span>{no.nome}</span>
               </button>
             </>
@@ -274,6 +304,20 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
   // cada download sai quando o robô termina o dele (as pastas, um .zip cada; os arquivos, juntos). A seleção limpa já no
   // clique: não pede duas vezes nem apaga a que a pessoa fizer enquanto o robô prepara
   const baixarMarcados = () => { const v = atual.current; void v.baixarMarcados(baixar); v.limparSelecao(); };
+  // o arquivo aberto: no painel ao lado da lista ou, maior, na janela (sem o painel na tela, sempre na janela)
+  const previa = useRef<HTMLElement>(null);
+  const [maior, setMaior] = useState(false);
+  const temPainel = () => (previa.current?.offsetWidth ?? 0) > 0;
+  const abrir: Abrir = (x, grande = false) => {
+    const v = atual.current;
+    if (x.pasta) { v.entrar(x.id); return; }
+    setMaior(grande || !temPainel());
+    // o duplo clique já pediu no primeiro: não pede duas vezes
+    if (v.abertoId === x.id || v.abrindo === x.id) return;
+    void (v.podeVerPlanilha(x.id) ? v.verPlanilha(x.id) : v.verArquivo(x.id));
+  };
+  const fecharJanela = () => { setMaior(false); if (!temPainel()) atual.current.fecharPrevia(); };
+  const baixarUm = (id: string) => { void atual.current.baixarArquivo(id).then(baixar, () => undefined); };
   const baixarPasta = () => { atual.current.linkDaPasta().then(baixar, () => {}); };
   const copiar = (texto: string, oque: string) => {
     navigator.clipboard.writeText(texto).then(() => toast(oque + ' copiado.'), () => toast('Não consegui copiar (o navegador não deixou).'));
@@ -305,7 +349,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
     setMenu({
       ...pontoDoMenu(ev),
       linhas: [
-        { rotulo: 'Abrir', icone: x.pasta ? 'pasta' : 'arquivo', atalho: 'Enter', desabilitado: n > 1, onClick: () => abrir(atual.current, x) },
+        { rotulo: 'Abrir', icone: x.pasta ? 'pasta' : 'arquivo', atalho: 'Enter', desabilitado: n > 1, onClick: () => abrir(x, true) },
         { rotulo: baixarRotulo, icone: 'download', onClick: baixarMarcados },
         'separador',
         { rotulo: n > 1 ? 'Copiar nomes' : 'Copiar nome', icone: 'copiar', onClick: () => copiar(nomes(varios), n > 1 ? 'Nomes' : 'Nome') },
@@ -408,7 +452,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
             </button>
           </Vazio>
         </div>
-      ) : <Lista vm={vm} aoMenu={abrirMenu} acima={false} baixarMarcados={baixarMarcados} />}
+      ) : comPainel(false)}
     </div>
   ) : (
     <div ref={navegador} className={'drive-navegador' + (vm.mostrarArvore ? '' : ' sem-painel') + (alturaNav && !vm.telaCheia ? ' com-altura' : '')} style={alturaNav && !vm.telaCheia ? { height: alturaNav } : undefined}>
@@ -426,7 +470,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
             </span>
           </div>
           <Busca vm={vm} campo={busca} larga />
-          <Arvore vm={vm} aoMenu={menuDaArvore} />
+          <Arvore vm={vm} abrir={abrir} aoMenu={menuDaArvore} />
         </nav>
       )}
       <div ref={direita} className="drive-direita">
@@ -445,12 +489,29 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
           </nav>
           <button type="button" className="icon-btn" title="Copiar o caminho" aria-label="Copiar o caminho" onClick={() => copiar(caminhoDaPasta, 'Caminho')}><Icone nome="copiar" /></button>
           <span className="tarefas-barra-espaco" />
+          <Classificar vm={vm} />
+          <button type="button" className="btn btn-outline drive-visualizar" aria-pressed={vm.mostrarPrevia} title="Mostrar o arquivo ao lado da lista" onClick={vm.alternarPrevia}><Icone nome="painel" />Visualizar</button>
           {atualizar}
         </div>
-        <Lista vm={vm} aoMenu={abrirMenu} acima={vm.podeSubir} baixarMarcados={baixarMarcados} />
+        {comPainel(vm.podeSubir)}
       </div>
     </div>
   );
+
+  // função, não constante: usada no corpo, acima
+  function comPainel(acima: boolean) {
+    const lista = <Lista vm={vm} aoMenu={abrirMenu} abrir={abrir} acima={acima} baixarMarcados={baixarMarcados} />;
+    // na lista dos clientes não há arquivo para ver; na busca "292 pdf", há
+    if (!vm.mostrarPrevia || (vm.naRaiz && vm.entradas.every(x => x.pasta))) return lista;
+    return (
+      <div className="drive-com-previa">
+        <div>
+          {lista}
+          <PainelDaPrevia vm={vm} caixa={previa} altura={alturaNav && !vm.naRaiz && !vm.telaCheia ? alturaNav - 84 : undefined} abrirMaior={() => setMaior(true)} baixar={baixarUm} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <section className={'drive' + (vm.telaCheia ? ' tela-cheia' : '') + (soltando ? ' soltando' : '')}
@@ -466,10 +527,8 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
       ) : null}
       {soltando && <div className="explorador-soltar" aria-hidden="true"><Icone nome="upload" />Solte para enviar ao Claudio Secretário</div>}
       {menu && <MenuDeContexto menu={menu} onFechar={() => setMenu(null)} />}
-      {vm.planilha && <VisualizadorDePlanilha nome={vm.planilha.nome} planilha={vm.planilha.dados} fechar={vm.fecharPlanilha}
-        baixar={() => { const id = vm.planilha!.id; void vm.baixarArquivo(id).then(baixar, () => undefined); }} />}
-      {vm.arquivo && <JanelaDoArquivo arquivo={vm.arquivo.arquivo} onFechar={vm.fecharArquivo}
-        onBaixar={() => { const id = vm.arquivo!.id; void vm.baixarArquivo(id).then(baixar, () => undefined); }} />}
+      {maior && vm.planilha && <VisualizadorDePlanilha key={vm.planilha.id} nome={vm.planilha.nome} planilha={vm.planilha.dados} fechar={fecharJanela} baixar={() => baixarUm(vm.planilha!.id)} />}
+      {maior && vm.arquivo && <JanelaDoArquivo arquivo={vm.arquivo.arquivo} onFechar={fecharJanela} onBaixar={() => baixarUm(vm.arquivo!.id)} />}
       <EnviarAoSecretario vm={envio} abrirDestino={vm.abrirDestino} />
     </section>
   );
