@@ -28,7 +28,7 @@ export function textoDosBytes(bytes: Uint8Array): string {
 /** As páginas desenhadas; undefined = páginas demais (ou não abriu): fica o leitor do navegador, com todas. */
 async function paginasInteiras(blob: Blob): Promise<string[] | undefined> {
   const paginas: string[] = [];
-  try { await desenharPaginas(blob, { escala: 2, maximo: PAGINAS_DESENHADAS + 1 }, c => { paginas.push(c.toDataURL('image/jpeg', 0.85)); }); } catch { return undefined; }
+  try { await desenharPaginas(blob, { escala: 3, maximo: PAGINAS_DESENHADAS + 1 }, c => { paginas.push(c.toDataURL('image/jpeg', 0.85)); }); } catch { return undefined; }
   return paginas.length && paginas.length <= PAGINAS_DESENHADAS ? paginas : undefined;
 }
 
