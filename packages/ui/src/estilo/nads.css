@@ -2324,7 +2324,7 @@ main.main:has(> .content > .explorador){padding:0;}
 .explorador-propriedades dt{color:var(--ink-muted);}
 .explorador-propriedades dd{margin:0;overflow-wrap:anywhere;}
 .explorador.soltando .explorador-conteudo{outline:2px dashed var(--accent);outline-offset:-6px;}
-.explorador-soltar{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:var(--fs-14);font-weight:600;box-shadow:var(--shadow-lg);pointer-events:none;}
+.explorador-soltar{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:var(--fs-14);font-weight:600;box-shadow:var(--shadow-lg);pointer-events:none;}
 .explorador-soltar svg{width:18px;height:18px;}
 .drive-pedido.com-erro{border-color:var(--danger);}
 .drive-pedido.com-erro .drive-ico{color:var(--danger);}
@@ -2421,13 +2421,11 @@ main.main:has(> .content > .explorador){padding:0;}
 
 /* ---------------------------------- Drive com a cara do GitHub (30/09/2026) ----------------------------------
    Só a disposição: as peças são as do nads (tarefas-barra-topo, MenuSuspenso, tarefas-contador, busca-curta, btn,
-   icon-btn, badge, card + card-head + table-wrap, subnav-item, gh-crumbs). Na pasta do ano, a lista e o quadro de soltar ao lado;
+   icon-btn, badge, card + card-head + table-wrap, subnav-item, gh-crumbs). Na pasta do ano, a lista na largura toda;
    no cliente, a barra lateral das pastas e a lista. */
 .drive{position:relative;}
 .drive.tela-cheia{position:fixed;inset:0;z-index:900;background:var(--bg);overflow:auto;padding:16px;}
 .drive-inicio{max-width:none;margin:0 auto;}
-.drive-titulo{padding-bottom:16px;}
-.drive-titulo .page-title{margin:0;}
 .drive-solte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;min-height:280px;padding:24px 20px;box-sizing:border-box;border:2px dashed var(--accent);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:background .15s ease;}
 .drive-solte svg{width:52px;height:52px;color:var(--accent);}
 .drive-solte b{font-size:24px;line-height:1.2;font-weight:700;color:var(--accent);}
@@ -2435,13 +2433,13 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive-solte:hover,.drive-solte.chamando{background:var(--accent-soft);}
 .drive-solte.em-cima{border-style:solid;}
 .drive-solte:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
-/* a faixa: a lista fica com a largura toda da tela */
-.drive-solte.faixa{flex-direction:row;flex-wrap:wrap;gap:6px 14px;min-height:84px;padding:14px 20px;margin-bottom:16px;}
-.drive-solte.faixa svg{width:32px;height:32px;}
-.drive-solte.faixa b{font-size:20px;}
-.drive-titulo .btn .drive-ano-nome{font-size:20px;font-weight:700;line-height:1.2;}
+/* o ano é o título da página: só o nome e a setinha; o fundo aparece ao passar o mouse ou com o menu aberto */
+.drive-titulo .popover-wrap > .btn{height:auto;margin-left:-8px;padding:2px 8px;gap:8px;border-color:transparent;border-radius:8px;background:none;box-shadow:none;}
+.drive-titulo .popover-wrap > .btn:is(:hover,[aria-expanded=true]){background:var(--hover-bg);}
+.drive-titulo .popover-wrap > .btn .drive-ano-nome{font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.01em;}
+.drive-titulo .popover-wrap > .btn .menu-seta{width:16px;height:16px;color:var(--ink-muted);}
 .drive-titulo .busca-curta{width:260px;}
-@media (max-width:640px){.drive-solte.faixa span{flex-basis:100%;}.drive-titulo .busca-curta{width:100%;}}
+@media (max-width:640px){.drive-titulo .busca-curta{width:100%;}}
 /* Seus envios (30/12/2026): o botão do histórico, com a etiqueta Arquivando, Arquivado ou Erro */
 .envio-status{display:inline-flex;align-items:center;gap:5px;flex:none;padding:3px 9px;border-radius:999px;font-size:var(--fs-12);font-weight:600;white-space:nowrap;background:color-mix(in srgb,#b7791f 15%,var(--surface));color:color-mix(in srgb,#b7791f 72%,var(--ink));}
 .envio-status svg{width:13px;height:13px;flex:none;}

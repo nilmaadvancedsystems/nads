@@ -1,6 +1,6 @@
 // Drive › Pastas, com a cara do GitHub e só com as peças do nads (Vitor, 30/09/2026). Na pasta do ano, a página inicial de
 // um repositório: o nome em cima, a barra (o ano ▾ como o "main ▾", o contador como o "6 Branches",
-// a busca com o T), o card com a lista dos clientes e, ao lado, o quadro de soltar e o Seus envios. Abriu um cliente: o navegador de
+// a busca com o T), o card com a lista dos clientes na largura toda. Abriu um cliente: o navegador de
 // arquivos — à esquerda, o painel com as pastas e os arquivos dele (a aberta marcada, com a pasta aberta) e, à direita, a
 // trilha (ANO / CLIENTE / PASTA /, copiar e o atualizar) e o card com a lista (com o ".."); o painel e a lista
 // rolam cada um por si, até o fim da janela. A caixinha de cada linha marca (a do título marca todos; 30/10/2026: "assim
@@ -22,7 +22,6 @@ import { MenuDeContexto, type LinhaDoMenu, type MenuAberto } from './MenuDeConte
 import { useEnvioAoSecretario } from './useEnvioAoSecretario';
 import { VisualizadorDePlanilha } from './VisualizadorDePlanilha';
 import { SeusEnvios } from './SeusEnvios';
-import { SolteAqui } from './SolteAqui';
 import { useExploradorDoDrive, type VmDrive } from './useExploradorDoDrive';
 
 type AoMenu = (ev: MouseEvent, x: e.EntradaDoExplorador | null) => void;
@@ -227,9 +226,9 @@ function Busca({ vm, campo, larga }: { vm: VmDrive; campo: RefObject<HTMLInputEl
 }
 
 /** O ano, como o "main ▾" do GitHub: o corrente e as outras pastas de ano do Drive (12/11/2026). */
-function Ano({ vm }: { vm: VmDrive }) {
+function Ano({ vm, comoTitulo }: { vm: VmDrive; /** na tela inicial: o nome da página, sem cara de botão (31/12/2026) */ comoTitulo?: boolean }) {
   const anos = vm.anos.length ? vm.anos : [{ nome: vm.ano, rotulo: vm.ano, marcado: true }];
-  return <MenuSuspenso icone="calendar" rotulo={<span className="drive-ano-nome">{vm.ano}</span>} titulo="Pasta do ano" dica="Escolher a pasta do ano no Drive"
+  return <MenuSuspenso icone={comoTitulo ? undefined : 'calendar'} rotulo={<span className="drive-ano-nome">{vm.ano}</span>} titulo="Pasta do ano" dica="Escolher a pasta do ano no Drive"
     itens={anos.map(a => ({ rotulo: a.rotulo, marcado: a.marcado, onClick: () => vm.escolherAno(a.nome) }))} />;
 }
 
@@ -326,8 +325,6 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
   const temArquivos = (ev: DragEvent) => Array.from(ev.dataTransfer?.types || []).includes('Files');
   const arrastando = (ev: DragEvent) => { if (!temArquivos(ev) || envio.aberto) return; ev.preventDefault(); setSoltando(true); };
   const soltar = (ev: DragEvent) => {
-    // o botão grande já recebeu (SolteAqui)
-    if (ev.defaultPrevented) { setSoltando(false); return; }
     if (!temArquivos(ev) || envio.aberto) return;
     ev.preventDefault();
     setSoltando(false);
@@ -398,14 +395,13 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
     <div className="drive-inicio">
       {/* uma linha só (31/12/2026): o ano é o título e troca ali mesmo; a pesquisa e o Enviar ao lado */}
       <div className="tarefas-barra-topo drive-titulo">
-        <Ano vm={vm} />
+        <Ano vm={vm} comoTitulo />
         <span className="tarefas-barra-espaco" />
         <Busca vm={vm} campo={busca} />
         <button type="button" className="btn btn-outline" title="Enviar arquivos para o Claudio Secretário, que põe na pasta do cliente" onClick={() => envio.abrir()}><Icone nome="upload" />Enviar</button>
         <SeusEnvios vm={envio} />
         {atualizar}
       </div>
-      <SolteAqui tamanho="faixa" arrastando={soltando} aoReceber={envio.abrir} aoClicar={() => envio.abrir()} />
       {vm.semMapa ? (
         <div className="card drive-card">
           <Vazio icone="calendar" titulo={'A pasta ' + vm.ano + ' ainda não foi mapeada'}
@@ -471,7 +467,7 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
           {vm.pedidos.map(p => <div key={p.id} className="drive-pedido"><span className="drive-girando" aria-hidden="true" />{p.texto}</div>)}
         </div>
       ) : null}
-      {soltando && !naRaiz && <div className="explorador-soltar" aria-hidden="true"><Icone nome="upload" />Solte para enviar ao Claudio Secretário</div>}
+      {soltando && <div className="explorador-soltar" aria-hidden="true"><Icone nome="upload" />Solte para enviar ao Claudio Secretário</div>}
       {menu && <MenuDeContexto menu={menu} onFechar={() => setMenu(null)} />}
       {vm.planilha && <VisualizadorDePlanilha nome={vm.planilha.nome} planilha={vm.planilha.dados} fechar={vm.fecharPlanilha}
         baixar={() => { const id = vm.planilha!.id; void vm.baixarArquivo(id).then(baixar, () => undefined); }} />}
