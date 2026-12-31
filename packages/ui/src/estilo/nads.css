@@ -2472,7 +2472,7 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive .drive-ico.pasta{color:var(--ink-muted);fill:currentColor;}
 .drive-card thead th{border-bottom:1px solid var(--border);font-weight:500;}
 .drive-card thead th + th + th{border-left:1px solid var(--border);}
-.drive-card tbody td{border:0;height:32px;padding-block:2px;vertical-align:middle;font-variant-numeric:tabular-nums;}
+.drive-card tbody td{border:0;height:40px;padding-block:4px;font-size:var(--fs-16);vertical-align:middle;font-variant-numeric:tabular-nums;}
 .drive-card tbody tr.drive-secao:hover{background:none;}
 .drive-secao button{display:inline-flex;align-items:center;gap:8px;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;}
 .drive-secao svg{width:14px;height:14px;color:var(--ink-muted);transition:transform .16s ease;}
@@ -2483,7 +2483,9 @@ main.main:has(> .content > .explorador){padding:0;}
   .drive-card .drive-col-data,.drive-card .drive-col-tipo{width:20%;}
   .drive-card .drive-col-tamanho{width:12%;}
 }
-.drive-card thead th{background:none;}
+.drive-card thead th{background:none;height:42px;font-size:var(--fs-14);}
+.drive-card .drive-ico{width:19px;height:19px;}
+.drive-card .drive-nome{gap:10px;}
 .drive-card .drive-col-tamanho{min-width:92px;}
 /* a caixinha só aparece no mouse, no teclado ou com algo marcado */
 @media (hover:hover){
