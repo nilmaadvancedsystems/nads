@@ -226,9 +226,9 @@ function Busca({ vm, campo, larga }: { vm: VmDrive; campo: RefObject<HTMLInputEl
 }
 
 /** O ano, como o "main ▾" do GitHub: o corrente e as outras pastas de ano do Drive (12/11/2026). */
-function Ano({ vm, comoTitulo }: { vm: VmDrive; /** na tela inicial: o nome da página, sem cara de botão (31/12/2026) */ comoTitulo?: boolean }) {
+function Ano({ vm }: { vm: VmDrive }) {
   const anos = vm.anos.length ? vm.anos : [{ nome: vm.ano, rotulo: vm.ano, marcado: true }];
-  return <MenuSuspenso icone={comoTitulo ? undefined : 'calendar'} rotulo={<span className="drive-ano-nome">{vm.ano}</span>} titulo="Pasta do ano" dica="Escolher a pasta do ano no Drive"
+  return <MenuSuspenso icone="calendar" rotulo={<span className="drive-ano-nome">{vm.ano}</span>} titulo="Pasta do ano" dica="Escolher a pasta do ano no Drive"
     itens={anos.map(a => ({ rotulo: a.rotulo, marcado: a.marcado, onClick: () => vm.escolherAno(a.nome) }))} />;
 }
 
@@ -393,10 +393,9 @@ export function ExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolean }
   );
   const corpo: ReactNode = naRaiz ? (
     <div className="drive-inicio">
-      {/* uma linha só (31/12/2026): o ano é o título e troca ali mesmo; a pesquisa e o Enviar ao lado */}
-      <div className="tarefas-barra-topo drive-titulo">
-        <Ano vm={vm} comoTitulo />
-        <span className="tarefas-barra-espaco" />
+      {/* uma linha só (31/12/2026): o ano, a pesquisa no meio, esticada, e os botões; tudo da mesma altura */}
+      <div className="tarefas-barra-topo drive-barra">
+        <Ano vm={vm} />
         <Busca vm={vm} campo={busca} />
         <button type="button" className="btn btn-outline" title="Enviar arquivos para o Claudio Secretário, que põe na pasta do cliente" onClick={() => envio.abrir()}><Icone nome="upload" />Enviar</button>
         <SeusEnvios vm={envio} />
