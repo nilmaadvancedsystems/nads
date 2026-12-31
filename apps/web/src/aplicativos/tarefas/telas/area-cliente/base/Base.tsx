@@ -3,6 +3,7 @@
 // ta toda fora dos elementos predefinidos do nads"): a janela grande é a da empresa do Cadastro (cad-janela), a pequena é
 // o modal de sempre, os selos são os badge e a lista vazia é o Vazio. Só desenham.
 import './area.css';
+import './janelaDoArquivo.css';
 import { Alerta, BotaoFechar, Icone, useJanela, type NomeIcone } from '@nads/ui';
 import { useEffect, useRef, type ReactNode } from 'react';
 

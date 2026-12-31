@@ -10,6 +10,7 @@ import { useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useDriveDoEntregas, useRepo } from '../../dados/repo';
+import { useArquivoDoDrive } from './useArquivoDoDrive';
 import { useEmpresasPermitidas } from '../empresas/andamento';
 
 const PRAZO_MS = 90 * 1000;
@@ -195,6 +196,9 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
     });
   }
 
+  // o arquivo aberto aqui dentro (31/12/2026)
+  const visor = useArquivoDoDrive({ ler: it => repo.lerArquivo(it), link: it => pedirLink({ modo: 'abrir', fileId: it.i, nome: it.n }, '"' + it.n + '"') });
+
   const falhou = (oque: string) => (err: Error): never => { toast('Não consegui ' + oque + ': ' + err.message + '.'); throw err; };
 
   const selecionadas = entradas.filter(x => marcados.has(x.id));
@@ -344,17 +348,22 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
         toast('Não consegui abrir "' + it.n + '": ' + (err as Error).message + '.');
       } finally { setPedidos(l => l.filter(x => x.id !== pedido)); }
     },
+    /** o arquivo aberto na janela do Drive: o PDF, a imagem, o texto; o que não tem prévia, só com o Baixar */
+    arquivo: visor.aberto,
+    fecharArquivo: visor.fechar,
+    async verArquivo(id: string): Promise<void> {
+      const it = porId.get(id);
+      if (!it) return;
+      const pedido = Date.now() + Math.random();
+      setPedidos(l => [...l, { id: pedido, rotulo: '"' + it.n + '"', texto: 'Abrindo "' + it.n + '"…' }]);
+      try { await visor.ver(it); } catch (err) { toast('Não consegui abrir "' + it.n + '": ' + (err as Error).message + '.'); }
+      finally { setPedidos(l => l.filter(x => x.id !== pedido)); }
+    },
     /** o Baixar do visualizador */
     baixarArquivo(id: string): Promise<string> {
       const it = porId.get(id);
       if (!it) return Promise.reject(new Error('arquivo não encontrado'));
       return pedirLink({ modo: 'baixar', fileId: it.i, nome: it.n }, '"' + it.n + '"').catch(falhou('baixar "' + it.n + '"'));
-    },
-    /** o link para abrir o arquivo no navegador */
-    linkParaAbrir(id: string): Promise<string> {
-      const it = porId.get(id);
-      if (!it) return Promise.reject(new Error('arquivo não encontrado'));
-      return pedirLink({ modo: 'abrir', fileId: it.i, nome: it.n }, '"' + it.n + '"').catch(falhou('abrir "' + it.n + '"'));
     },
     /**
      * Os downloads da seleção, como no Explorador (30/10/2026: "podendo selecionar vários e baixar"): os arquivos num

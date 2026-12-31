@@ -2474,8 +2474,14 @@ main.main:has(> .content > .explorador){padding:0;}
 /* a pasta cinza e cheia, como a do GitHub */
 .drive .drive-ico.pasta{color:var(--ink-muted);fill:currentColor;}
 /* a faixa numa caixa própria (o navegador de arquivos), como a do último commit do GitHub */
-.drive-faixa-so{margin-bottom:16px;}
-.drive-faixa-so > .card-head{border-bottom:none;}
+/* os itens marcados do Drive: o popup embaixo da tela; a lista ganha a folga para a última linha não ficar atrás dele */
+.drive-marcados{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:63;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);
+  padding:8px 8px 8px 18px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow-floating);white-space:nowrap;animation:drive-marcados-entra .18s ease-out;}
+.drive-marcados > b{margin-right:12px;font-weight:600;font-variant-numeric:tabular-nums;}
+.drive-card.com-marcados{margin-bottom:88px;}
+@keyframes drive-marcados-entra{from{opacity:0;transform:translate(-50%,12px);}}
+@media (prefers-reduced-motion:reduce){.drive-marcados{animation:none;}}
+@media (max-width:640px){.drive-marcados{bottom:76px;}.drive-marcados > b{margin-right:4px;}}
 .drive-faixa-arquivo{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--fs-13);}
 .drive-faixa-arquivo .hint{margin-left:4px;}
 /* o ano na largura toda do painel, como o main ▾ */

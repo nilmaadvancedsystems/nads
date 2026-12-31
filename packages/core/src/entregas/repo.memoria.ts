@@ -90,7 +90,16 @@ export function criarDriveDoEntregasMemoria(): RepoDriveDoEntregas {
       passos.forEach((a, i) => setTimeout(() => { if (vivo) aoMudar(a); }, 400 * (i + 1)));
       return () => { vivo = false; };
     },
-    async lerArquivo() {
+    async lerArquivo(item) {
+      // exemplos: um PDF de duas páginas e uma nota inventada, para a prévia ter o que mostrar
+      const bytes = (s: string) => new TextEncoder().encode(s);
+      if (/\.pdf$|^Anotações/i.test(item.n)) {
+        const folha = (n: number, t: string) => n + ' 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F 9 0 R>>>>/Contents ' + (n + 4) + ' 0 R>>endobj\n'
+          + (n + 4) + ' 0 obj<</Length ' + (t.length + 34) + '>>stream\nBT /F 22 Tf 72 740 Td (' + t + ') Tj ET  \nendstream endobj\n';
+        return bytes('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>endobj\n' + folha(3, 'Documento de exemplo') + folha(4, 'Segunda pagina')
+          + '9 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+      }
+      if (/\.(xml|txt|ofx)$/i.test(item.n)) return bytes('<nota>\n  <numero>553</numero>\n  <emitente>EMPRESA DE EXEMPLO</emitente>\n  <valor>1234.50</valor>\n</nota>');
       // exemplos: uma planilha feita aqui, para o visualizador ter o que mostrar
       const m = await import('exceljs');
       const livro = new (m.default ?? m).Workbook();
