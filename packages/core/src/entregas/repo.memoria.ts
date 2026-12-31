@@ -12,7 +12,7 @@ const PASTAS = [
   { id: 'p58', nome: 'TORNEARIA VOLPONI INDUSTRIA E COMERCIO LTDA', nomePasta: '58 - TORNEARIA VOLPONI INDUSTRIA E COMERCIO LTDA', codigo: '58', arquivos: 2, pastas: 3, bytes: 800_000, mod: '2026-09-20T10:00:00.000Z' },
 ];
 
-/** a data de uns dias atrás: os grupos da lista (Ontem, Semana passada) aparecem nos exemplos */
+/** a data de uns dias atrás */
 const haDias = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
 const ITENS: Record<string, ItemDoDrive[]> = {
   p292: [

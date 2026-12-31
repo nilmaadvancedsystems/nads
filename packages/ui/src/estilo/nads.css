@@ -2467,31 +2467,11 @@ main.main:has(> .content > .explorador){padding:0;}
 .drive-card .table-wrap{border:none;border-radius:0;max-height:none;overflow:visible;}
 .drive-card thead th{position:static;}
 .drive-card .empty{margin:0;padding:24px 16px;}
-/* a lista como a do Explorador do Windows (31/12/2026), com a pasta cinza: colunas com o risco no cabeçalho, linhas sem risco e os
-   grupos por data, que abrem e fecham na seta */
+/* a pasta cinza e cheia, como a do GitHub; a lista com a letra um pouco maior (31/12/2026) */
 .drive .drive-ico.pasta{color:var(--ink-muted);fill:currentColor;}
-.drive-card thead th{border-bottom:1px solid var(--border);font-weight:500;}
-.drive-card thead th + th + th{border-left:1px solid var(--border);}
-.drive-card tbody td{border:0;height:40px;padding-block:4px;font-size:var(--fs-16);vertical-align:middle;font-variant-numeric:tabular-nums;}
-.drive-card tbody tr.drive-secao:hover{background:none;}
-.drive-secao button{display:inline-flex;align-items:center;gap:8px;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;}
-.drive-secao svg{width:14px;height:14px;color:var(--ink-muted);transition:transform .16s ease;}
-.drive-secao button[aria-expanded="true"] svg{transform:rotate(90deg);}
-/* a lista vai até a borda, e as colunas repartem a largura: a data não fica longe do nome */
-@media (min-width:641px){
-  .drive-card .drive-col-nome{width:48%;}
-  .drive-card .drive-col-data,.drive-card .drive-col-tipo{width:20%;}
-  .drive-card .drive-col-tamanho{width:12%;}
-}
-.drive-card thead th{background:none;height:42px;font-size:var(--fs-14);}
+.drive-card tbody td{height:42px;padding-block:4px;font-size:var(--fs-16);vertical-align:middle;}
 .drive-card .drive-ico{width:19px;height:19px;}
 .drive-card .drive-nome{gap:10px;}
-.drive-card .drive-col-tamanho{min-width:92px;}
-/* a caixinha só aparece no mouse, no teclado ou com algo marcado */
-@media (hover:hover){
-  .drive-card:not(.com-marcados) .lcdpr-marca input:not(:focus-visible){opacity:0;}
-  .drive-card tr:hover > .lcdpr-marca input{opacity:1 !important;}
-}
 /* o painel do arquivo ao lado da lista; com pouco espaço ele some e o arquivo abre na janela */
 .drive-com-previa{container-type:inline-size;}
 .drive-com-previa > div{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,36cqw,560px);gap:16px;align-items:start;}
@@ -2508,9 +2488,13 @@ main.main:has(> .content > .explorador){padding:0;}
   .drive-com-previa > div{grid-template-columns:minmax(0,1fr);}
   .drive-previa{display:none;}
 }
-@media (max-width:640px){
-  .drive-card .drive-col-data,.drive-card .drive-col-tipo,.drive-card .drive-col-tamanho,.drive-visualizar{display:none;}
-}
+/* sem lugar para o painel, o botão dele também some */
+@media (max-width:1180px){.drive-navegador:not(.sem-painel) .drive-visualizar{display:none;}}
+@media (max-width:880px){.drive-visualizar{display:none;}}
+/* lista estreita: o nome primeiro; as outras colunas saem em vez de cortar */
+.drive-card{container-type:inline-size;}
+@container (max-width:640px){.drive-card .drive-col-nome{min-width:0;}.drive-card .drive-col-tipo{display:none;}}
+@container (max-width:400px){.drive-card .drive-col-data{display:none;}}
 /* a faixa numa caixa própria (o navegador de arquivos), como a do último commit do GitHub */
 /* os itens marcados do Drive: o popup embaixo da tela; a lista ganha a folga para a última linha não ficar atrás dele */
 .drive-marcados{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:63;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);

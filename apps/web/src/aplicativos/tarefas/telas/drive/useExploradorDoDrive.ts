@@ -19,9 +19,9 @@ const GUARDADO = 'nads.drive.explorador';
 
 export interface PedidoNaTela { id: number; rotulo: string; texto: string; erro?: string }
 export type Exibicao = 'detalhes' | 'icones';
-interface Preferencias { exibicao: Exibicao; arvore: boolean; telaCheia: boolean; coluna: e.ColunaDoExplorador; desc: boolean; /** a lista separada por data */ grupos: boolean; /** o painel do arquivo ao lado da lista */ previa: boolean }
+interface Preferencias { exibicao: Exibicao; arvore: boolean; telaCheia: boolean; coluna: e.ColunaDoExplorador; desc: boolean; /** o painel do arquivo ao lado da lista */ previa: boolean }
 
-const PADRAO: Preferencias = { exibicao: 'detalhes', arvore: true, telaCheia: false, coluna: 'nome', desc: false, grupos: true, previa: true };
+const PADRAO: Preferencias = { exibicao: 'detalhes', arvore: true, telaCheia: false, coluna: 'nome', desc: false, previa: true };
 
 function lerPreferencias(): Preferencias {
   try {
@@ -30,9 +30,8 @@ function lerPreferencias(): Preferencias {
       exibicao: p.exibicao === 'icones' ? 'icones' : 'detalhes',
       arvore: p.arvore !== false,
       telaCheia: p.telaCheia === true,
-      coluna: p.coluna === 'data' || p.coluna === 'tipo' || p.coluna === 'tamanho' ? p.coluna : 'nome',
+      coluna: p.coluna === 'data' || p.coluna === 'tipo' ? p.coluna : 'nome',
       desc: p.desc === true,
-      grupos: p.grupos !== false,
       previa: p.previa !== false,
     };
   } catch { return PADRAO; }
@@ -114,23 +113,16 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
   const porId = useMemo(() => new Map([itens, ...achados].flatMap(l => l ?? []).map(x => [x.i, x])), [itens, ...achados]); // eslint-disable-line react-hooks/exhaustive-deps
   const donoDe = (id: string) => lidos.find(x => x.itens.some(i => i.i === id))?.c.id;
 
-  // dentro da pasta, a lista vem separada por data, como no Explorador do Windows (31/12/2026); a dos clientes fica na ordem do código
-  const agrupa = !!cliente && pref.grupos;
-  const hoje = new Date().toDateString();
-  const { entradas, grupos } = useMemo(() => {
+  const entradas = useMemo(() => {
     const lista = comArquivo
       ? lidos.flatMap(x => e.buscarNaPasta(x.itens, x.c.id, comArquivo.arquivo).map(a => e.entradaDoItem(a.item, [x.c.nomePasta || x.c.nome, a.onde].filter(Boolean).join(' › '))))
       : !cliente
       ? e.buscarClientes(mapa.clientes, q).map(c => ({ ...e.entradaDoCliente(c), ...(semCadastro ? { tipo: 'Pasta de produtor' } : {}) }))
       : buscando ? e.buscarNaPasta(itens, pasta, q).map(a => e.entradaDoItem(a.item, a.onde))
         : e.filhosDe(itens, pasta).map(x => e.entradaDoItem(x));
-    const ordenadas = e.ordenarEntradas(lista, pref.coluna, pref.desc);
-    if (!agrupa) return { entradas: ordenadas, grupos: null };
-    const porData = e.agruparPorData(ordenadas, new Date(), pref.coluna === 'data' && !pref.desc);
-    // a ordem da tela é a mesma da seleção com o Shift
-    return { entradas: porData.flatMap(g => g.itens), grupos: porData };
+    return e.ordenarEntradas(lista, pref.coluna, pref.desc);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lidos é refeito a cada render; os itens dele (achados) só mudam quando chegam
-  }, [cliente, mapa.clientes, semCadastro, q, buscando, itens, pasta, pref.coluna, pref.desc, agrupa, hoje, comArquivo, ...achados]);
+  }, [cliente, mapa.clientes, semCadastro, q, buscando, itens, pasta, pref.coluna, pref.desc, comArquivo, ...achados]);
 
   // a árvore: o caminho da pasta aberta fica aberto (ela também, como no GitHub), a não ser que a pessoa feche
   const noCaminho = useMemo(() => new Set([cliente, ...caminho.map(x => x.i)].filter(Boolean)), [cliente, caminho]);
@@ -273,16 +265,11 @@ export function useExploradorDoDrive({ naEmpresa = false }: { naEmpresa?: boolea
 
     // lista
     entradas,
-    /** a lista separada por data; null = corrida */
-    grupos,
-    agrupado: pref.grupos,
-    alternarGrupos: () => mudarPref({ grupos: !pref.grupos }),
     exibicao: pref.exibicao,
     mudarExibicao: (x: Exibicao) => mudarPref({ exibicao: x }),
     coluna: pref.coluna,
     desc: pref.desc,
     ordenarPor: (c: e.ColunaDoExplorador) => mudarPref(pref.coluna === c ? { desc: !pref.desc } : { coluna: c, desc: c === 'data' }),
-    mudarSentido: (desc: boolean) => mudarPref({ desc }),
     quando,
     tamanho: e.tamanhoLegivel,
 

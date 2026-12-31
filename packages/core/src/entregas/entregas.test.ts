@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   remetenteDoPedido, setorDoUsuario, anoEscolhido, anosDoSeletor, documentoDoAno, MAPA_VAZIO, PASTA_SEM_CADASTRO, rotuloDaPastaDoAno,
   buscarClientes, buscarNaPasta, caminhoAte, clienteEArquivo, clienteParecido, clientesDoEntregas, documentosDoEntregas, entradaDoCliente, entradaDoItem, estadoDoRobo,
-  agruparPorData, filhosDe, itensDasPartes, linhasDaArvore, mapaDaRaiz, ordenarEntradas, tipoDoItem, mensagemIdValido, pedidoDaPasta, pedidoDeZip, quantosDentro, semCliente, tamanhoLegivel, type ItemDoDrive,
+  filhosDe, itensDasPartes, linhasDaArvore, mapaDaRaiz, ordenarEntradas, tipoDoItem, mensagemIdValido, pedidoDaPasta, pedidoDeZip, quantosDentro, semCliente, tamanhoLegivel, type ItemDoDrive,
 } from '.';
 import { clienteCombina, documentoFormatado } from './documentos';
 import { chavePixNormalizada, clienteDoPdf, pdfCitaAlgum } from './guiasDoPdf';
@@ -87,21 +87,6 @@ describe('mapa do Drive', () => {
     expect(pedidoDeZip(ITENS, 'x.zip')).toMatchObject({ modo: 'zip', fileId: 'f10', fileIds: ['f10', 'f2', 'z'] });
     expect(pedidoDeZip([ITENS[0]], 'x')).toBeNull();
     expect(pedidoDaPasta({ i: 'b', n: 'EXTRATOS' })).toMatchObject({ modo: 'zip', fileId: 'b', pastaId: 'b' });
-  });
-
-  it('agrupa por data como o Explorador do Windows, sem mudar a ordem de dentro', () => {
-    // quinta, 31/12/2026; a semana começou no domingo, 27
-    const agora = new Date(2026, 11, 31, 10);
-    const em = (a: number, m: number, d: number) => new Date(a, m - 1, d, 15).toISOString();
-    const l = [em(2026, 12, 29), em(2026, 12, 30), em(2026, 12, 27), em(2026, 12, 22), em(2026, 12, 2), em(2026, 11, 14), em(2026, 3, 1), em(2025, 12, 31), null, new Date(2026, 11, 31, 8).toISOString()].map((data, k) => ({ id: k, data }));
-    const g = agruparPorData(l, agora);
-    expect(g.map(x => [x.rotulo, x.itens.map(i => i.id)])).toEqual([
-      ['Hoje', [9]], ['Ontem', [1]], ['Anteriormente nesta semana', [0, 2]], ['Semana passada', [3]], ['Anteriormente neste mês', [4]],
-      ['Mês passado', [5]], ['Anteriormente neste ano', [6]], ['Há muito tempo', [7]], ['Sem data', [8]],
-    ]);
-    expect(agruparPorData(l, agora, true)[0].rotulo).toBe('Sem data');
-    // em janeiro, dezembro é o mês passado, não outro ano qualquer
-    expect(agruparPorData([{ data: em(2026, 12, 5) }], new Date(2027, 0, 20)).map(x => x.rotulo)).toEqual(['Mês passado']);
   });
 
   it('explorador: tipo como no Windows, pastas em cima ao ordenar, árvore só com pastas e sob demanda', () => {

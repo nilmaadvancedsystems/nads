@@ -406,33 +406,6 @@ export function ordenarEntradas<T extends EntradaDoExplorador>(lista: readonly T
     || sinal * (porColuna(a, b) || ordemNatural.compare(a.nome, b.nome)));
 }
 
-/** Um grupo da lista do Drive, como os do Explorador do Windows ("Ontem", "Semana passada"). */
-export interface GrupoDeData<T> { id: string; rotulo: string; itens: T[] }
-
-const GRUPOS_DE_DATA = ['Hoje', 'Ontem', 'Anteriormente nesta semana', 'Semana passada', 'Anteriormente neste mês', 'Mês passado', 'Anteriormente neste ano', 'Há muito tempo', 'Sem data'];
-
-function grupoDaData(iso: string | null, agora: Date): number {
-  const d = iso ? new Date(iso) : null;
-  if (!d || Number.isNaN(d.getTime())) return 8;
-  const [a, m, dia] = [agora.getFullYear(), agora.getMonth(), agora.getDate()];
-  if (d >= new Date(a, m, dia)) return 0;
-  if (d >= new Date(a, m, dia - 1)) return 1;
-  // a semana começa no domingo, como no calendário daqui
-  if (d >= new Date(a, m, dia - agora.getDay())) return 2;
-  if (d >= new Date(a, m, dia - agora.getDay() - 7)) return 3;
-  if (d >= new Date(a, m, 1)) return 4;
-  if (d >= new Date(a, m - 1, 1)) return 5;
-  return d >= new Date(a, 0, 1) ? 6 : 7;
-}
-
-/** A lista já ordenada, separada por quando foi modificada: do mais novo ao mais velho (ou o contrário); dentro do grupo, a ordem que veio. */
-export function agruparPorData<T extends { data: string | null }>(lista: readonly T[], agora: Date, antigosPrimeiro = false): GrupoDeData<T>[] {
-  const grupos = GRUPOS_DE_DATA.map((rotulo, i) => ({ id: String(i), rotulo, itens: [] as T[] }));
-  for (const x of lista) grupos[grupoDaData(x.data, agora)].itens.push(x);
-  const cheios = grupos.filter(g => g.itens.length);
-  return antigosPrimeiro ? cheios.reverse() : cheios;
-}
-
 /** Uma linha da árvore (painel da esquerda): a pasta de cliente (nível 0) e as pastas de dentro. */
 export interface NoDaArvore {
   id: string;
