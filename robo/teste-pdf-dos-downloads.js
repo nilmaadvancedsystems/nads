@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
+const { pdfDosDownloads: le } = require('./alterdata-pdf-dos-downloads');
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'pdf-')); const d = path.join(base, 'Downloads'); fs.mkdirSync(path.join(d, 'sub.pdf'), { recursive: true });
+fs.writeFileSync(path.join(d, 'HC999.PDF'), '%PDF-1.4 teste'); fs.writeFileSync(path.join(d, 'falso.pdf'), 'senha'); fs.writeFileSync(path.join(d, 'nota.txt'), 'x'); fs.writeFileSync(path.join(base, 'fora.pdf'), '%PDF-1.4');
+fs.symlinkSync(path.join(base, 'fora.pdf'), path.join(d, 'atalho.pdf'));
+assert.equal(le('hc999.pdf', d).dados.toString(), '%PDF-1.4 teste');
+for (const n of ['../fora.pdf', '..\\fora.pdf', 'C:\\x.pdf', 'nota.txt', '*.pdf', '', undefined, 'a..pdf']) assert.match(le(n, d).erro, /inválido/);
+assert.match(le('falso.pdf', d).erro, /não é um PDF/);
+for (const n of ['sub.pdf', 'atalho.pdf', 'outro.pdf']) assert.match(le(n, d).erro, /não achei/);
+assert.match(le('a.pdf', path.join(base, 'nada')).erro, /não abri/);
+fs.rmSync(base, { recursive: true }); console.log('ok');
